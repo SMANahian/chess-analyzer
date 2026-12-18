@@ -22,6 +22,25 @@ export interface ProbeResult {
   items: number | null;
   ms: number;
   error?: string;
+  /** Chromium's error for the request when it failed (e.g. net::ERR_FAILED for a CORS rejection). */
+  netError?: string;
+  /** When the page could not read the response: the same request sent from Node, outside the browser. */
+  outside?: ServerProbe[];
+}
+
+/** One request sent from Node (no CORS, no CSP), to show what the site itself answered. */
+export interface ServerProbe {
+  /** 'browser UA': the page's own User-Agent and Origin; 'tool UA': a plain tool name and the same Origin. */
+  sentAs: 'browser UA' | 'tool UA';
+  status: number | null;
+  allowOrigin: string | null;
+  contentType: string | null;
+  /** Cloudflare's marker on a challenge or block page. */
+  cfMitigated: string | null;
+  server: string | null;
+  /** The start of a body that is not the expected JSON. */
+  excerpt: string | null;
+  error?: string;
 }
 
 export interface Problems {
@@ -117,7 +136,9 @@ export function probeProblems(probes: readonly ProbeResult[]): Problems {
   for (const p of probes) {
     if (!p.readable) {
       const why = p.status === null ? 'network error' : `HTTP ${p.status}, Access-Control-Allow-Origin ${p.allowOrigin ?? 'missing'}`;
-      out.failures.push(`${p.name}: the browser could not read ${p.url} (${why})${p.error ? `: ${p.error}` : ''}`);
+      const net = p.netError ? ` [${p.netError}]` : '';
+      const outside = p.outside?.length ? `. Outside the browser: ${p.outside.map(outsideText).join('; ')}` : '';
+      out.failures.push(`${p.name}: the browser could not read ${p.url} (${why})${p.error ? `: ${p.error}` : ''}${net}${outside}`);
     } else if (p.status === 429 || (p.status !== null && p.status >= 500)) {
       out.warnings.push(`${p.name}: HTTP ${p.status} (site busy or rate limit, not an app error)`);
     } else if (p.status === 404) {
@@ -129,6 +150,14 @@ export function probeProblems(probes: readonly ProbeResult[]): Problems {
     }
   }
   return out;
+}
+
+/** "browser UA: HTTP 403, Allow-Origin missing, cf-mitigated challenge" */
+function outsideText(o: ServerProbe): string {
+  if (o.status === null) return `${o.sentAs}: no response${o.error ? ` (${o.error})` : ''}`;
+  const parts = [`HTTP ${o.status}`, `Allow-Origin ${o.allowOrigin ?? 'missing'}`];
+  if (o.cfMitigated) parts.push(`cf-mitigated ${o.cfMitigated}`);
+  return `${o.sentAs}: ${parts.join(', ')}`;
 }
 
 export function syncRows(states: readonly SyncState[]): SyncRow[] {
@@ -234,6 +263,19 @@ function probeLines(probes: readonly ProbeResult[]): string[] {
   ];
 }
 
+function outsideLines(probes: readonly ProbeResult[]): string[] {
+  const rows = probes.flatMap(p =>
+    (p.outside ?? []).map(o => [p.name, o.sentAs, o.status ?? '–', o.allowOrigin ?? '–', o.cfMitigated ?? '–', o.server ?? '–', o.contentType ?? '–', o.excerpt ?? o.error ?? '–']),
+  );
+  if (rows.length === 0) return [];
+  return [
+    '',
+    '### The same requests outside the browser',
+    '',
+    ...table(['Endpoint', 'Sent as', 'HTTP', 'Allow-Origin', 'cf-mitigated', 'Server', 'Content-Type', 'Body'], ['l', 'l', 'r', 'l', 'l', 'l', 'l', 'l'], rows),
+  ];
+}
+
 function dataLines(s: LiveSummary): string[] {
   const out: string[] = [];
   if (s.games) {
@@ -300,10 +342,15 @@ function mistakeLines(rows: readonly MistakeRow[]): string[] {
 }
 
 export function toMarkdown(s: LiveSummary): string {
-  const errors = [...s.pageErrors.map(e => `- page error: ${e}`), ...s.notices.map(n => `- notice: ${n}`)];
+  const errors = [
+    ...s.pageErrors.map(e => `- page error: ${e}`),
+    ...s.notices.map(n => `- notice: ${n}`),
+    ...s.consoleErrors.slice(0, 10).map(e => `- console: ${e.replace(/\s+/g, ' ').slice(0, 300)}`),
+  ];
   return [
     ...headerLines(s),
     ...probeLines(s.probes),
+    ...outsideLines(s.probes),
     ...dataLines(s),
     ...mistakeLines(s.topMistakes),
     ...(errors.length > 0 ? ['', '### Errors seen in the page', '', ...errors] : []),

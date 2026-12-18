@@ -1,7 +1,7 @@
 // Pure checks of the live smoke summary logic (no browser, no network).
 import { expect, test } from '@playwright/test';
 import type { Mistake, Occurrence, Severity } from '../../src/core/types';
-import { countMistakes, moveLabel, probeProblems, syncProblems, toMarkdown, topMistakes, type LiveSummary, type ProbeResult } from './report';
+import { countMistakes, moveLabel, probeProblems, syncProblems, toMarkdown, topMistakes, type LiveSummary, type ProbeResult, type ServerProbe } from './report';
 
 const NOW = Date.UTC(2026, 9, 8);
 const DAY = 86_400_000;
@@ -83,6 +83,16 @@ test.describe('probeProblems', () => {
 
   test('no response at all is a network failure', () => {
     expect(probeProblems([probe({ readable: false, ok: false, status: null })]).failures[0]).toContain('network error');
+  });
+
+  test('a failure names Chromium’s error and what the site answered outside the browser', () => {
+    const outside: ServerProbe[] = [
+      { sentAs: 'browser UA', status: 403, allowOrigin: null, contentType: 'text/html', cfMitigated: 'challenge', server: 'cloudflare', excerpt: 'Just a moment...' },
+      { sentAs: 'tool UA', status: null, allowOrigin: null, contentType: null, cfMitigated: null, server: null, excerpt: null, error: 'TimeoutError' },
+    ];
+    const [failure] = probeProblems([probe({ readable: false, ok: false, status: null, error: 'TypeError: Failed to fetch', netError: 'net::ERR_FAILED', outside })]).failures;
+    expect(failure).toContain('(network error): TypeError: Failed to fetch [net::ERR_FAILED]');
+    expect(failure).toContain('Outside the browser: browser UA: HTTP 403, Allow-Origin missing, cf-mitigated challenge; tool UA: no response (TimeoutError)');
   });
 
   test('rate limits and server errors only warn; unknown accounts and bad JSON fail', () => {
@@ -191,4 +201,23 @@ test('toMarkdown renders the result, failures, probe table and mistakes, escapin
   expect(toMarkdown({ ...summary, mode: 'mock', topMistakes: [] })).toContain('MOCK');
   expect(toMarkdown({ ...summary, topMistakes: [] })).toContain('### Top mistakes\n\nNone in the default view.');
   expect(md).not.toMatch(/leak/i);
+  expect(md).not.toContain('outside the browser');
+
+  const blocked = toMarkdown({
+    ...summary,
+    probes: [
+      probe({
+        name: 'Chess.com player',
+        readable: false,
+        ok: false,
+        status: null,
+        allowOrigin: null,
+        outside: [{ sentAs: 'browser UA', status: 403, allowOrigin: null, contentType: 'text/html', cfMitigated: 'challenge', server: 'cloudflare', excerpt: 'Just a moment...' }],
+      }),
+    ],
+    consoleErrors: ['Access to fetch at \'https://api.chess.com/pub/player/x\' has been blocked by CORS policy', 'GET https://api.chess.com/pub/player/x net::ERR_FAILED 403 (Forbidden)'],
+  });
+  expect(blocked).toContain('### The same requests outside the browser');
+  expect(blocked).toContain('| Chess.com player | browser UA | 403 | – | challenge | cloudflare | text/html | Just a moment... |');
+  expect(blocked).toContain('- console: GET https://api.chess.com/pub/player/x net::ERR_FAILED 403 (Forbidden)');
 });
