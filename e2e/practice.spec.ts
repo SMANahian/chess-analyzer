@@ -4,7 +4,6 @@
 import { boardArrows, clickMove, expect, test } from './support/app';
 import {
   currentMistake,
-  hasPracticeOverview,
   moveText,
   openExample,
   taskCard,
@@ -100,16 +99,18 @@ test.describe('practice', () => {
     await page.keyboard.press(' ');
     await waitForPhase(page, 'ask', 2_000);
     await expect(page.locator('#task-heading')).toHaveText(/ to move$/);
+    // The hint button is named by its words; its key is a shortcut, not part of the name.
+    await expect(taskCard(page).getByRole('button', { name: 'Hint', exact: true })).toHaveAttribute('aria-keyshortcuts', 'H');
   });
 
   test('the overview’s Review and Learn buttons start those sessions', async ({ page }) => {
-    test.skip(!(await hasPracticeOverview(page)), 'needs the Practice overview (P2a)');
-    const sessionButton = (name: RegExp) => page.getByRole('link', { name }).or(page.getByRole('button', { name })).first();
-    await sessionButton(/^Review \d+/).click();
+    const progress = page.getByRole('region', { name: 'Progress', exact: true });
+    await progress.getByRole('link', { name: /^Review \d+/ }).click();
     await expect(page).toHaveURL(/#\/train\?mode=review$/);
     await expect(taskCard(page)).toBeVisible();
+    await expect(taskCard(page).locator('.badge')).toHaveText(/^review$/i);
     await page.goBack();
-    await sessionButton(/^Learn \d+/).click();
+    await progress.getByRole('link', { name: /^Learn \d+/ }).click();
     await expect(page).toHaveURL(/#\/train\?mode=learn(&more=1)?$/);
     await expect(taskCard(page)).toBeVisible();
   });

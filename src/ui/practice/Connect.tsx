@@ -6,6 +6,7 @@ import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { AnalysisSettings } from '../components/AnalysisSettings';
 import { friendlyError, type FriendlyError } from '../components/errors';
+import { platformName } from '../components/format';
 import { useAction } from '../components/hooks';
 import { PgnImport, requestPgnImport } from '../components/PgnImport';
 import { RestoreBackupButton, RestoreDialog } from '../components/RestoreDialog';
@@ -13,7 +14,7 @@ import { pageNote } from '../components/shellSlots';
 import { Spinner } from '../components/Spinner';
 import { href, navigate, type Route } from '../router';
 import * as store from '../../state/store';
-import { accountsFrom, connectErrorText, dropKind } from './practiceView';
+import { accountsFrom, dropKind, sameNameOffer } from './practiceView';
 
 const PGN_ID = 'connect-pgn';
 export const DELETED_NOTE = 'All Chess Analyzer data was deleted from this browser.';
@@ -66,6 +67,13 @@ export function Connect({ route }: { route: Route }): JSX.Element {
 
   const accounts = accountsFrom(lichess, chesscom);
   const showMissing = missing && accounts.length === 0;
+  // One username typed: offer it for the other site too, then put focus in the field it filled.
+  const offer = pending ? null : sameNameOffer(lichess, chesscom);
+  const applySameName = (o: NonNullable<typeof offer>): void => {
+    if (o.platform === 'chesscom') setChesscom(o.name);
+    else setLichess(o.name);
+    requestAnimationFrame(() => document.getElementById(`connect-${o.platform}`)?.focus());
+  };
 
   const submit = async (e: Event): Promise<void> => {
     e.preventDefault();
@@ -137,7 +145,7 @@ export function Connect({ route }: { route: Route }): JSX.Element {
   return (
     <div class="practice-connect">
       <div class="hero">
-        <h1>Find your repeated opening mistakes</h1>
+        <h1>Your repeated opening mistakes</h1>
       </div>
       <div
         class={`card connect-card${dragging ? ' is-dragging' : ''}`}
@@ -187,6 +195,11 @@ export function Connect({ route }: { route: Route }): JSX.Element {
               />
             </div>
           </div>
+          {offer ? (
+            <button type="button" class="link connect-same" onClick={() => applySameName(offer)}>
+              Use “{offer.name}” on {platformName(offer.platform)}
+            </button>
+          ) : null}
           {showMissing ? (
             <p class="error connect-missing" id="connect-missing" role="alert">
               {MISSING}
@@ -222,7 +235,6 @@ export function Connect({ route }: { route: Route }): JSX.Element {
 }
 
 function AccountError({ error }: { error: FriendlyError }): JSX.Element {
-  const text = connectErrorText(error);
   const toPgn = (e: Event): void => {
     // A plain #anchor would be read as a route by the hash router.
     e.preventDefault();
@@ -234,7 +246,7 @@ function AccountError({ error }: { error: FriendlyError }): JSX.Element {
     <div class="error-box connect-error" role="alert">
       <p>
         <strong>{error.title}.</strong>
-        {text ? ` ${text}` : null}
+        {error.text ? ` ${error.text}` : null}
       </p>
       {error.suggestPgn ? (
         <a class="connect-error-link" href={href('home')} onClick={toPgn}>

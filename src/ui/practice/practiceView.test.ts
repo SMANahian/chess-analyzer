@@ -7,11 +7,13 @@ import {
   browseHref,
   browseStatus,
   canUpdateGames,
-  connectErrorText,
+  dataKnown,
   dropKind,
   factsLine,
   fixedInRecentGames,
   progressPhase,
+  sameNameOffer,
+  settledState,
   sessionButtons,
   setAsideCount,
   showsExtras,
@@ -98,11 +100,17 @@ describe('statusLine', () => {
 });
 
 describe('progressPhase (first run and empty states)', () => {
-  const input = (p: Partial<PhaseInput> = {}): PhaseInput => ({ trainable: 0, running: false, games: 0, analyzed: false, setAside: 0, ...p });
+  const input = (p: Partial<PhaseInput> = {}): PhaseInput => ({ trainable: 0, loading: false, running: false, games: 0, analyzed: false, setAside: 0, ...p });
 
   it('is ready as soon as one position can be practiced, even while the analysis runs', () => {
     expect(progressPhase(input({ trainable: 1, running: true, games: 120 }))).toBe('ready');
     expect(progressPhase(input({ trainable: 12, games: 400, analyzed: true }))).toBe('ready');
+    expect(progressPhase(input({ trainable: 3, loading: true }))).toBe('ready');
+  });
+
+  it('shows nothing while the data isn’t known yet, never a wrong empty state', () => {
+    expect(progressPhase(input({ loading: true, running: true }))).toBe('loading');
+    expect(progressPhase(input({ loading: true, running: true, analyzed: true }))).toBe('loading');
   });
 
   it('waits while a job runs and nothing is ready yet', () => {
@@ -119,7 +127,49 @@ describe('progressPhase (first run and empty states)', () => {
 
   it('shows Settings and Browse positions only once there is something to practice', () => {
     expect(showsExtras('ready')).toBe(true);
-    for (const phase of ['running', 'no-games', 'not-analyzed', 'none-found', 'nothing-left'] as const) expect(showsExtras(phase)).toBe(false);
+    for (const phase of ['loading', 'running', 'no-games', 'not-analyzed', 'none-found', 'nothing-left'] as const) expect(showsExtras(phase)).toBe(false);
+  });
+});
+
+describe('dataKnown (the store publishes the profile before its games and mistakes)', () => {
+  const known = (p: Partial<Parameters<typeof dataKnown>[0]> = {}): boolean =>
+    dataKnown({ booting: false, games: 0, mistakes: 0, arrived: false, analyzed: false, ...p });
+
+  it('is unknown while the app starts, whatever the lists hold', () => {
+    expect(known({ booting: true })).toBe(false);
+    expect(known({ booting: true, games: 500, mistakes: 37, arrived: true, analyzed: true })).toBe(false);
+  });
+
+  it('is known once the lists hold something', () => {
+    expect(known({ games: 120 })).toBe(true);
+    expect(known({ mistakes: 4 })).toBe(true);
+  });
+
+  it('takes loaded empty lists at their word only for an analyzed profile', () => {
+    expect(known({ analyzed: true })).toBe(false);
+    expect(known({ arrived: true, analyzed: true })).toBe(true);
+    // A new profile: its empty lists only mean that its first download is about to start.
+    expect(known({ arrived: true })).toBe(false);
+  });
+});
+
+describe('settledState', () => {
+  const settled = (p: Partial<Parameters<typeof settledState>[0]> = {}): boolean =>
+    settledState({ running: false, quiet: false, known: false, sawJob: false, ...p });
+
+  it('never settles while a job runs', () => {
+    expect(settled({ running: true, quiet: true, known: true })).toBe(false);
+  });
+
+  it('settles at once when the data is known and no job ran yet', () => {
+    expect(settled({ known: true })).toBe(true);
+    expect(settled()).toBe(false);
+  });
+
+  it('waits for a quiet moment after a job, since jobs hand over with short gaps', () => {
+    expect(settled({ known: true, sawJob: true })).toBe(false);
+    expect(settled({ known: true, sawJob: true, quiet: true })).toBe(true);
+    expect(settled({ quiet: true })).toBe(true);
   });
 });
 
@@ -140,6 +190,11 @@ describe('subLine', () => {
     expect(subLine({ accounts: [], demo: true }, 1500)).toBe('Example report · 1,500 games');
   });
 
+  it('leaves out a count of 0 (no games yet, or still loading)', () => {
+    expect(subLine({ accounts: [], demo: true }, 0)).toBe('Example report');
+    expect(subLine({ accounts: [] }, 0)).toBe('Imported from PGN');
+  });
+
   it('offers Update games only for accounts, never for the example', () => {
     expect(canUpdateGames({ accounts: [{ platform: 'lichess', username: 'x' }] })).toBe(true);
     expect(canUpdateGames({ accounts: [] })).toBe(false);
@@ -148,22 +203,18 @@ describe('subLine', () => {
 });
 
 describe('Connect helpers', () => {
+  it('offers the one typed username for the other site', () => {
+    expect(sameNameOffer(' DrNykterstein ', '')).toEqual({ platform: 'chesscom', name: 'DrNykterstein' });
+    expect(sameNameOffer('', 'MagnusCarlsen')).toEqual({ platform: 'lichess', name: 'MagnusCarlsen' });
+    expect(sameNameOffer('a', 'b')).toBeNull();
+    expect(sameNameOffer('  ', '')).toBeNull();
+  });
+
   it('takes the filled-in usernames, trimmed', () => {
     expect(accountsFrom('  TestHero ', '')).toEqual([{ platform: 'lichess', username: 'TestHero' }]);
     expect(accountsFrom('', 'x')).toEqual([{ platform: 'chesscom', username: 'x' }]);
     expect(accountsFrom('a', 'b')).toHaveLength(2);
     expect(accountsFrom(' ', '')).toEqual([]);
-  });
-
-  it('leaves the PGN advice to the link', () => {
-    expect(connectErrorText({ text: 'Check your connection or ad-blocker, or upload a PGN file instead.', suggestPgn: true })).toBe(
-      'Check your connection or ad-blocker.',
-    );
-    expect(connectErrorText({ text: 'Upload a PGN export instead.', suggestPgn: true })).toBe('');
-    expect(connectErrorText({ text: 'Wait a minute and try again.', suggestPgn: true })).toBe('Wait a minute and try again.');
-    expect(connectErrorText({ text: 'Check the spelling: it’s the name in your profile URL.', suggestPgn: false })).toBe(
-      'Check the spelling: it’s the name in your profile URL.',
-    );
   });
 
   it('tells a dropped backup from a PGN file', () => {

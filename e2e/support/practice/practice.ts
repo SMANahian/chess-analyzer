@@ -24,41 +24,19 @@ export function demoMistake(shortId: string): Mistake {
 }
 
 /**
- * Opens the example report: Connect's "See an example report". Connect goes away once the report is
- * stored, while its positions are still loading into the page; a reload then opens it complete (pages
- * render only once the data is loaded). Without Connect (the development server before the Practice
- * page existed) it loads the example through the store module instead.
+ * Opens the example report through Connect's "See an example report", then reloads, so that the
+ * trainer routes the tests open next start from a page that finished starting up with the example
+ * stored. The overview's counts show once its positions are loaded.
  */
 export async function openExample(page: Page): Promise<void> {
   await openApp(page);
-  await expect(page.locator('main#main')).not.toBeEmpty();
-  const button = page.getByRole('button', { name: 'See an example report' });
-  if ((await button.count()) > 0) {
-    await button.click();
-    await expect(button).toBeHidden({ timeout: 30_000 });
-    await page.reload();
-    await expect(page.locator('main#main')).not.toBeEmpty();
-  } else {
-    const loaded = await page.evaluate(async () => {
-      try {
-        const path = '/src/state/store.ts';
-        const store = (await import(/* @vite-ignore */ path)) as { loadDemo(): Promise<void> };
-        await store.loadDemo();
-        return true;
-      } catch {
-        return false;
-      }
-    });
-    if (!loaded) throw new Error('No "See an example report" button: the Practice page (Connect) is missing.');
-  }
-}
-
-/** Whether the Practice overview (P2a's PracticePage) exists in this build. */
-export async function hasPracticeOverview(page: Page): Promise<boolean> {
-  await page.goto('/#/');
-  await expect(page.locator('main#main')).not.toBeEmpty();
-  const text = (await page.locator('main#main').textContent()) ?? '';
-  return !/This page isn’t available yet|Coming soon/.test(text);
+  const button = page.getByRole('button', { name: 'See an example report', exact: true });
+  // The start-up splash shows first: wait for Connect itself.
+  await expect(button).toBeVisible({ timeout: 30_000 });
+  await button.click();
+  await expect(page.locator('.practice-counts')).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(page.locator('.practice-counts')).toBeVisible({ timeout: 30_000 });
 }
 
 /** A move as the trainer writes it ('6…e5'). */

@@ -6,11 +6,10 @@ import type { JSX } from 'preact';
 import { useId, useState } from 'preact/hooks';
 import * as store from '../../state/store';
 import type { AnalysisPreset, Settings } from '../../core/types';
-import { friendlyError } from './errors';
+import { errorLine, friendlyError } from './errors';
 import { Choice, RangeField, Segmented, Toggle, type ChoiceOption, type SegmentedOption } from './forms';
 import { formatCount } from './format';
 import { runAction } from './hooks';
-import { Icon } from './Icon';
 
 export const PRESETS: readonly SegmentedOption<AnalysisPreset>[] = [
   { value: 'quick', label: 'Quick' },
@@ -101,7 +100,7 @@ function FullSettings({ s }: { s: Settings }): JSX.Element {
   );
 }
 
-/** ↻ Re-analyze now, with an inline status instead of a toast. */
+/** Re-analyze now, with an inline status instead of a toast. */
 function ReanalyzeNow(): JSX.Element | null {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, setPending] = useState(false);
@@ -120,7 +119,7 @@ function ReanalyzeNow(): JSX.Element | null {
       if (store.otherTabBusy.peek()) setStatus(null);
     } catch (err) {
       const f = friendlyError(err);
-      setStatus(f.kind === 'aborted' ? null : { ok: false, text: `${f.title}. ${f.text}` });
+      setStatus(f.kind === 'aborted' ? null : { ok: false, text: errorLine(f) });
     } finally {
       setPending(false);
     }
@@ -128,7 +127,7 @@ function ReanalyzeNow(): JSX.Element | null {
   return (
     <div class="reanalyze">
       <button type="button" class="btn positive" disabled={busy || pending} aria-describedby={hintId} onClick={() => void run()}>
-        <Icon name="refresh" size={18} /> Re-analyze now
+        Re-analyze now
       </button>
       <p class="sr-only" id={hintId}>
         Applies new settings to the games you already have.

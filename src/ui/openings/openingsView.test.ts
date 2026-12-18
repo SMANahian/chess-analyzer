@@ -9,10 +9,12 @@ import {
   mistakesByMove,
   movesParam,
   parseMoves,
+  rowParts,
   rowText,
   sideOf,
   splitFamilies,
   statsText,
+  stepAnnouncement,
   variationName,
 } from './openingsView';
 
@@ -41,6 +43,14 @@ describe('the line in the URL', () => {
     const line = explorerLine(['e2e4', 'c7c5']);
     expect(boardLabel(line.path, line.fens[2]!)).toBe('Position after 1…c5. White to move.');
   });
+
+  it('announces a step with the opening name and the numbers', () => {
+    const line = explorerLine(['e2e4', 'c7c5']);
+    expect(stepAnnouncement('Sicilian Defense', line.path, line.fens[2]!, 50, 0.57)).toBe(
+      'Sicilian Defense. Position after 1…c5. White to move. 50 games, you score 57%.',
+    );
+    expect(stepAnnouncement(undefined, [], START_FEN, 1, null)).toBe('Starting position. White to move. 1 game.');
+  });
 });
 
 describe('side', () => {
@@ -68,6 +78,8 @@ describe('row copy', () => {
     expect(rowText(41, 66, 0.58)).toBe('41 games (62%) · you score 58%');
     expect(rowText(1, 0, null)).toBe('1 game (100%)');
     expect(rowText(1, 240, 0)).toBe('1 game (<1%) · you score 0%');
+    expect(rowParts(41, 66, 0.58)).toEqual({ share: '41 games (62%)', score: 'you score 58%' });
+    expect(rowParts(3, 4, null)).toEqual({ share: '3 games (75%)', score: null });
   });
   it('shortens variation names under their family', () => {
     expect(variationName('Sicilian Defense', 'Sicilian Defense: Najdorf Variation')).toBe('Najdorf Variation');
@@ -90,7 +102,7 @@ describe('families', () => {
 describe('mistakesByMove', () => {
   const m = (over: Partial<Mistake>): Mistake =>
     ({ id: 'x', shortId: 'x', posKey: 'k', move: 'e2e4', color: 'white', status: 'active', ...over }) as Mistake;
-  it('indexes your active mistakes of one colour by position and move', () => {
+  it('indexes your listed mistakes of one colour by position and move (no dormant or snoozed ones)', () => {
     const now = 1_000;
     const map = mistakesByMove(
       [
@@ -99,6 +111,7 @@ describe('mistakesByMove', () => {
         m({ id: 'c', posKey: 'k3', status: 'mastered' }),
         m({ id: 'd', posKey: 'k4', snoozedUntil: now + 1 }),
         m({ id: 'e', posKey: 'k5', snoozedUntil: now - 1 }),
+        m({ id: 'f', posKey: 'k6', dormant: true }),
       ],
       'white',
       now,

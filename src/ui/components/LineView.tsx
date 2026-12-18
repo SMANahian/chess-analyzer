@@ -11,7 +11,7 @@ export interface LineViewProps {
   /** Index of the move whose position the board shows (none when undefined). */
   current?: number;
   onSelect?(index: number): void;
-  /** Colour of the first move: the best move (blue) or the habit (orange). */
+  /** Colour of the first move: the best move (green) or the habit (blue). */
   lead?: 'best' | 'habit';
   /** Accessible name of the list, e.g. "Best line". */
   label: string;

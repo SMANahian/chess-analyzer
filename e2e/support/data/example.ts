@@ -72,7 +72,7 @@ export function topMove(color: Color, path: readonly string[]): string {
 /** The most repeated active mistake whose line the explorer can walk, so its row links to it. */
 export function linkedMistake(now = Date.now()): Mistake {
   const candidates = own(demo.mistakes)
-    .filter(m => m.status === 'active' && m.kind !== 'book' && !(m.snoozedUntil !== undefined && m.snoozedUntil > now))
+    .filter(m => m.status === 'active' && m.kind !== 'book' && !m.dormant && !(m.snoozedUntil !== undefined && m.snoozedUntil > now))
     .sort((a, b) => b.count - a.count);
   const m = candidates.find(c => movesAfter(exampleGames(), c.color, c.path).some(x => x.uci === c.move));
   if (!m) throw new Error('no example mistake on a line of the explorer');

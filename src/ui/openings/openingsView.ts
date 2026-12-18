@@ -72,10 +72,18 @@ function shareText(games: number, total: number): string {
   return fraction > 0 && fraction < 0.005 ? '<1%' : formatPercent(fraction);
 }
 
+/** A moves-list row's numbers in two parts, so a narrow row wraps between them, not inside one. */
+export function rowParts(games: number, total: number, score: number | null): { share: string; score: string | null } {
+  return {
+    share: `${plural(games, 'game')} (${shareText(games, total)})`,
+    score: score === null ? null : `you score ${formatPercent(score)}`,
+  };
+}
+
 /** "41 games (62%) · you score 58%": the share of the games that continued from this position. */
 export function rowText(games: number, total: number, score: number | null): string {
-  const share = `${plural(games, 'game')} (${shareText(games, total)})`;
-  return score === null ? share : `${share} · you score ${formatPercent(score)}`;
+  const row = rowParts(games, total, score);
+  return row.score === null ? row.share : `${row.share} · ${row.score}`;
 }
 
 /** "Position after 2…c5. White to move." for the board's accessible name. */
@@ -83,6 +91,12 @@ export function boardLabel(path: readonly string[], fen: string): string {
   const turn: Color = fen.split(' ')[1] === 'b' ? 'black' : 'white';
   const after = path.length > 0 ? `Position after ${lastMoveLabel(path) ?? 'the last move'}` : 'Starting position';
   return `${after}. ${colorName(turn)} to move.`;
+}
+
+/** What screen readers hear after a step: "Sicilian Defense. Position after 1…c5. White to move. 50 games, you score 57%." */
+export function stepAnnouncement(name: string | undefined, path: readonly string[], fen: string, games: number, score: number | null): string {
+  const numbers = score === null ? plural(games, 'game') : `${plural(games, 'game')}, you score ${formatPercent(score)}`;
+  return `${name ? `${name}. ` : ''}${boardLabel(path, fen)} ${numbers}.`;
 }
 
 /** Families always listed, and the games a family needs to be listed beyond those. */
@@ -97,11 +111,14 @@ export function splitFamilies<F extends { games: number }>(families: readonly F[
   return { main, rest };
 }
 
-/** Your active mistakes as `color`, by `${posKey}|${move}` (snoozed ones left out). */
+/**
+ * Your listed mistakes as `color`, by `${posKey}|${move}`: active, not dormant (the latest analysis no
+ * longer finds it) and not snoozed, as in the Mistakes list.
+ */
 export function mistakesByMove(ms: readonly Mistake[], color: Color, now: number): Map<string, Mistake> {
   const out = new Map<string, Mistake>();
   for (const m of ms) {
-    if (m.status !== 'active' || m.color !== color) continue;
+    if (m.status !== 'active' || m.dormant || m.color !== color) continue;
     if (m.snoozedUntil !== undefined && m.snoozedUntil > now) continue;
     out.set(`${m.posKey}|${m.move}`, m);
   }

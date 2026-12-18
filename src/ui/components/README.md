@@ -23,8 +23,9 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
   set it in page CSS to override. As in OpenMoves it is the column with its 1.25rem gutters, so a page
   root is at most `--page-max` minus 2.5rem wide (882.5 px of content at 920).
 - Slots in `shellSlots.ts`: set `sessionBar` while a practice session runs (the header renders the session
-  chip, the sound toggle and End session), `leaveGuard` to confirm in-app navigation away, and `pageNote`
-  for a one-line status shown at the top of `<main>` on the given path.
+  chip, the sound toggle and, when `onEnd` is set, End session; the completion card leaves it out),
+  `leaveGuard` to confirm in-app navigation away, and `pageNote` for a one-line status shown at the top
+  of `<main>` on the given path.
 - Page frame classes (layout.css): `.hero` (big h1), `.setup-head` + `.setup-title` (tool h1), `.page-sub`,
   `.loading-card`. Primitives (base.css): `.btn` + `primary | ghost | danger | danger-outline | positive`,
   sizes `big | small | tiny | icon | block`; `.link`; `.chip` / `.chip.on`; `.card`; `.warn`, `.error`,
@@ -36,7 +37,11 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
   `Choice`, `DropZone`) is never shown; it is the control’s screen-reader description only. `Banner`,
   `EmptyState` and `ToastView` draw no icon (`icon` and `tone` are accepted and ignored). `ProgressCard`
   shows a title, one data line (“120 of 300 games · about 6 s left”), the bar and Cancel; `firstRun` is
-  accepted but adds nothing. `statusToastText` is one sentence (“2…c4?? marked as mastered.”).
+  accepted but adds nothing. A rate-limit pause (`jobView(…).paused`) has no spinner, bar or Cancel: it
+  counts down, then offers Try again (`retry`). `statusToastText` is one sentence (“2…c4?? marked as mastered.”).
+  Text buttons carry no icons (`CopyButton` included).
+- `friendlyError(err).text` never suggests the PGN upload: `suggestPgn` tells a caller that has one to
+  offer it as a link (“Upload a PGN file instead”). `errorLine(e)` gives “Title. Text” (or “Title.”).
 
 ## Modules
 
@@ -53,7 +58,7 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
 | `diagnostics.ts` | `boot`, `bootState`, `bootError`, `collectDiagnostics`, `errorText` | P1 | frozen |
 | `dialogs.tsx` | `ask(question)`, `confirm({ title, body, ok, danger? })`, `DialogHost` | P1 | frozen |
 | `EmptyState.tsx` | `EmptyState(props)` | P1 | frozen |
-| `errors.ts` | `friendlyError`, `messageOf`, `FriendlyError` | P1 | frozen |
+| `errors.ts` | `friendlyError`, `messageOf`, `errorLine`, `FriendlyError` | P1 | frozen |
 | `EvalChip.tsx` | `EvalChip({ score, sideToMove, viewer, grade?, pending?, title? })`, `evalChipText` | P1 | frozen |
 | `EvalText.tsx` | `EvalText(props)` (root `.eval-text`) | P1 | frozen |
 | `format.ts` | `moveLabel`, `shortLine(startFen, ucis, keepLast = 4)`, `evalWords`, `plural`, `formatPercent`, dates | P1 | frozen |
@@ -70,20 +75,20 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
 | `Modal.tsx` | `Modal(props)`, `Sheet(props)` | P1 | frozen |
 | `MoreMenu.tsx` | `MoreMenu({ label?, items, class? })`, `MoreMenuItem` | P1 | frozen |
 | `moves.ts` | `legalMoves`, `parseTypedMove` | P1 | frozen |
-| `MoveInput.tsx` | `MoveInput({ …, compact? })` | P1 | frozen |
+| `MoveInput.tsx` | `MoveInput({ …, compact? })` (Play stays enabled; empty submit focuses the field) | P1 | frozen |
 | `NextButton.tsx` | `NextButton(props)`, `nextKeyDecision(d)`, `nextTargetKind`, `keyAllowedFor`, `guardHeldKey` | P1 | frozen |
 | `Notice.tsx` | `NoticeHost({ children? })`, `Banner(props)`, `ToastView(props)`, `UpdatePrompt()` (the shell renders it inside `NoticeHost`) | P1 | frozen |
 | `notices.ts` | `jobSurfaces`, `registerJobSurface`, `useJobSurface`, `noticeCoveredBy` | P1 | frozen |
-| `PgnImport.tsx` | `PgnImport({ id, title?, headingLevel?, class?, onImported? })`, `requestPgnImport`, `PGN_ACCEPT` | P1 | frozen |
+| `PgnImport.tsx` | `PgnImport({ id, title?, headingLevel?, class?, onImported? })`, `requestPgnImport`, `PGN_ACCEPT`, `isPgnFile` (drops accept only what the picker offers) | P1 | frozen |
 | `Progress.tsx` | `ProgressBar({ value, max, label, class? })`, `LearnBar({ upToDate, due, total })` | P1 | frozen |
-| `ProgressCard.tsx` | `ProgressCard({ showFinished?, profileId?, compact?, firstRun? })`, `JobStatusPill`, `JobAnnouncer`, `jobView` | P1 | frozen |
+| `ProgressCard.tsx` | `ProgressCard({ showFinished?, profileId?, compact?, firstRun? })`, `JobStatusPill`, `JobAnnouncer`, `jobView` (`JobView` gained optional `paused`, `retry`) | P1 | frozen |
 | `PromotionPicker.tsx` | `PromotionPicker(props)` (used by `Board`) | P1 | frozen |
 | `RestoreDialog.tsx` | `RestoreBackupButton({ label, class? })`, `RestoreDialog({ file, onClose })` (day-0 stub) | P4 | frozen |
 | `safe.ts` | `safeRead`, `trainingCountsSafe` | P1 | frozen |
 | `ScoreBar.tsx` | `ScoreBar(props)`, `scoreTone` | P1 | frozen |
 | `SeverityPill.tsx` | `SeverityBadge({ mistake, compact? })` (alias `SeverityPill`) | P1 | frozen |
 | `shell.ts` | `focusesMain`, `updatePromptVisible`, `toolTabOf`, `tabCountText`, `isPlainLeftClick`, `inAppTarget` | P1 | shell-internal |
-| `shellSlots.ts` | `sessionBar`, `leaveGuard`, `pageNote` signals | P1 | frozen |
+| `shellSlots.ts` | `sessionBar` (`SessionBar.onEnd` optional), `leaveGuard`, `pageNote` signals | P1 | frozen |
 | `shortcuts.ts` | `SHORTCUTS`, `shortcutGroups`, `keyParts` | P1 | frozen |
 | `ShortcutsDialog.tsx` | `ShortcutsDialog`, `openShortcutsDialog`, `ShortcutTable`, `SingleKeyToggle`, `ShortcutKeys` | P1 | frozen |
 | `siteInfo.ts` | `SOURCE_URL`, `ISSUES_URL`, `OPENMOVES_URL`, `shippedUrl`, `SHIPPED_LICENSES`, `ENGINE_LICENSE`, `PRIVACY_TEXT`, `CREDITS` | P1 | frozen |

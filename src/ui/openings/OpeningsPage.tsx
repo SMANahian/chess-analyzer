@@ -77,7 +77,7 @@ export default function OpeningsPage({ route }: PageProps): JSX.Element {
       ) : (
         <>
           <Explorer side={side} line={line} book={book} onGo={go} />
-          <Families side={side} book={book} onRetry={retryBook} />
+          <Families key={side} side={side} book={book} onRetry={retryBook} />
         </>
       )}
       <BookChoices side={side} />

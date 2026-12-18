@@ -326,7 +326,6 @@
   color: var(--text);
   word-break: break-word;
 }
-.dialog-head,
 .modal-head {
   display: flex;
   align-items: center;
@@ -1120,12 +1119,7 @@ button.game-row[aria-pressed='true'] {
   gap: 0.25rem;
 }
 
-/* ── Backups: restore preview, delete all data ───────────────────────── */
-.restore-preview {
-  display: grid;
-  gap: 0.5rem;
-}
-.restore-preview ul,
+/* ── Backups: delete all data ─────────────────────────────────────────── */
 .delete-all-list {
   display: grid;
   gap: 2px;

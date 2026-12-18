@@ -7,7 +7,7 @@ import type { JSX } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import * as store from '../../state/store';
 import type { Color } from '../../core/types';
-import { friendlyError } from './errors';
+import { errorLine, friendlyError } from './errors';
 import { FileButton } from './forms';
 import { plural } from './format';
 import { runAction } from './hooks';
@@ -15,6 +15,11 @@ import { Spinner } from './Spinner';
 
 export const PGN_ACCEPT = '.pgn,application/x-chess-pgn,application/vnd.chess-pgn,text/plain';
 const MAX_NAMES = 8;
+
+/** Whether a dropped file is one the file picker offers (PGN_ACCEPT): a .pgn file, or plain text. */
+export function isPgnFile(file: Pick<File, 'name' | 'type'>): boolean {
+  return /\.pgn$/i.test(file.name) || ['application/x-chess-pgn', 'application/vnd.chess-pgn', 'text/plain'].includes(file.type);
+}
 
 type PgnStep =
   | { step: 'idle' }
@@ -66,8 +71,7 @@ export function PgnImport({ id, title, headingLevel = 2, class: cls, onImported 
       }
       setState({ step: 'pick', file, names: names.slice(0, MAX_NAMES) });
     } catch (err) {
-      const f = friendlyError(err);
-      setError(`${f.title}. ${f.text}`);
+      setError(errorLine(friendlyError(err)));
       setState({ step: 'idle' });
     }
   };
@@ -79,11 +83,17 @@ export function PgnImport({ id, title, headingLevel = 2, class: cls, onImported 
     if (ok) onImported?.();
   };
 
+  /** A dropped file (here or forwarded by Connect): anything the picker would not offer is refused. */
+  const onDropped = (file: File): void => {
+    if (isPgnFile(file)) void onFile(file);
+    else setError(`“${file.name}” isn’t a PGN file: choose a .pgn file.`);
+  };
+
   useEffect(() => {
     const r = request.value;
     if (!r || r.id !== id) return;
     request.value = null;
-    void onFile(r.file);
+    onDropped(r.file);
   }, [request.value, id]);
 
   // Back to the button after "Choose another file", a file without games or a finished import: the control
@@ -112,9 +122,9 @@ export function PgnImport({ id, title, headingLevel = 2, class: cls, onImported 
       onDrop={e => {
         setOver(false);
         const file = e.dataTransfer?.files[0];
-        if (!file || busy) return;
+        if (!file || busy || e.defaultPrevented) return;
         e.preventDefault();
-        void onFile(file);
+        onDropped(file);
       }}
     >
       {title ? <Heading id={`${id}-title`}>{title}</Heading> : null}

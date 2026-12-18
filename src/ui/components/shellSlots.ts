@@ -11,7 +11,8 @@ export interface SessionBar {
   /** Board sounds are on (the toggle's aria-pressed). */
   sound: boolean;
   onToggleSound(): void;
-  onEnd(): void;
+  /** End session; left out once the session is complete (its card has Finish), which hides the button. */
+  onEnd?(): void;
 }
 
 /**

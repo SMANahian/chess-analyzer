@@ -2,6 +2,7 @@
 // store.loadDemo as a demo own profile that looks alive and never syncs.
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
+import { effect } from '@preact/signals';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackupFile } from '../db/backup';
 import { useTestDb } from '../db/schema';
@@ -54,5 +55,16 @@ describe('public/demo/demo.json', () => {
     expect(requests).toEqual(['/demo/demo.json']);
     expect(store.syncProgress.value).toBeNull();
     expect(store.analysisProgress.value).toBeNull();
+  });
+
+  it('a reload publishes the profile together with its data: no view sees the profile without its mistakes', async () => {
+    await store.init();
+    const seen: string[] = [];
+    const stop = effect(() => {
+      seen.push(`${store.profiles.value.length}/${store.mistakes.value.length > 0}/${store.games.value.length > 0}`);
+    });
+    await store.loadDemo();
+    stop();
+    expect(seen).toEqual(['0/false/false', '1/true/true']);
   });
 });

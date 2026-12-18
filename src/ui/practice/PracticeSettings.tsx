@@ -1,6 +1,6 @@
 // The overview's Settings card (spec §4.3; OM:05, OM:06): Playback speed, then everything else under
-// ▸ Advanced settings. Every change is saved at once and used from the next position. Hints are
-// screen-reader descriptions only.
+// ▸ Advanced settings. The trainer's ▸ Practice settings shows the same body (OM:26). Every change is
+// saved at once and used from the next position. Hints are screen-reader descriptions only.
 import type { JSX } from 'preact';
 import {
   ADVANCE_DELAYS,
@@ -48,10 +48,19 @@ export function withCurrent(values: readonly number[], current: number, label: (
 const save = (patch: Partial<Settings>): void => void runAction(() => store.updateSettings(patch));
 
 export function PracticeSettings(): JSX.Element {
-  const s = store.settings.value;
   return (
     <section class="card practice-settings" aria-labelledby="practice-settings-h">
       <h2 id="practice-settings-h">Settings</h2>
+      <SettingsBody />
+    </section>
+  );
+}
+
+/** Playback speed, then ▸ Advanced settings: the Settings card's content, and the trainer's. */
+export function SettingsBody(): JSX.Element {
+  const s = store.settings.value;
+  return (
+    <>
       <Choice<number> label="Playback speed" value={s.playbackSpeed} options={SPEED_OPTIONS} onChange={playbackSpeed => save({ playbackSpeed })} />
       <details class="practice-advanced">
         <summary>Advanced settings</summary>
@@ -137,6 +146,6 @@ export function PracticeSettings(): JSX.Element {
           </SettingsGroup>
         </div>
       </details>
-    </section>
+    </>
   );
 }

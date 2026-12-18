@@ -66,16 +66,55 @@
   padding: 0;
   border-block: 1px solid var(--border);
 }
+/* Rows read like OpenMoves' button.game-row: the move in bold, the whole row its hit area (the button's
+   ::after covers it), hover on the row; Review → sits above that layer as its own link. */
 .move-row {
+  position: relative;
   display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.35rem 0.75rem;
-  padding-block: 0.45rem;
+  padding-block: 0.55rem;
+}
+@supports (grid-template-columns: subgrid) {
+  /* One move column for every row, as wide as the longest move. */
+  .next-moves {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+  }
+  .move-row {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+.move-row:hover {
+  background: var(--surface-2);
 }
 .move-btn {
-  justify-content: flex-start;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.move-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+.move-btn:focus-visible {
+  outline: none;
+}
+.move-btn:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .move-stats {
   color: var(--muted);
@@ -84,11 +123,15 @@
 }
 .move-flag {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.3rem 0.6rem;
   justify-self: end;
+  min-width: 0;
 }
 .move-review {
+  position: relative;
+  z-index: 1;
   font-size: 0.9rem;
   font-weight: 600;
   white-space: nowrap;
@@ -309,15 +352,25 @@
   .family-eco {
     display: none;
   }
+  .next-moves,
   .move-row {
-    grid-template-columns: 4.75rem minmax(0, 1fr);
-    column-gap: 0.6rem;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 0.75rem;
+  }
+  .move-row {
+    min-height: var(--touch);
+    padding-block: 0.4rem;
+  }
+  @supports (grid-template-columns: subgrid) {
+    .move-row {
+      grid-template-columns: subgrid;
+    }
   }
   .move-stats {
     font-size: 0.85rem;
   }
   .move-flag {
-    grid-column: 1 / -1;
+    grid-column: 2;
     justify-self: start;
   }
   .book-row {
@@ -333,5 +386,10 @@
   .book-row > .btn {
     grid-column: 1 / -1;
     justify-self: start;
+  }
+}
+@media (forced-colors: active) {
+  .move-btn:focus-visible::after {
+    outline-color: Highlight;
   }
 }

@@ -49,7 +49,11 @@ export function MoveInput({
     e.preventDefault();
     if (inactive) return;
     const value = text.trim();
-    if (!value) return;
+    if (!value) {
+      // Play stays enabled, as in OpenMoves: with nothing typed it just goes to the field.
+      (e.currentTarget as HTMLFormElement | null)?.querySelector('input')?.focus();
+      return;
+    }
     const uci = parseTypedMove(fen, value);
     if (!uci) {
       setError(`“${value}” isn’t a legal move here.`);
@@ -90,7 +94,7 @@ export function MoveInput({
           }}
         />
         {compact && !text.trim() ? null : (
-          <button type="submit" class="btn" disabled={inactive || !text.trim()}>
+          <button type="submit" class="btn" disabled={inactive}>
             Play
           </button>
         )}

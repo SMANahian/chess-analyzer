@@ -3,6 +3,7 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { LOW_CONFIDENCE_BELOW, THRESHOLDS, pawnsForLoss } from '../../core/winrate';
 import type { Severity } from '../../core/types';
+import * as store from '../../state/store';
 import { Badge } from '../components/Badge';
 import { CreditsList } from '../components/Credits';
 import { SeverityBadge } from '../components/SeverityPill';
@@ -21,10 +22,12 @@ function Item({ q, open, children }: { q: string; open?: boolean; children: Comp
   );
 }
 
+/** A link that opens in a new tab: "Source code ↗", the arrow kept on the last word's line. */
 function External({ to, children }: { to: string; children: ComponentChildren }): JSX.Element {
   return (
     <a href={to} target="_blank" rel="noopener noreferrer">
       {children}
+      <span aria-hidden="true">{'\u00a0'}↗</span>
       <span class="sr-only"> (opens in a new tab)</span>
     </a>
   );
@@ -33,6 +36,8 @@ function External({ to, children }: { to: string; children: ComponentChildren })
 const severity = (s: Severity): JSX.Element => <SeverityBadge mistake={{ severity: s, kind: 'mistake', confidence: 'normal' }} />;
 
 export default function HelpPage(_props: PageProps): JSX.Element {
+  // The analysis depth setting counts plies; the answer counts moves.
+  const firstMoves = Math.ceil(store.settings.value.openingPlies / 2);
   return (
     <div class="help-page">
       <section class="hero">
@@ -41,33 +46,41 @@ export default function HelpPage(_props: PageProps): JSX.Element {
       <div class="help-list">
         <Item q="What is a recurring mistake?" open>
           <p>
-            A move you played in the same position in at least two games that costs at least {THRESHOLDS.inaccuracy} points of
-            winning chances. Sometimes called a leak.
+            A move you played in the same position in at least two games that costs at least {THRESHOLDS.inaccuracy}% winning
+            chances.
           </p>
           <p>The list is ranked by cost: how often you play the move, recent games counting more, times how much it loses.</p>
         </Item>
 
         <Item q="What does “winning chances” mean?">
           <p>
-            The engine’s score turned into your chance of winning, as on Lichess. A move’s cost is the points it gives away:
-            from an equal position, {THRESHOLDS.inaccuracy} points is about {pawnsForLoss(THRESHOLDS.inaccuracy).toFixed(2)} pawns.
+            The engine’s score turned into your chance of winning, as on Lichess. A move’s cost is the share it gives away: from an
+            equal position, {THRESHOLDS.inaccuracy}% is about {pawnsForLoss(THRESHOLDS.inaccuracy).toFixed(2)} pawns.
           </p>
           <ul class="help-scale">
             <li>
-              {severity('inaccuracy')} {THRESHOLDS.inaccuracy}+ points
+              {severity('inaccuracy')} {THRESHOLDS.inaccuracy}% or more
             </li>
             <li>
-              {severity('mistake')} {THRESHOLDS.mistake}+ points
+              {severity('mistake')} {THRESHOLDS.mistake}% or more
             </li>
             <li>
-              {severity('blunder')} {THRESHOLDS.blunder}+ points
+              {severity('blunder')} {THRESHOLDS.blunder}% or more
             </li>
             <li>
-              <Badge tone="outline">Borderline</Badge> {THRESHOLDS.inaccuracy}–{LOW_CONFIDENCE_BELOW} points, within engine noise; hidden
-              by default
+              <Badge tone="outline">Borderline</Badge> {THRESHOLDS.inaccuracy}–{LOW_CONFIDENCE_BELOW}%, within engine noise; hidden by
+              default
             </li>
           </ul>
           <p>Evaluations are always from your side.</p>
+        </Item>
+
+        <Item q="What do the arrows mean?">
+          <ul class="help-steps">
+            <li>Blue, dashed: your move.</li>
+            <li>Green: the better move, or how to punish a scouted player’s move.</li>
+            <li>Amber, dashed: a scouted player’s move before its punishment is computed.</li>
+          </ul>
         </Item>
 
         <Item q="How does practice work?">
@@ -75,12 +88,12 @@ export default function HelpPage(_props: PageProps): JSX.Element {
             New positions start with the answer shown and come back once later in the session; that retry is the first grade.
             Reviews are asked once each.
           </p>
-          <p>Right answers push the next review further out; misses bring it closer.</p>
+          <p>Right answers push the next review further out; misses bring it closer. Quiz in Mistakes is unscored.</p>
         </Item>
 
         <Item q="Why is my gambit flagged?">
           <p>
-            A move that reaches a named opening and costs less than {THRESHOLDS.mistake} points is a{' '}
+            A move that reaches a named opening and costs less than {THRESHOLDS.mistake}% is a{' '}
             <SeverityBadge mistake={{ severity: 'inaccuracy', kind: 'book', confidence: 'normal' }} />: it stays out of practice and is
             listed on <a href={href('openings')}>Openings</a>.
           </p>
@@ -90,7 +103,7 @@ export default function HelpPage(_props: PageProps): JSX.Element {
         <Item q="How does the analysis work?">
           <ol class="help-steps">
             <li>Your public games are downloaded into this browser, or read from a PGN file.</li>
-            <li>Positions you reached in two or more games within the first 10 moves are collected.</li>
+            <li>Positions you reached in two or more games within the first {firstMoves} moves are collected.</li>
             <li>Stockfish 19 checks them on your device. Results are cached, so updates only check new positions.</li>
           </ol>
         </Item>
@@ -104,13 +117,14 @@ export default function HelpPage(_props: PageProps): JSX.Element {
 
         <Item q="Where is my data, and how do I back it up?">
           <p>
-            Only in this browser. <a href={href('data')}>Your data</a> creates and restores backup files.
+            Only in this browser. Safari may clear it after 7 days without a visit, unless the app is on your Home Screen.{' '}
+            <a href={href('data')}>Your data</a> creates and restores backup files.
           </p>
         </Item>
 
         <Item q="Keyboard shortcuts">
           <SingleKeyToggle />
-          <ShortcutTable headingLevel={3} />
+          <ShortcutTable headingLevel={2} />
         </Item>
 
         <Item q="Credits and licenses">
@@ -124,13 +138,13 @@ export default function HelpPage(_props: PageProps): JSX.Element {
         <Item q="Is this made by Lichess or Chess.com?">
           <p>
             No. It’s an independent, free and open-source project that uses their public game APIs.{' '}
-            <External to={SOURCE_URL}>Source code ↗</External>
+            <External to={SOURCE_URL}>Source code</External>
           </p>
         </Item>
 
         <Item q="I found a bug">
           <p>
-            <External to={ISSUES_URL}>Open an issue on GitHub ↗</External> and paste the diagnostics; they contain no games.
+            <External to={ISSUES_URL}>Open an issue on GitHub</External> and paste the diagnostics; they contain no games.
           </p>
           <CopyDiagnostics />
         </Item>

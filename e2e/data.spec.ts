@@ -1,6 +1,6 @@
-// Your data (#/data, spec §4.8): what is saved, the two-step typed delete (reloads to #/?deleted=1),
-// the restore preview (v3 and v2), invalid files, the in-dialog error when another tab starts a job,
-// and the old #/settings address.
+// Your data (#/data, spec §4.8): what is saved, Create backup, the two-step typed delete (reloads to
+// #/?deleted=1), the restore preview (v3 and v2), invalid files, the in-dialog error when another tab
+// starts a job, and the old #/settings address.
 import { chooseFile, dbAll, expect, openApp, test } from './support/app';
 import {
   exampleBackup,
@@ -21,6 +21,15 @@ test.describe('Your data', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Saved in this browser' })).toContainText(exampleLine());
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
+
+    // Create backup downloads the file and says so in place, with its size (no toast).
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Create backup', exact: true }).click();
+    expect((await download).suggestedFilename()).toMatch(/^chess-analyzer-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    await expect(page.getByRole('region', { name: 'Back up' }).getByRole('status')).toHaveText(
+      /^Created chess-analyzer-backup-\d{4}-\d{2}-\d{2}\.json \(\d+(\.\d)? [KM]B\)\.$/,
+    );
+    await expect(page.locator('.toast')).toHaveCount(0);
 
     // Step 1 lists what goes, with Cancel focused; Cancel gives focus back to the button.
     const open = page.getByRole('button', { name: 'Delete all data…', exact: true });

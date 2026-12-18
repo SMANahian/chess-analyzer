@@ -28,6 +28,10 @@ export interface JobView {
   fraction: number | null;
   eta?: string;
   cancellable: boolean;
+  /** Nothing runs (a rate-limit pause after the download ended): no spinner and no bar. */
+  paused?: boolean;
+  /** A button that starts the job again (the pause is over). */
+  retry?: RetryTarget;
   /** The profile the job belongs to. */
   profileId: string;
 }
@@ -70,12 +74,17 @@ function messageDetail(message: string | undefined): string {
 export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | null, now: number, opts: JobViewOptions = {}): JobView | null {
   const own = (profileId: string): boolean => opts.selfId === undefined || profileId === opts.selfId;
   if (sync?.phase === 'cooldown') {
+    // Every account was rate-limited and the download has ended: nothing runs, so nothing can be
+    // cancelled. The countdown says when to try again, then a button does it.
     const left = (sync.cooldownUntil ?? now) - now;
+    const retry: RetryTarget | undefined = left > 0 ? undefined : { kind: 'refresh', profileId: sync.profileId };
     return {
       title: `${sync.account ? platformName(sync.account.platform) : 'The site'} asked us to pause`,
-      detail: left > 0 ? `Try again in ${formatCountdown(left)}` : 'Try again now',
+      detail: left > 0 ? `Try again in ${formatCountdown(left)}` : '',
       fraction: null,
-      cancellable: true,
+      cancellable: false,
+      paused: true,
+      retry,
       profileId: sync.profileId,
     };
   }
@@ -240,7 +249,8 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
   const sync = store.syncProgress.value;
   const analysis = store.analysisProgress.value;
   const busy = store.busy.value;
-  const now = useNow(1000, busy);
+  // A rate-limit pause counts down while nothing is busy.
+  const now = useNow(1000, busy || sync?.phase === 'cooldown');
   const [dismissed, setDismissed] = useState<string | null>(null);
   const titleId = useId();
   const anyView = currentJobView(now);
@@ -281,12 +291,11 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
         </div>
         <div class="job-finished-actions">
           <button type="button" class="btn small" onClick={retry}>
-            <Icon name="refresh" size={16} />
             {done.retryLabel}
           </button>
           {done.suggestPgn ? (
             <a class="btn small ghost" href={href('leaks', undefined, { games: 'pgn' })}>
-              <Icon name="upload" size={16} /> Upload PGN instead
+              Upload a PGN file instead
             </a>
           ) : null}
           <button type="button" class="btn ghost icon small" aria-label="Dismiss" onClick={() => setDismissed(done.key)}>
@@ -298,10 +307,11 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
   }
 
   const line = view.eta ? [view.detail, `${view.eta} left`].filter(Boolean).join(' · ') : view.detail;
+  const again = view.retry;
   return (
     <section class={`card progress-card${compact ? ' compact' : ''}`} aria-labelledby={titleId}>
       <div class="progress-head">
-        <Spinner label="" />
+        {view.paused ? null : <Spinner label="" />}
         <div class="progress-text">
           <h2 class="progress-title" id={titleId}>
             {view.title}
@@ -313,8 +323,15 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
             Cancel
           </button>
         ) : null}
+        {again ? (
+          <button type="button" class="btn small progress-cancel" onClick={() => void runRetry(again)}>
+            Try again
+          </button>
+        ) : null}
       </div>
-      <ProgressBar value={view.fraction === null ? null : Math.round(view.fraction * 100)} max={100} label={view.title} />
+      {view.paused ? null : (
+        <ProgressBar value={view.fraction === null ? null : Math.round(view.fraction * 100)} max={100} label={view.title} />
+      )}
       {!compact && view.note ? <p class="note">{view.note}</p> : null}
     </section>
   );

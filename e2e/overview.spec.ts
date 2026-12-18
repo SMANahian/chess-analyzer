@@ -5,12 +5,12 @@
 import { expect, onboard, openApp, savedSettings, test } from './support/app';
 import { promotionBackup } from './support/backup';
 import { demo, manifest, readFixture } from './support/fixtures';
-import { demoSelf, demoTrainable, openExampleReport, progressRegion } from './support/practice-home/home';
+import { demoSelf, demoTrainable, emptyLinesSeen, openExampleReport, progressRegion, watchEmptyLines } from './support/practice-home/home';
 
 test.describe('Connect', () => {
   test('labels, the empty-submit error, and nothing labelled Cancel', async ({ page }) => {
     await openApp(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Find your repeated opening mistakes' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your repeated opening mistakes' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Analyze my games', exact: true })).toBeVisible();
     const lichess = page.getByLabel('Lichess username', { exact: true });
     await expect(lichess).toHaveCount(1);
@@ -85,7 +85,7 @@ test.describe('Connect', () => {
       dt.items.add(new File([json], 'backup.json', { type: 'application/json' }));
       return dt;
     }, JSON.stringify(promotionBackup(Date.now()).file));
-    // On PgnImport's own drop area, which would take any file: Connect sees the backup first.
+    // On PgnImport's own drop area: Connect sees the backup first.
     const zone = page.locator('#connect-pgn');
     await zone.dispatchEvent('dragenter', { dataTransfer: backup });
     await zone.dispatchEvent('dragover', { dataTransfer: backup });
@@ -138,6 +138,22 @@ test.describe('first run', () => {
     await expect(page.getByRole('button', { name: /^Browse positions \(\d+\)$/ })).toBeVisible();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
   });
+
+  test('#/train waits for the first positions, and stops waiting when the job ends without any', async ({ page, net }) => {
+    await onboard(page, { lichess: manifest.lichess.hero });
+    await expect(page.locator('.progress-card')).toBeVisible();
+    await page.evaluate(() => {
+      location.hash = '#/train';
+    });
+    await expect(page.getByRole('status').filter({ hasText: 'Waiting for positions…' })).toBeVisible();
+    const cancel = page.getByRole('button', { name: 'Cancel' }).first();
+    expect(await cancel.evaluate(b => b.closest('.progress-card') !== null)).toBe(true);
+    await cancel.click();
+    await expect(page.locator('#task-heading')).toHaveText('Nothing to practice');
+    await expect(page.getByRole('link', { name: 'Back to Practice' })).toBeVisible();
+    await expect(page.locator('[role="alert"]')).toHaveCount(0);
+    net.release();
+  });
 });
 
 test.describe('overview on the example report', () => {
@@ -162,6 +178,18 @@ test.describe('overview on the example report', () => {
     await learn.click();
     await expect(page).toHaveURL(/#\/train\?mode=learn$/);
     expect(net.requests).toEqual([]);
+  });
+
+  test('no empty state flashes while the data loads, after the example or a reload', async ({ page }) => {
+    // The store publishes the profile a moment before its games and mistakes.
+    await watchEmptyLines(page);
+    await openExampleReport(page);
+    await expect(progressRegion(page).locator('.practice-counts')).toBeVisible();
+    expect(await emptyLinesSeen(page)).toEqual([]);
+    await page.reload();
+    await expect(progressRegion(page).locator('.practice-counts')).toBeVisible();
+    await expect(page.locator('.page-sub')).toHaveText(`Example report · ${demo.games.length} games`);
+    expect(await emptyLinesSeen(page)).toEqual([]);
   });
 
   test('Settings are saved at once', async ({ page }) => {

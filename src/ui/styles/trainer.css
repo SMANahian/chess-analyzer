@@ -67,11 +67,8 @@
   display: grid;
   gap: 1rem;
 }
-/* The side column keeps OM:26's rows: each label with its select on one line, the select shrinking
-   (the Practice page's start options stack in a narrow container; not here). */
-.drill-settings .choice-line,
-.drill-settings .start-options .choice-line {
-  display: flex;
+/* OM:26's rows in the side column: each label with its select on one line, the select shrinking. */
+.drill-settings .choice-line {
   flex-wrap: nowrap;
 }
 .drill-settings .choice-line select {
@@ -80,24 +77,14 @@
   text-overflow: ellipsis;
 }
 .drill-settings .start-options {
-  display: grid;
-  gap: 0.75rem;
+  row-gap: 0.75rem;
 }
 .drill-settings .start-options .field-label {
   font-size: 0.9rem;
   font-weight: 450;
 }
 .drill-settings .start-options select {
-  min-width: 0;
-  width: 11rem;
-}
-.drill-settings .sound-choice {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.drill-settings .sound-choice > .choice-row {
-  flex: 1;
+  max-width: 100%;
 }
 
 /* ── Task card ───────────────────────────────────────────────────────── */

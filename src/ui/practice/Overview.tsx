@@ -2,8 +2,9 @@
 // then Progress and Settings side by side and Browse positions under them. Until something can be
 // practiced (the first run), only the job card and the Progress card show.
 import type { JSX } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Profile } from '../../core/types';
+import { bootState } from '../components/diagnostics';
 import { useAction } from '../components/hooks';
 import { ProgressCard } from '../components/ProgressCard';
 import { href } from '../router';
@@ -12,7 +13,7 @@ import { BrowsePositions } from './BrowsePositions';
 import { PracticeSettings } from './PracticeSettings';
 import { ProgressPanel } from './ProgressPanel';
 import { StorageNote } from './StorageNote';
-import { canUpdateGames, progressPhase, setAsideCount, showsExtras, subLine } from './practiceView';
+import { canUpdateGames, dataKnown, progressPhase, setAsideCount, settledState, showsExtras, subLine } from './practiceView';
 
 /** How long nothing must run before an empty state shows (jobs hand over to each other with short gaps). */
 const SETTLE_MS = 1_500;
@@ -26,33 +27,52 @@ function jobRunning(profileId: string): boolean {
   return syncing || analyzing || store.otherTabBusy.value;
 }
 
-/** True once `running` has been false for SETTLE_MS (or from the start, when `settledAtStart`). */
-function useSettled(running: boolean, settledAtStart: boolean): boolean {
-  const [settled, setSettled] = useState(settledAtStart && !running);
+interface Settled {
+  /** An empty state may show (see settledState). */
+  settled: boolean;
+  /** A job of this profile ran since the page opened. */
+  sawJob: boolean;
+}
+
+/** Whether an empty state may show: `known` settles at once until a job runs, then SETTLE_MS of quiet does. */
+function useSettled(running: boolean, known: boolean): Settled {
+  const [quiet, setQuiet] = useState(false);
+  const sawJob = useRef(false);
+  if (running) sawJob.current = true;
   useEffect(() => {
-    if (running) {
-      setSettled(false);
-      return;
-    }
-    const id = setTimeout(() => setSettled(true), SETTLE_MS);
+    setQuiet(false);
+    if (running) return;
+    const id = setTimeout(() => setQuiet(true), SETTLE_MS);
     return () => clearTimeout(id);
   }, [running]);
-  return settled && !running;
+  return { settled: settledState({ running, quiet, known, sawJob: sawJob.current }), sawJob: sawJob.current };
 }
 
 export function Overview({ profile }: { profile: Profile }): JSX.Element {
-  const games = store.games.value.length;
+  const gameList = store.games.value;
+  const mistakes = store.mistakes.value;
+  const games = gameList.length;
   const counts = store.practiceCounts.value;
   const analyzed = profile.lastAnalysisAt !== undefined;
   const running = jobRunning(profile.id);
-  // A profile that was just created has neither games nor an analysis yet: wait for its first job.
-  const settled = useSettled(running, analyzed || games > 0);
+  // The store publishes the profile a moment before its games and mistakes (at start-up, and after
+  // loading the example or a backup): until they arrive, an empty list means nothing yet.
+  const [initial] = useState(() => ({ games: store.games.peek(), mistakes: store.mistakes.peek() }));
+  const known = dataKnown({
+    booting: bootState.value === 'loading',
+    games,
+    mistakes: mistakes.length,
+    arrived: gameList !== initial.games || mistakes !== initial.mistakes,
+    analyzed,
+  });
+  const { settled, sawJob } = useSettled(running, known);
   const phase = progressPhase({
     trainable: counts.trainable,
+    loading: !settled && !sawJob,
     running: !settled,
     games,
     analyzed,
-    setAside: counts.trainable > 0 ? 0 : setAsideCount(store.mistakes.value, Date.now()),
+    setAside: counts.trainable > 0 ? 0 : setAsideCount(mistakes, Date.now()),
   });
   const extras = showsExtras(phase);
   return (

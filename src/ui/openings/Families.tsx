@@ -22,6 +22,7 @@ export interface FamiliesProps {
 
 const countIn = (ms: readonly ViewMistake[], name: string): number => ms.filter(m => inOpening(m, name)).length;
 
+/** Keyed by side by the page, so open families and "Show more" start over on the other side. */
 export function Families({ side, book, onRetry }: FamiliesProps): JSX.Element {
   const games = store.games.value;
   const plies = store.settings.value.openingPlies;
@@ -127,7 +128,7 @@ function FamilyRow({ f, total, side, counted, open, onToggle }: FamilyRowProps):
 function MistakesLink({ name, side, count }: { name: string; side: Color; count: number }): JSX.Element {
   if (count === 0) return <span class="family-mistakes" />;
   return (
-    <a class="family-mistakes" href={href('leaks', undefined, { opening: name, color: side })}>
+    <a class="family-mistakes" href={href('leaks', undefined, { opening: name, color: side })} aria-label={`${plural(count, 'mistake')} in ${name}`}>
       {plural(count, 'mistake')}
       <span aria-hidden="true"> →</span>
     </a>

@@ -40,6 +40,14 @@
 .connect-input:disabled {
   opacity: 0.6;
 }
+/* "Use “X” on Chess.com": one quiet link under the fields while only one is filled. */
+.connect-same {
+  justify-self: start;
+  margin-top: -0.35rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
 .connect-submit {
   justify-self: start;
   max-width: 100%;
@@ -159,29 +167,36 @@
   color: var(--accent);
 }
 
-/* Start options (OM .start-options): the selects keep one width and fill the card when it is narrow. */
+/* Start options (OM .start-options :2516): two rows of label and select, as on OM:05 at 390 px. The
+   selects share one right-aligned column, so they keep one width and shrink together (with an ellipsis)
+   in a narrow card; a very narrow card (a 320 px phone) puts each select under its label. */
 .start-options {
   display: grid;
-  gap: 0.6rem;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem 0.75rem;
   container-type: inline-size;
+}
+.start-options :is(.choice-row, .choice-line) {
+  display: contents;
 }
 .start-options .field-label {
   font-size: 0.93rem;
   font-weight: 550;
 }
 .start-options select {
-  min-width: 12rem;
+  justify-self: end;
+  min-width: 0;
   max-width: 100%;
+  text-overflow: ellipsis;
 }
-/* A narrow card (phones) puts each select under its label, full width. */
-@container (width < 26rem) {
-  .start-options .choice-line {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.3rem;
+@container (width < 19rem) {
+  .start-options :is(.field-label, select) {
+    grid-column: 1 / -1;
   }
   .start-options select {
     width: 100%;
+    margin-bottom: 0.3rem;
   }
 }
 
@@ -214,9 +229,14 @@
 .practice-empty .btn.primary {
   color: var(--on-accent);
 }
+/* While the games and mistakes load (a moment at start-up): the height of the counts and the bar. */
+.practice-loading {
+  min-height: 3.4rem;
+}
 
-/* Settings: Playback speed in OM's 650 weight, ▸ Advanced settings muted until open. */
-.practice-settings > .choice-row .field-label {
+/* Settings (the card, and the trainer's ▸ Practice settings): Playback speed in OM's 650 weight,
+   ▸ Advanced settings muted until open. */
+:is(.practice-settings, .drill-settings) > .choice-row .field-label {
   font-weight: 650;
 }
 details.practice-advanced {

@@ -200,11 +200,12 @@ a:hover {
     border-color 0.12s,
     transform 0.05s;
 }
-.btn:hover:not(:disabled) {
+/* aria-disabled buttons (ends of Back / Next, which stay in the Tab order) take no hover or press. */
+.btn:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--surface-2);
   text-decoration: none;
 }
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled, [aria-disabled='true']) {
   transform: translateY(1px);
 }
 .btn:disabled,
@@ -217,7 +218,7 @@ a:hover {
   border-color: var(--accent);
   color: var(--on-accent);
 }
-.btn.primary:hover:not(:disabled) {
+.btn.primary:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
 }
@@ -225,7 +226,7 @@ a:hover {
   background: transparent;
   border-color: transparent;
 }
-.btn.ghost:hover:not(:disabled) {
+.btn.ghost:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--surface-2);
 }
 .btn.danger {
@@ -233,7 +234,7 @@ a:hover {
   border-color: var(--danger);
   color: var(--on-accent);
 }
-.btn.danger:hover:not(:disabled) {
+.btn.danger:hover:not(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--danger) 85%, #000);
 }
 .btn.danger-outline {
@@ -241,7 +242,7 @@ a:hover {
   background: var(--surface);
   color: var(--danger);
 }
-.btn.danger-outline:hover:not(:disabled) {
+.btn.danger-outline:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--danger-soft);
 }
 /* The "positive secondary" button (Update games, Practice this position). */

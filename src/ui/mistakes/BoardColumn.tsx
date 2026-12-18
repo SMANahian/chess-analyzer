@@ -41,6 +41,13 @@ export function BoardColumn({ model, cursor, mode, flipped, onFlip, interactive,
   const arrows = model && learn && atRoot ? model.arrows : undefined;
   const label = model && cursor ? model.label(cursor.cursor) : 'Chess board, starting position.';
 
+  // Screen readers hear each step (the focused board's new name isn't announced); nothing when a
+  // mistake opens or another one is selected.
+  const at = cursor?.cursor ? `${cursor.cursor.line}:${cursor.cursor.index}` : '';
+  const seen = useRef({ key: model?.key, at, stepped: false });
+  if (seen.current.key !== model?.key) seen.current = { key: model?.key, at, stepped: false };
+  else if (seen.current.at !== at) seen.current = { key: model?.key, at, stepped: true };
+
   const onKeyDown = (e: KeyboardEvent): void => {
     if (!cursor || !learn || e.shiftKey || !isShortcut(e)) return;
     const onBoard = e.target instanceof Element && !!e.target.closest('.board[data-steps]');
@@ -79,6 +86,9 @@ export function BoardColumn({ model, cursor, mode, flipped, onFlip, interactive,
           </div>
         ) : null}
       </div>
+      <p class="sr-only" aria-live="polite">
+        {model && learn && seen.current.stepped ? label : ''}
+      </p>
       {model && learn ? (
         <p id={BOARD_HELP_ID} class="sr-only">
           With the board focused, the left and right arrow keys step through the moves; Home and End go to the start and the end of the line.

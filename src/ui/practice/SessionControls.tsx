@@ -1,5 +1,6 @@
 // Fills the shell's session topbar (spec §3.2) with data, never JSX: the session kind, the example flag
-// and the sound switch, plus End session. Set in a layout effect whenever they change, cleared on unmount.
+// and the sound switch, plus End session while the session runs (OpenMoves hides it on the summary).
+// Set in a layout effect whenever they change, cleared on unmount.
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { sessionBar } from '../components/shellSlots';
 import { playMove, stopSounds, unlockAudio } from '../sound';
@@ -10,7 +11,8 @@ export interface SessionControlsProps {
   label: string;
   /** The example profile: the shell shows "Example · Review". */
   example: boolean;
-  onEnd(): void;
+  /** End session; leave it out on the completion card, which has its own Finish. */
+  onEnd?(): void;
 }
 
 /** Turning sound on plays an "e4" sample; turning it off silences what is playing. */
@@ -30,9 +32,10 @@ export function SessionControls({ label, example, onEnd }: SessionControlsProps)
   const sound = store.settings.value.sound;
   const end = useRef(onEnd);
   end.current = onEnd;
+  const canEnd = onEnd !== undefined;
   useLayoutEffect(() => {
-    sessionBar.value = { label, example, sound, onToggleSound: toggleSound, onEnd: () => end.current() };
-  }, [label, example, sound]);
+    sessionBar.value = { label, example, sound, onToggleSound: toggleSound, ...(canEnd ? { onEnd: () => end.current?.() } : {}) };
+  }, [label, example, sound, canEnd]);
   useLayoutEffect(
     () => () => {
       sessionBar.value = null;

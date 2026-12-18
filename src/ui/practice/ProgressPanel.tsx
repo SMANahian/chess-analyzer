@@ -16,7 +16,7 @@ import { factsLine, fixedInRecentGames, sessionButtons, sinceVisit, statusLine, 
 
 export function ProgressPanel({ phase, profile }: { phase: ProgressPhase; profile: Profile }): JSX.Element {
   return (
-    <section class="card practice-progress" aria-labelledby="progress-h">
+    <section class="card practice-progress" aria-labelledby="progress-h" aria-busy={phase === 'loading' ? 'true' : undefined}>
       <h2 id="progress-h">Progress</h2>
       {phase === 'ready' ? <Ready /> : <Empty phase={phase} profile={profile} />}
     </section>
@@ -72,6 +72,9 @@ function Empty({ phase, profile }: { phase: Exclude<ProgressPhase, 'ready'>; pro
   const [run, pending] = useAction();
   const busy = store.busy.value || store.otherTabBusy.value;
   switch (phase) {
+    case 'loading':
+      // The games and mistakes are on their way (a moment at start-up): keep the room, say nothing.
+      return <div class="practice-loading" aria-hidden="true" />;
     case 'running':
       return <p class="practice-empty">No positions yet.</p>;
     case 'no-games':

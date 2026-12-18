@@ -1,7 +1,7 @@
 // App state (signals) + actions. The UI imports only this module and pure helpers from core/.
 // Long jobs (sync, analysis, PGN import) run one at a time per tab through a queue, and one tab at a
 // time across tabs (Web Lock); progress and results flow into the signals as they happen.
-import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals';
+import { batch, computed, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { version as APP_VERSION } from '../../package.json';
 import { normalizeUci } from '../core/chess';
 import { applyFilters } from '../core/filters';
@@ -273,34 +273,42 @@ function localDay(ms: number): string {
  * count with its day (see newToday) and returns it.
  */
 async function loadNewToday(): Promise<number> {
-  const self = selfProfile.value;
-  const firstAttempt = new Map<string, number>();
-  const attempts = self ? await repo.getAttempts(self.id) : [];
-  for (const a of attempts) if (!firstAttempt.has(a.mistakeId)) firstAttempt.set(a.mistakeId, a.at);
   const today = localDay(now());
-  const count = [...firstAttempt.values()].filter(at => localDay(at) === today).length;
+  const count = await countStartedOn(selfProfile.value?.id, today);
   startedNew.value = { day: today, count };
   return count;
 }
 
-async function reloadSelfData(): Promise<void> {
-  const self = selfProfile.value;
-  if (!self) {
-    mistakes.value = [];
-    reviews.value = new Map();
-    games.value = [];
-    return;
-  }
-  const [ms, rs, gs] = await Promise.all([repo.getMistakes(self.id), repo.getReviews(self.id), repo.getGames(self.id)]);
-  mistakes.value = ms;
-  reviews.value = new Map(rs.map(r => [r.mistakeId, r]));
-  games.value = gs;
+/** How many of the profile's mistakes had their first attempt on `day` (local 'YYYY-MM-DD'). */
+async function countStartedOn(profileId: string | undefined, day: string): Promise<number> {
+  const firstAttempt = new Map<string, number>();
+  const attempts = profileId ? await repo.getAttempts(profileId) : [];
+  for (const a of attempts) if (!firstAttempt.has(a.mistakeId)) firstAttempt.set(a.mistakeId, a.at);
+  return [...firstAttempt.values()].filter(at => localDay(at) === day).length;
 }
 
+/**
+ * Reads settings, profiles and the own profile's data, then publishes them in one batch: no view sees
+ * the new profiles with the old (or no) mistakes in between, so a reload never flashes an empty state.
+ */
 async function reloadAll(): Promise<void> {
-  settings.value = await repo.getSettings();
-  profiles.value = await repo.listProfiles();
-  await Promise.all([reloadSelfData(), loadNewToday()]);
+  const [nextSettings, nextProfiles] = await Promise.all([repo.getSettings(), repo.listProfiles()]);
+  const self = nextProfiles.find(p => p.kind === 'self');
+  const today = localDay(now());
+  const [ms, rs, gs, count] = await Promise.all([
+    self ? repo.getMistakes(self.id) : [],
+    self ? repo.getReviews(self.id) : [],
+    self ? repo.getGames(self.id) : [],
+    countStartedOn(self?.id, today),
+  ]);
+  batch(() => {
+    settings.value = nextSettings;
+    profiles.value = nextProfiles;
+    mistakes.value = ms;
+    reviews.value = new Map(rs.map(r => [r.mistakeId, r]));
+    games.value = gs;
+    startedNew.value = { day: today, count };
+  });
 }
 
 async function reloadProfiles(): Promise<void> {

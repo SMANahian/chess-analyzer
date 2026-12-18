@@ -1,5 +1,6 @@
 // Openings (#/openings, spec §4.6) on the example report: the moves list, its rows, the board, its
-// buttons and keys walk the line kept in the URL; the side switch; a flagged move links to its mistake.
+// buttons and keys walk the line kept in the URL; the side switch; keyboard focus after a step; a
+// flagged move links to its mistake.
 import { clickMove, expect, test } from './support/app';
 import { linkedMistake, openExample, openingsHash, topMove } from './support/data/example';
 
@@ -50,6 +51,30 @@ test.describe('openings', () => {
     await expect(page).toHaveURL(at('black', []));
     await expect(page.getByRole('heading', { level: 3, name: 'Their moves from here' })).toBeVisible();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
+  });
+
+  test('keyboard: focus stays in the moves list and on the buttons at the ends', async ({ page }) => {
+    await openExample(page, '#/openings');
+    const moves = page.locator('.next-moves .move-btn');
+    await expect(moves.first()).toBeVisible({ timeout: 20_000 });
+
+    // Enter on a row plays it; its button is gone, so focus moves to the new list and the step is announced.
+    const first = topMove('white', []);
+    await moves.first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(at('white', [first]));
+    await expect(moves.first()).toBeFocused();
+    await expect(page.locator('.openings-board [aria-live="polite"]')).toContainText(/Position after 1\.\S+\. Black to move\./);
+
+    // Start at the start stays in the Tab order (aria-disabled) and keeps focus.
+    const start = page.getByRole('button', { name: 'Start', exact: true });
+    await start.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(at('white', []));
+    await expect(start).toBeFocused();
+    await expect(start).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(at('white', []));
   });
 
   test('a flagged move links to its mistake', async ({ page }) => {

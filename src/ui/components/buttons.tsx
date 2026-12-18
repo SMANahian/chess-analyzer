@@ -2,7 +2,6 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { copyText, toast } from './hooks';
-import { Icon } from './Icon';
 import { messageOf } from './errors';
 
 export interface CopyButtonProps {
@@ -32,7 +31,6 @@ export function CopyButton({ text, label = 'Copy', class: cls = 'btn small' }: C
   };
   return (
     <button type="button" class={cls} onClick={onClick} disabled={state === 'busy'} aria-live="polite">
-      <Icon name={state === 'done' ? 'check' : 'copy'} size={18} />
       {state === 'done' ? 'Copied' : label}
     </button>
   );

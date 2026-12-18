@@ -12,9 +12,7 @@ import { CreditsList } from './components/Credits';
 import { DeleteAllData } from './components/DeleteAllData';
 import { bootError, bootState, collectDiagnostics, errorText } from './components/diagnostics';
 import { DialogHost } from './components/dialogs';
-import { friendlyError } from './components/errors';
-import { isoDate } from './components/format';
-import { downloadBlob, runAction, useAction } from './components/hooks';
+import { runAction, useAction } from './components/hooks';
 import { Icon } from './components/Icon';
 import { habitLabel } from './components/leakView';
 import { NoticeHost, UpdatePrompt } from './components/Notice';
@@ -28,6 +26,7 @@ import { Spinner } from './components/Spinner';
 import { pageTitle } from './pageTitle';
 import { href, navigate, route, type PageProps, type Route, type RouteName } from './router';
 import { applyTheme, isThemePref, storedThemePref, type ThemePref } from './theme';
+import { BackupControl } from './data/BackupControl';
 
 // ── Pages (spec §6.4) ───────────────────────────────────────────────────
 interface PageModule {
@@ -227,7 +226,7 @@ function BootSplash(): JSX.Element {
 function ReloadButton({ small = false }: { small?: boolean }): JSX.Element {
   return (
     <button type="button" class={small ? 'btn small' : 'btn'} onClick={() => location.reload()}>
-      <Icon name="refresh" size={small ? 16 : 18} /> Reload
+      Reload
     </button>
   );
 }
@@ -355,17 +354,23 @@ function TabCount(): JSX.Element | null {
 }
 
 function SessionControls({ bar }: { bar: SessionBar }): JSX.Element {
+  const chip = bar.example ? `Example · ${bar.label}` : bar.label;
+  const end = bar.onEnd;
   return (
     <div class="session-controls">
-      <span class="session-chip">{bar.example ? `Example · ${bar.label}` : bar.label}</span>
+      <span class="session-chip" title={chip}>
+        {chip}
+      </span>
       <span class="session-spacer" />
       <button type="button" class="btn ghost sound-toggle" aria-pressed={bar.sound} aria-label="Board sounds" onClick={() => bar.onToggleSound()}>
         <Icon name={bar.sound ? 'volume' : 'volume-off'} size={18} />
         <span class="sound-label">{bar.sound ? 'Sound on' : 'Sound off'}</span>
       </button>
-      <button type="button" class="btn end-session" onClick={() => bar.onEnd()}>
-        End session
-      </button>
+      {end ? (
+        <button type="button" class="btn end-session" onClick={() => end()}>
+          End session
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -499,7 +504,8 @@ function Footer({ r }: { r: Route }): JSX.Element {
         Help
       </a>
       <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-        Source code ↗<span class="sr-only"> (opens in a new tab)</span>
+        Source code<span aria-hidden="true"> ↗</span>
+        <span class="sr-only"> (opens in a new tab)</span>
       </a>
       <details class="credits">
         <summary>Credits</summary>
@@ -581,12 +587,13 @@ export function RecoveryScreen({ error }: { error: unknown }): JSX.Element {
           <p>If reloading doesn’t help, create a backup, then delete all data.</p>
           <div class="recovery-actions">
             <ReloadButton />
-            <BackupButton />
+            <BackupControl />
             <DeleteAllData />
           </div>
           <p class="recovery-report note">
             <a href={ISSUES_URL} target="_blank" rel="noopener noreferrer">
-              Report on GitHub ↗<span class="sr-only"> (opens in a new tab)</span>
+              Report on GitHub<span aria-hidden="true"> ↗</span>
+              <span class="sr-only"> (opens in a new tab)</span>
             </a>
             <CopyButton text={() => collectDiagnostics(error)} label="Copy diagnostics" />
           </p>
@@ -597,33 +604,6 @@ export function RecoveryScreen({ error }: { error: unknown }): JSX.Element {
         </div>
       </main>
     </div>
-  );
-}
-
-/** "Create backup" with its outcome shown in place (the recovery screen has no toasts). */
-function BackupButton(): JSX.Element {
-  const [state, setState] = useState<{ busy: boolean; text?: string; error?: boolean }>({ busy: false });
-  const run = async (): Promise<void> => {
-    setState({ busy: true });
-    try {
-      const blob = await store.exportData();
-      downloadBlob(blob, `chess-analyzer-backup-${isoDate(Date.now())}.json`);
-      setState({ busy: false, text: 'Backup downloaded.' });
-    } catch (err) {
-      setState({ busy: false, text: `Backup failed: ${friendlyError(err).text}`, error: true });
-    }
-  };
-  return (
-    <>
-      <button type="button" class="btn" disabled={state.busy} onClick={() => void run()}>
-        <Icon name="download" size={18} /> Create backup
-      </button>
-      {state.text ? (
-        <span class={state.error ? 'error' : 'note'} role={state.error ? 'alert' : 'status'}>
-          {state.text}
-        </span>
-      ) : null}
-    </>
   );
 }
 

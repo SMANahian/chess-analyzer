@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveTheme, isThemePref } from '../theme';
-import { friendlyError } from './errors';
+import { errorLine, friendlyError } from './errors';
 
 describe('resolveTheme', () => {
   it('follows the system only for "system"', () => {
@@ -31,10 +31,17 @@ describe('friendlyError', () => {
   it('suggests a PGN upload for network, CORS and rate limits', () => {
     expect(friendlyError(sourceError('network')).suggestPgn).toBe(true);
     expect(friendlyError(sourceError('rate-limited')).title).toContain('Lichess asked us to slow down');
-    // One sentence that says what to do (text policy); the network one keeps the PGN way around it.
+    // One sentence that says what to do (text policy); the PGN way around it is the caller's link, so
+    // the sentence never repeats it (and scouted players have no PGN upload at all).
     expect(friendlyError(sourceError('rate-limited')).text).toBe('Wait a minute and try again.');
-    expect(friendlyError(sourceError('network')).text).toBe('Check your connection or ad-blocker, or upload a PGN file instead.');
+    expect(friendlyError(sourceError('network')).text).toBe('Check your connection or ad-blocker.');
+    expect(friendlyError(sourceError('closed'))).toMatchObject({ title: 'This account is closed', text: '', suggestPgn: true });
     expect(friendlyError(new TypeError('Failed to fetch')).kind).toBe('network');
+  });
+
+  it('errorLine joins the title and the sentence, or ends the title when there is none', () => {
+    expect(errorLine(friendlyError(sourceError('network')))).toBe('Couldn’t reach Lichess. Check your connection or ad-blocker.');
+    expect(errorLine(friendlyError(sourceError('closed')))).toBe('This account is closed.');
   });
 
   it('handles aborts and arbitrary values', () => {

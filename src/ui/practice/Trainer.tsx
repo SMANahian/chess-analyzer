@@ -366,7 +366,8 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
       onRetrySave={saves.retry}
     />
   );
-  const controls = <SessionControls label={session.label} example={session.example} onEnd={endSession} />;
+  // The completion card has Finish, so the topbar drops End session (as OpenMoves does).
+  const controls = <SessionControls label={session.label} example={session.example} onEnd={complete ? undefined : endSession} />;
   const leaveDialog = leave.request ? <LeaveSession saves={saves} onStay={() => leave.answer(false)} onLeave={() => leave.answer(true)} /> : null;
 
   if (complete) {

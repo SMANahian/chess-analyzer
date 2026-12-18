@@ -14,6 +14,7 @@ import { practiceCards } from '../components/trainFlow';
 import { href, navigate, type PageProps } from '../router';
 import { unlockForSession } from '../sound';
 import * as store from '../../state/store';
+import '../styles/practice.css';
 import '../styles/trainer.css';
 import { sessionKindOf, type SessionKind } from './sessionQueue';
 import { Trainer, type TrainerSession } from './Trainer';
@@ -121,9 +122,14 @@ export default function SessionPage({ route: r }: PageProps): JSX.Element {
 function SessionLoader({ query }: { query: Query }): JSX.Element {
   const [state, setState] = useState<State>({ k: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  // While the first analysis runs with no positions yet, the page waits for them.
-  const hasMistakes = store.mistakes.value.length > 0;
+  // While the first analysis runs with no positions yet, the page waits for them (or for the job to end),
+  // then builds once more. Only the waiting state rebuilds: a rebuild after the session started would
+  // replace the running session.
   const waiting = state.k === 'empty' && state.empty.k === 'analyzing';
+  const changed = waiting && (store.mistakes.value.length > 0 || !store.busy.value);
+  useEffect(() => {
+    if (changed) setAttempt(a => a + 1);
+  }, [changed, state]);
 
   useEffect(() => {
     let live = true;
@@ -137,7 +143,7 @@ function SessionLoader({ query }: { query: Query }): JSX.Element {
     return () => {
       live = false;
     };
-  }, [attempt, waiting && hasMistakes]);
+  }, [attempt]);
 
   switch (state.k) {
     case 'loading':

@@ -84,6 +84,12 @@ export const lastBackupLine = (at: number | undefined, now: number): string => (
 /** `chess-analyzer-backup-YYYY-MM-DD.json` (UTC date). */
 export const backupFileName = (now: number): string => `chess-analyzer-backup-${new Date(now).toISOString().slice(0, 10)}.json`;
 
+/** The backup's status line, as OpenMoves': "Created chess-analyzer-backup-2026-12-17.json (2.4 MB)." */
+export function backupCreatedText(name: string, bytes: number): string {
+  const size = formatBytes(bytes);
+  return size ? `Created ${name} (${size}).` : `Created ${name}.`;
+}
+
 /** `chess-analyzer-leaks-YYYY-MM-DD.pgn` (the old name is kept). */
 export const pgnFileName = (now: number): string => `chess-analyzer-leaks-${new Date(now).toISOString().slice(0, 10)}.pgn`;
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BackupPreview } from '../../db/backup';
 import {
+  backupCreatedText,
   backupFileName,
   deleteContents,
   FALLBACK_CONTENTS,
@@ -84,6 +85,10 @@ describe('storage and backups', () => {
   it('names the files by date', () => {
     expect(backupFileName(NOW)).toBe('chess-analyzer-backup-2026-12-17.json');
     expect(pgnFileName(NOW)).toBe('chess-analyzer-leaks-2026-12-17.pgn');
+    expect(backupCreatedText('chess-analyzer-backup-2026-12-17.json', 2.4 * 1024 * 1024)).toBe(
+      'Created chess-analyzer-backup-2026-12-17.json (2.4 MB).',
+    );
+    expect(backupCreatedText('b.json', Number.NaN)).toBe('Created b.json.');
   });
 });
 

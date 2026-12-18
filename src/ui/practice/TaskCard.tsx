@@ -112,8 +112,18 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
         <>
           {showHints ? (
             <div class="row-actions">
-              <button type="button" class="btn" title={hintLevel === 0 ? 'Hint (H)' : 'Show move (H)'} onClick={() => send({ type: 'hint' })} disabled={busy}>
-                {hintLevel === 0 ? 'Hint' : 'Show move'} <kbd class="kbd-hint">H</kbd>
+              <button
+                type="button"
+                class="btn"
+                title={hintLevel === 0 ? 'Hint (H)' : 'Show move (H)'}
+                aria-keyshortcuts="H"
+                onClick={() => send({ type: 'hint' })}
+                disabled={busy}
+              >
+                {hintLevel === 0 ? 'Hint' : 'Show move'}{' '}
+                <kbd class="kbd-hint" aria-hidden="true">
+                  H
+                </kbd>
               </button>
               {hintLevel === 0 ? (
                 <button type="button" class="btn ghost" onClick={() => send({ type: 'show' })} disabled={busy}>

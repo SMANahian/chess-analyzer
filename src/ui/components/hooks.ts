@@ -1,7 +1,7 @@
 // Small shared hooks and action helpers for pages.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import * as store from '../../state/store';
-import { friendlyError } from './errors';
+import { errorLine, friendlyError } from './errors';
 
 /** Re-renders every `intervalMs` while enabled and returns the current time (for countdowns and "x min ago"). */
 export function useNow(intervalMs: number, enabled = true): number {
@@ -96,7 +96,7 @@ export async function runAction(fn: () => Promise<unknown> | unknown, opts: { su
     return true;
   } catch (err) {
     const e = friendlyError(err);
-    if (e.kind !== 'aborted') toast('error', `${e.title}. ${e.text}`);
+    if (e.kind !== 'aborted') toast('error', errorLine(e));
     return false;
   }
 }

@@ -9,7 +9,7 @@ export interface FriendlyError {
   text: string;
   /** The failing site, when known. */
   platform?: OnlinePlatform;
-  /** Offer the PGN upload as a way around the problem. */
+  /** A PGN upload gets around the problem: a caller that has one offers it (the text never does). */
   suggestPgn: boolean;
 }
 
@@ -53,7 +53,7 @@ export function messageOf(err: unknown): string {
   return typeof msg === 'string' ? msg : String(err);
 }
 
-/** Maps any thrown value to a short title + one sentence that says what to do. */
+/** Maps any thrown value to a short title + at most one sentence that says what to do. */
 export function friendlyError(err: unknown): FriendlyError {
   const kind = kindOf(err);
   const account = accountOf(err);
@@ -72,7 +72,7 @@ export function friendlyError(err: unknown): FriendlyError {
       return {
         ...base,
         title: 'This account is closed',
-        text: 'Upload a PGN export instead.',
+        text: '',
         suggestPgn: true,
       };
     case 'rate-limited':
@@ -86,7 +86,7 @@ export function friendlyError(err: unknown): FriendlyError {
       return {
         ...base,
         title: `Couldn’t reach ${platform ? site : 'Lichess or Chess.com'}`,
-        text: 'Check your connection or ad-blocker, or upload a PGN file instead.',
+        text: 'Check your connection or ad-blocker.',
         suggestPgn: true,
       };
     case 'aborted':
@@ -101,4 +101,9 @@ export function friendlyError(err: unknown): FriendlyError {
     default:
       return { ...base, title: 'Something went wrong', text: messageOf(err) || 'Unknown error.' };
   }
+}
+
+/** Title and sentence as one line ("Title. Text"); just "Title." when there is no sentence. */
+export function errorLine(e: Pick<FriendlyError, 'title' | 'text'>): string {
+  return e.text ? `${e.title}. ${e.text}` : `${e.title}.`;
 }

@@ -3,6 +3,7 @@ import { START_FEN } from '../../core/chess';
 import type { AnalysisProgress, SyncProgress } from '../../core/types';
 import { arrowFromUci, replayFrames } from './Board';
 import { evalParts, evalSpoken } from './EvalText';
+import { isPgnFile } from './PgnImport';
 import { jobView } from './ProgressCard';
 
 const NOW = 1_800_000_000_000;
@@ -44,13 +45,18 @@ describe('jobView', () => {
     expect(jobView(s, null, NOW, { selfId: 'rival' })?.title).toBe('Downloading your Chess.com games');
   });
 
-  it('counts down a rate-limit pause (nothing resumes by itself, so it says when to try again)', () => {
+  it('counts down a rate-limit pause (nothing resumes by itself, so it says when to try again, then offers it)', () => {
     const paused = sync({ phase: 'cooldown', cooldownUntil: NOW + 45_000, account: { platform: 'lichess', username: 'x' } });
     const v = jobView(paused, null, NOW);
     expect(v?.title).toBe('Lichess asked us to pause');
     expect(v?.detail).toBe('Try again in 45 s');
     expect(v?.fraction).toBeNull();
-    expect(jobView(paused, null, NOW + 50_000)?.detail).toBe('Try again now');
+    // The download has ended: there is nothing to cancel, and no spinner or bar.
+    expect(v).toMatchObject({ cancellable: false, paused: true });
+    expect(v?.retry).toBeUndefined();
+    const over = jobView(paused, null, NOW + 50_000);
+    expect(over?.detail).toBe('');
+    expect(over?.retry).toEqual({ kind: 'refresh', profileId: 'p' });
   });
 
   it('shows analysis progress by weight, with the mistakes found and ETA, and no explanatory note', () => {
@@ -97,5 +103,16 @@ describe('EvalText', () => {
   });
   it('reads a single score as it is shown', () => {
     expect(evalSpoken(evalParts({ from: { cp: 30 }, sideToMove: 'white', user: 'white', who: 'Them' }))).toBe('Them: +0.30 (about equal)');
+  });
+});
+
+describe('isPgnFile', () => {
+  it('takes what the file picker offers: a .pgn file (any type) or plain text', () => {
+    expect(isPgnFile({ name: 'games.PGN', type: '' })).toBe(true);
+    expect(isPgnFile({ name: 'lichess_hero.pgn', type: 'application/octet-stream' })).toBe(true);
+    expect(isPgnFile({ name: 'export.txt', type: 'text/plain' })).toBe(true);
+    expect(isPgnFile({ name: 'x', type: 'application/x-chess-pgn' })).toBe(true);
+    expect(isPgnFile({ name: 'chess-analyzer-backup-2026-12-18.json', type: 'application/json' })).toBe(false);
+    expect(isPgnFile({ name: 'board.png', type: 'image/png' })).toBe(false);
   });
 });

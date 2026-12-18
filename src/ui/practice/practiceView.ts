@@ -1,7 +1,6 @@
 // Practice home (spec §4.1–§4.3.1): what Connect and the overview show, as pure functions.
 import type { Account, Mistake, Profile, ReviewState } from '../../core/types';
 import type { PracticeCounts } from '../../state/store';
-import type { FriendlyError } from '../components/errors';
 import { formatCount, platformName, plural } from '../components/format';
 import { untilText } from '../components/trainFlow';
 import { href } from '../router';
@@ -21,13 +20,15 @@ export function accountsFrom(lichess: string, chesscom: string): Account[] {
 }
 
 /**
- * The sentence after an account error's title on Connect. When the box offers "Upload a PGN file
- * instead" as a link, the same advice is left out of the sentence ('' when nothing else is left).
+ * With exactly one username typed, the offer to use it on the other site too ("Use “X” on Chess.com"):
+ * the site whose field is empty, and the name. null when both or neither are filled.
  */
-export function connectErrorText(e: Pick<FriendlyError, 'text' | 'suggestPgn'>): string {
-  if (!e.suggestPgn) return e.text;
-  const text = e.text.replace(/,? or upload a PGN (?:file|export) instead\.$/i, '.');
-  return /^upload a PGN (?:file|export) instead\.$/i.test(text) ? '' : text;
+export function sameNameOffer(lichess: string, chesscom: string): { platform: Account['platform']; name: string } | null {
+  const l = lichess.trim();
+  const c = chesscom.trim();
+  if (l && !c) return { platform: 'chesscom', name: l };
+  if (c && !l) return { platform: 'lichess', name: c };
+  return null;
 }
 
 /** A file dropped on Connect: a backup (.json) opens the restore dialog, anything else starts the PGN flow. */
@@ -37,13 +38,17 @@ export function dropKind(file: Pick<File, 'name' | 'type'>): 'backup' | 'pgn' {
 
 // ── Overview head ───────────────────────────────────────────────────────
 
-/** The fact line under the player's name: "TestHero on Lichess · 120 games", "Example report · 500 games". */
+/**
+ * The fact line under the player's name: "TestHero on Lichess · 120 games", "Example report · 500 games".
+ * The count is left out at 0 (no games yet, or still loading).
+ */
 export function subLine(p: Pick<Profile, 'accounts' | 'demo'>, games: number): string {
-  const n = plural(games, 'game');
-  if (p.demo) return `Example report · ${n}`;
-  if (p.accounts.length === 0) return `Imported from PGN · ${n}`;
-  const accounts = p.accounts.map(a => `${a.username} on ${platformName(a.platform)}`);
-  return (games > 0 ? [...accounts, n] : accounts).join(' · ');
+  const head = p.demo
+    ? ['Example report']
+    : p.accounts.length === 0
+      ? ['Imported from PGN']
+      : p.accounts.map(a => `${a.username} on ${platformName(a.platform)}`);
+  return (games > 0 ? [...head, plural(games, 'game')] : head).join(' · ');
 }
 
 /** "Update games" is offered for profiles with accounts, never for the example. */
@@ -119,14 +124,18 @@ export function statusLine(c: PracticeCounts, o: Pick<SessionOptions, 'newPerDay
 /**
  * What the Progress card shows:
  * - `ready`: counts, start options and session buttons (Settings and Browse show too);
+ * - `loading`: the profile's data isn't known yet (starting up, or just loaded): no text;
  * - `running`: a job of this profile runs (or another tab analyzes) and nothing is ready yet;
  * - `no-games`, `not-analyzed`, `none-found` (analyzed, nothing recurring) and `nothing-left`
  *   (everything mastered, ignored or snoozed): one line and one button.
  */
-export type ProgressPhase = 'ready' | 'running' | 'no-games' | 'not-analyzed' | 'none-found' | 'nothing-left';
+export type ProgressPhase = 'ready' | 'loading' | 'running' | 'no-games' | 'not-analyzed' | 'none-found' | 'nothing-left';
 
 export interface PhaseInput {
   trainable: number;
+  /** Nothing is known yet and no job has run since the page opened. */
+  loading: boolean;
+  /** A job runs, or ran a moment ago (jobs hand over to each other with short gaps). */
   running: boolean;
   games: number;
   analyzed: boolean;
@@ -136,10 +145,30 @@ export interface PhaseInput {
 
 export function progressPhase(i: PhaseInput): ProgressPhase {
   if (i.trainable > 0) return 'ready';
+  if (i.loading) return 'loading';
   if (i.running) return 'running';
   if (i.games === 0) return 'no-games';
   if (!i.analyzed) return 'not-analyzed';
   return i.setAside > 0 ? 'nothing-left' : 'none-found';
+}
+
+/**
+ * The self profile's lists are known: start-up has finished and they hold something, or they were
+ * loaded after the page opened (`arrived`) for an analyzed profile. The store publishes a profile a
+ * moment before its games and mistakes, and a new profile's empty lists only mean its first job is
+ * about to start.
+ */
+export function dataKnown(i: { booting: boolean; games: number; mistakes: number; arrived: boolean; analyzed: boolean }): boolean {
+  if (i.booting) return false;
+  return i.games > 0 || i.mistakes > 0 || (i.arrived && i.analyzed);
+}
+
+/**
+ * An empty state may show: nothing runs, and either nothing has run for a while (`quiet`) or, before
+ * any job was seen, the data is known.
+ */
+export function settledState(i: { running: boolean; quiet: boolean; known: boolean; sawJob: boolean }): boolean {
+  return !i.running && (i.quiet || (i.known && !i.sawJob));
 }
 
 /** Settings and Browse positions appear once there is something to practice (spec §4.2). */
