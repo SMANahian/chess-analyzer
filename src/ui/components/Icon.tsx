@@ -38,7 +38,18 @@ const PATHS = {
   flame: 'M12 21c3.9 0 6.5-2.6 6.5-6.2 0-3.2-2-5.6-4.2-7.8-.4 2-1.4 3.2-2.8 3.8.3-2.9-.8-5.6-3.3-7.8.2 3.2-1.4 5.1-2.7 6.8-.9 1.2-1.5 2.6-1.5 4.6C4 18.4 7.6 21 12 21z',
   keyboard: 'M3 6.5h18v11H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
   plus: 'M12 5v14M5 12h14',
+  /** OpenMoves' 16 px database glyph, scaled to 24. */
+  database: 'M4.125 5.625a7.875 3 0 1 0 15.75 0a7.875 3 0 1 0-15.75 0M4.125 5.625v12.75c0 1.65 3.525 3 7.875 3s7.875-1.35 7.875-3V5.625M4.125 12c0 1.65 3.525 3 7.875 3s7.875-1.35 7.875-3',
+  volume: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
+  'volume-off': 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 10l4 4M20 10l-4 4',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  'arrow-left': 'M19 12H5M11 6l-6 6 6 6',
+  'arrow-right': 'M5 12h14M13 6l6 6-6 6',
+  replay: 'M4 12a8 8 0 1 0 2.35-5.65M4 4v4.5h4.5',
 } as const;
+
+/** Three zero-length strokes: round caps draw them as dots, so they need a heavier stroke. */
+const DOT_ICONS: ReadonlySet<IconName> = new Set(['more', 'dots']);
 
 export type IconName = keyof typeof PATHS;
 
@@ -62,8 +73,7 @@ export function Icon({ name, size = 20, label, class: cls, strokeWidth = 1.8 }: 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      // 'more' is three zero-length strokes: round caps render them as dots.
-      stroke-width={name === 'more' ? 3.2 : strokeWidth}
+      stroke-width={DOT_ICONS.has(name) ? 3.2 : strokeWidth}
       stroke-linecap="round"
       stroke-linejoin="round"
       focusable="false"

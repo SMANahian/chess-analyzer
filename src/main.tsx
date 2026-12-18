@@ -6,7 +6,7 @@ import './ui/styles/tokens.css';
 import './ui/styles/base.css';
 import './ui/styles/layout.css';
 import './ui/styles/components.css';
-import './ui/styles/pages.css';
+import './ui/styles/board.css';
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
 import * as store from './state/store';

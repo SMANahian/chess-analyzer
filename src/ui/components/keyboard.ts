@@ -1,5 +1,5 @@
 // Keyboard preferences and state shared by pages:
-// - the single-key shortcuts setting (j/k/f/?/h/Space), per device in localStorage, on by default
+// - the single-key shortcuts setting (j/k/f/?/h/r/Space), per device in localStorage, on by default
 //   (WCAG 2.1.4: character-key shortcuts can be turned off);
 // - whether the last interaction was a key press (focus moves made for keyboard users, such as into
 //   the move input, must not open the on-screen keyboard of a touch user).
@@ -16,7 +16,7 @@ function storedShortcuts(): boolean {
 }
 
 const shortcuts = signal(typeof localStorage === 'undefined' ? true : storedShortcuts());
-/** Single-key shortcuts are on (Settings → Appearance). */
+/** Single-key shortcuts are on (the keyboard shortcuts dialog, Help, Practice › Advanced settings). */
 export const shortcutsOn: ReadonlySignal<boolean> = shortcuts;
 
 export function setShortcutsOn(on: boolean): void {

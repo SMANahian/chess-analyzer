@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { START_FEN } from '../core/chess';
 import { toStoredGame } from '../core/games';
-import { DEFAULT_SETTINGS, type StoredGame, type SyncState } from '../core/types';
+import { DEFAULT_SETTINGS, type Settings, type StoredGame, type SyncState } from '../core/types';
 import { rawGame, storedGame, testMistake } from '../services/__fixtures__/fakes';
 import * as repo from './repo';
 import { useTestDb } from './schema';
@@ -24,6 +24,13 @@ function syncState(profileId: string, over: Partial<SyncState> = {}): SyncState 
   return { key: `${profileId}|lichess|hero`, profileId, platform: 'lichess', username: 'Hero', stored: 0, ...over };
 }
 
+/** Settings as the previous version saved them: only the fields it knew. */
+function oldSettingsRow(over: Partial<Settings> = {}): Partial<Settings> {
+  const full: Settings = { ...DEFAULT_SETTINGS, ...over };
+  const fields = ['openingPlies', 'preset', 'depthOverride', 'engineWorkers', 'gamesPerAccount', 'sessionSize', 'newPerDay', 'replayPlies', 'autoSync', 'theme'] as const;
+  return Object.fromEntries(fields.map(k => [k, full[k]]));
+}
+
 /** The same quick trap (same players, day and moves) as a game of `platform` with id `id`. */
 const game = (id: string, platform: 'lichess' | 'chesscom' | 'pgn', at = NOW) =>
   toStoredGame(rawGame({ id, sans: TRAP, white: 'Hero', black: 'Rival', playedAt: at, platform }), 'p1', 'white');
@@ -42,6 +49,63 @@ describe('settings and meta', () => {
     expect(await repo.getMeta('job')).toEqual({ profileId: 'p', startedAt: 1 });
     await repo.deleteMeta('job');
     expect(await repo.getMeta('job')).toBeUndefined();
+  });
+
+  it('getSettings migrates a row saved before the start modes existed, and saves it on that first read', async () => {
+    await repo.setMeta('settings', { ...oldSettingsRow({ replayPlies: 0, sessionSize: 20 }), storagePersisted: true });
+    const migrated = { ...DEFAULT_SETTINGS, replayPlies: 0, sessionSize: 20, storagePersisted: true, newStart: 'direct', reviewStart: 'direct' };
+    expect(await repo.getSettings()).toEqual(migrated);
+    expect(await repo.getMeta('settings')).toEqual(migrated);
+    // From then on the stored modes are read as they are (and kept by later saves).
+    await repo.saveSettings({ newStart: 'watch' });
+    expect(await repo.getSettings()).toMatchObject({ newStart: 'watch', reviewStart: 'direct', replayPlies: 0 });
+
+    for (const [replayPlies, mode] of [
+      [2, 'replay1'],
+      [6, 'replay3'],
+    ] as const) {
+      await repo.setMeta('settings', oldSettingsRow({ replayPlies }));
+      expect(await repo.getSettings()).toMatchObject({ newStart: mode, reviewStart: mode });
+      expect(await repo.getMeta('settings')).toMatchObject({ newStart: mode, reviewStart: mode });
+    }
+  });
+
+  it('getSettings writes nothing when there is nothing to migrate', async () => {
+    expect(await repo.getSettings()).toEqual(DEFAULT_SETTINGS);
+    expect(await repo.getMeta('settings')).toBeUndefined();
+  });
+
+  it('a damaged settings row that is not an object reads as the defaults and is replaced by them (no stray keys)', async () => {
+    for (const damaged of ['garbage', ['direct', 'watch'], 7]) {
+      await repo.setMeta('settings', damaged);
+      expect(await repo.getSettings()).toEqual(DEFAULT_SETTINGS);
+      expect(await repo.getMeta('settings')).toEqual(DEFAULT_SETTINGS);
+    }
+    await repo.setMeta('settings', 'garbage');
+    expect(await repo.saveSettings({ sessionSize: 20 })).toEqual({ ...DEFAULT_SETTINGS, sessionSize: 20 });
+    expect(await repo.getMeta('settings')).toEqual({ ...DEFAULT_SETTINGS, sessionSize: 20 });
+  });
+
+  it('a save made while the migrated row is written is kept', async () => {
+    await repo.setMeta('settings', { replayPlies: 2 });
+    const [read] = await Promise.all([repo.getSettings(), repo.saveSettings({ sessionSize: 25 })]);
+    expect(read).toMatchObject({ newStart: 'replay1' });
+    expect(await repo.getSettings()).toMatchObject({ newStart: 'replay1', reviewStart: 'replay1', sessionSize: 25 });
+  });
+});
+
+describe('profileCounts', () => {
+  it('counts the profile’s games, mistakes of any status and review states, and nothing of other profiles', async () => {
+    const id = await newSelf();
+    const other = (await repo.createProfile({ name: 'Rival', kind: 'opponent', accounts: [], aliases: [] }, 6)).id;
+    expect(await repo.profileCounts(id)).toEqual({ games: 0, mistakes: 0, reviews: 0 });
+    await repo.addGames([storedGame(id, 'g1', 'e4 e5', 'white', NOW), storedGame(id, 'g2', 'd4 d5', 'white', NOW), storedGame(other, 'g3', 'c4', 'black', NOW)]);
+    const m = testMistake(id, AFTER_E4, 'f7f6');
+    await repo.upsertMistakes([m, testMistake(id, AFTER_E4, 'g7g5', { status: 'mastered' }), testMistake(other, AFTER_E4, 'a7a6')]);
+    await repo.putReview({ mistakeId: m.id, profileId: id, due: NOW, interval: 1, ease: 2.5, reps: 1, lapses: 0 });
+    expect(await repo.profileCounts(id)).toEqual({ games: 2, mistakes: 2, reviews: 1 });
+    expect(await repo.profileCounts(other)).toEqual({ games: 1, mistakes: 1, reviews: 0 });
+    expect(await repo.profileCounts('nobody')).toEqual({ games: 0, mistakes: 0, reviews: 0 });
   });
 });
 

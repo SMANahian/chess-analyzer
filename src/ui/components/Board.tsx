@@ -9,15 +9,37 @@ import type { Key } from '@lichess-org/chessground/types';
 import type { Role, SquareName } from 'chessops/types';
 import type { JSX, Ref } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { groundDests, moveFromGround, needsPromotion, playUci, posFromFen } from '../../core/chess';
+import { groundDests, moveFromGround, needsPromotion, playUci, posFromFen, sanOf } from '../../core/chess';
 import type { Color } from '../../core/types';
 import { prefersReducedMotion } from './hooks';
 import { Icon } from './Icon';
 import { PromotionPicker } from './PromotionPicker';
 
-export type ArrowColor = 'blue' | 'orange' | 'green' | 'red';
+/**
+ * Arrow meanings (spec §5.6): best = the better move (green), habit = the user's move (blue, dashed),
+ * theirs = the opponent's or a scouted player's move (amber, dashed); green, red, blue and yellow are
+ * the plain chessground colors (user drawing). There is no orange.
+ */
+export type ArrowColor = 'best' | 'habit' | 'theirs' | 'green' | 'red' | 'blue' | 'yellow';
 
-/** blue = best move, orange = the user's (habit) move; green/red for right/wrong feedback. */
+export const ARROW_COLORS: readonly ArrowColor[] = ['best', 'habit', 'theirs', 'green', 'red', 'blue', 'yellow'];
+
+/**
+ * Literal colors: SVG attributes cannot read CSS variables. Every ArrowColor needs a brush (chessground
+ * throws on an unknown brush name). The dashes of habit and theirs are static CSS keyed on the markers.
+ * board.css shows the shapes layer at full opacity (chessground dims it to .6), so each brush carries its
+ * real opacity: best and habit as in OpenMoves, the hand-drawn colors .6 (chessground's look).
+ */
+export const BRUSHES: DrawBrushes & Readonly<Record<ArrowColor, DrawBrush>> = {
+  green: { key: 'g', color: '#15781B', opacity: 0.6, lineWidth: 10 },
+  red: { key: 'r', color: '#882020', opacity: 0.6, lineWidth: 10 },
+  blue: { key: 'b', color: '#003088', opacity: 0.6, lineWidth: 10 },
+  yellow: { key: 'y', color: '#e68f00', opacity: 0.6, lineWidth: 10 },
+  best: { key: 'best', color: '#15781b', opacity: 0.8, lineWidth: 10 },
+  habit: { key: 'habit', color: '#2354ad', opacity: 0.85, lineWidth: 10 },
+  theirs: { key: 'theirs', color: '#855006', opacity: 0.85, lineWidth: 10 },
+};
+
 export interface BoardArrow {
   from: SquareName;
   to: SquareName;
@@ -36,18 +58,31 @@ export interface Replay {
   skip(): void;
 }
 
+/** Wait in ms before move `i` (0-based) of `n` is played, or one wait for every move. */
+export type ReplayDelay = number | ((i: number, n: number) => number);
+
 export interface BoardController {
   /**
-   * Animates `ucis` from `fromFen` (`msPerPly` default 450). With prefers-reduced-motion the final
-   * position is shown at once. Tapping the board or the Skip button jumps to the end. The board stays
-   * on the final position, view-only, until a prop changes or reset() is called. To avoid a flash of
-   * the props' position, call it from a useLayoutEffect. Props that change during a replay are applied
-   * when it ends.
+   * Animates `ucis` from `fromFen`, waiting `delay` before each move (default 450 ms); onAutoMove runs
+   * for each move shown. With prefers-reduced-motion the final position is shown at once. Tapping the
+   * board or the Skip button jumps to the end. `done` resolves when the last move's animation ended.
+   * The board stays on the final position, view-only, until a prop changes or reset() is called. To
+   * avoid a flash of the props' position, call it from a useLayoutEffect. Props that change during a
+   * replay are applied when it ends.
    */
-  replayLine(fromFen: string, ucis: readonly string[], msPerPly?: number): Replay;
+  replayLine(fromFen: string, ucis: readonly string[], delay?: ReplayDelay): Replay;
   /** Re-applies the props (after a rejected move, or to leave a replay's final position). */
   reset(): void;
 }
+
+/** A colored square: the trainer's feedback (wrong flash, right destination) and the hint's piece. */
+export interface BoardMark {
+  square: SquareName;
+  tone: 'wrong' | 'right' | 'hint' | 'other';
+}
+
+/** none: never focused; programmatic: focus() only (tabindex −1); keyboard: in the Tab order. */
+export type BoardFocusTarget = 'none' | 'programmatic' | 'keyboard';
 
 export interface BoardProps {
   fen: string;
@@ -61,29 +96,41 @@ export interface BoardProps {
   lastMove?: string;
   /** Highlight the king of the side to move; default: whether the FEN is check. */
   check?: boolean;
-  /** Show a–h / 1–8 (fixed at mount). Default true. */
+  /** Show a–h / 1–8 inside the edge squares. Default true; toggling never rebuilds the board. */
   coordinates?: boolean;
   /** Accessible description, e.g. "Position after 5…Nc6. You are White, to move." */
   label?: string;
   /** Id of an element that describes the board further (e.g. the moves so far, as text). */
   describedBy?: string;
-  /** Puts the board in the Tab order (for pages where keys act on it, e.g. ←/→ to step through moves). */
+  /** Default 'none' (or 'keyboard' with the old `focusable`). */
+  focusTarget?: BoardFocusTarget;
+  /** Old name of focusTarget="keyboard". */
   focusable?: boolean;
+  /** The board steps through a line with ← → Home End while focused (sets data-steps; NextButton leaves those keys alone). */
+  steps?: boolean;
+  /** Focus the board after a user move (the trainer: focus must not stay on a stale button). */
+  focusAfterUserMove?: boolean;
+  mark?: BoardMark;
+  /** Playback speed multiplier: pieces animate in round(220 / speed) ms. Default 1. */
+  speed?: number;
+  /** Dots on the squares the picked piece can move to. Default true. */
+  showDests?: boolean;
+  /** Highlight the last move's squares. Default true. */
+  highlightLastMove?: boolean;
+  /** Each move a replay shows (for sounds); not called when a replay is skipped or shown at once. */
+  onAutoMove?(uci: string, san: string): void;
   controller?: Ref<BoardController | null>;
   class?: string;
 }
 
-const brush = (key: string, color: string): DrawBrush => ({ key, color, opacity: 0.9, lineWidth: 11 });
-/** Colour-blind-safe pair: blue (best) vs orange (habit). Literal colours: SVG attributes cannot read CSS variables. */
-const BRUSHES: DrawBrushes = {
-  blue: brush('cb', '#1f6fe5'),
-  orange: brush('co', '#f08000'),
-  green: brush('cg', '#1f8a3b'),
-  red: brush('cr', '#c8302a'),
-  yellow: brush('cy', '#e6b800'),
-};
-const ANIMATION_MS = 200;
+const ANIMATION_MS = 220;
 const DEFAULT_PLY_MS = 450;
+const TABINDEX: Readonly<Record<BoardFocusTarget, number | undefined>> = { none: undefined, programmatic: -1, keyboard: 0 };
+
+/** Piece animation for a playback speed (0 with reduced motion). */
+export const animationMs = (speed = 1): number => Math.round(ANIMATION_MS / (Number.isFinite(speed) && speed > 0 ? speed : 1));
+
+const delayOf = (delay: ReplayDelay, i: number, n: number): number => Math.max(0, typeof delay === 'number' ? delay : delay(i, n));
 
 const squares = (uci: string | undefined): Key[] | undefined =>
   uci && uci.length >= 4 ? [uci.slice(0, 2) as Key, uci.slice(2, 4) as Key] : undefined;
@@ -92,6 +139,9 @@ function shapesOf(arrows: readonly BoardArrow[] | undefined): DrawShape[] {
   return (arrows ?? []).map(a => ({ orig: a.from, dest: a.to, brush: a.color }));
 }
 
+const marksOf = (mark: BoardMark | undefined): Map<Key, string> =>
+  mark ? new Map([[mark.square as Key, `feedback-${mark.tone}`]]) : new Map();
+
 interface PendingPromotion {
   orig: SquareName;
   dest: SquareName;
@@ -99,7 +149,10 @@ interface PendingPromotion {
 }
 
 export function Board(props: BoardProps): JSX.Element {
-  const { fen, orientation = 'white', interactive = false, lastMove, check, arrows, coordinates = true, label } = props;
+  const { fen, orientation = 'white', interactive = false, lastMove, check, arrows, coordinates = true, label, mark } = props;
+  const { speed = 1, showDests = true, highlightLastMove = true } = props;
+  const focusTarget: BoardFocusTarget = props.focusTarget ?? (props.focusable ? 'keyboard' : 'none');
+  const rootRef = useRef<HTMLDivElement>(null);
   const groundRef = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const propsRef = useRef(props);
@@ -124,7 +177,9 @@ export function Board(props: BoardProps): JSX.Element {
       turnColor: pos?.turn ?? 'white',
       check: p.check ?? pos?.isCheck() ?? false,
       lastMove: squares(p.lastMove),
-      movable: { color: canMove ? pos.turn : undefined, dests: canMove ? groundDests(pos) : new Map() },
+      movable: { color: canMove ? pos.turn : undefined, dests: canMove ? groundDests(pos) : new Map(), showDests: p.showDests ?? true },
+      highlight: { lastMove: p.highlightLastMove ?? true, check: true, custom: marksOf(p.mark) },
+      animation: { enabled: !prefersReducedMotion(), duration: animationMs(p.speed) },
       drawable: { autoShapes: shapesOf(p.arrows) },
     });
     if (orient !== shownOrientation.current) {
@@ -160,6 +215,7 @@ export function Board(props: BoardProps): JSX.Element {
       movable: { color: undefined, dests: new Map() },
       drawable: { autoShapes: [] },
     });
+    if (p.focusAfterUserMove) rootRef.current?.focus({ preventScroll: true });
     p.onMove?.(uci);
   };
 
@@ -167,11 +223,14 @@ export function Board(props: BoardProps): JSX.Element {
   useLayoutEffect(() => {
     const el = groundRef.current;
     if (!el) return;
+    const p = propsRef.current;
     const config: Config = {
-      coordinates,
-      animation: { enabled: !prefersReducedMotion(), duration: ANIMATION_MS },
-      highlight: { lastMove: true, check: true },
-      movable: { free: false, showDests: true, rookCastle: false, events: { after: (o, d) => onUserMove(o, d) } },
+      // Always drawn; [data-coordinates=false] hides them, so the setting never rebuilds the board.
+      coordinates: true,
+      coordinatesOnSquares: false,
+      animation: { enabled: !prefersReducedMotion(), duration: animationMs(p.speed) },
+      highlight: { lastMove: p.highlightLastMove ?? true, check: true, custom: marksOf(p.mark) },
+      movable: { free: false, showDests: p.showDests ?? true, rookCastle: false, events: { after: (o, d) => onUserMove(o, d) } },
       premovable: { enabled: false },
       draggable: { enabled: true, showGhost: true },
       selectable: { enabled: true },
@@ -182,6 +241,8 @@ export function Board(props: BoardProps): JSX.Element {
     sync();
     return () => {
       replay.current?.skip();
+      // A queued chessground frame can outlive the element: don't draw shapes against zero-sized bounds.
+      if (api.current?.state.drawable.autoShapes.length) api.current.setAutoShapes([]);
       api.current?.destroy();
       api.current = null;
       el.innerHTML = ''; // destroy() leaves the DOM
@@ -190,21 +251,37 @@ export function Board(props: BoardProps): JSX.Element {
   }, []);
 
   const arrowsKey = (arrows ?? []).map(a => `${a.from}${a.to}${a.color}`).join(',');
+  const markKey = mark ? `${mark.square}:${mark.tone}` : '';
+  const positionKey = `${fen}|${orientation}|${interactive}|${lastMove ?? ''}|${check ?? ''}`;
+  const shownPosition = useRef(positionKey);
   useEffect(() => {
     // During a replay the new props are applied when it ends.
     if (replay.current) {
       syncAfterReplay.current = true;
       return;
     }
+    // A new position drops a piece still held or picked on the old one (OpenMoves does the same).
+    if (positionKey !== shownPosition.current) {
+      shownPosition.current = positionKey;
+      api.current?.cancelMove();
+    }
     setPromotion(null);
     sync();
   }, [fen, orientation, interactive, lastMove, check, arrowsKey]);
+  useEffect(() => {
+    // Display options only: the position and any replay stay as they are.
+    api.current?.set({
+      movable: { showDests },
+      highlight: { lastMove: highlightLastMove, check: true, custom: marksOf(propsRef.current.mark) },
+      animation: { enabled: !prefersReducedMotion(), duration: animationMs(speed) },
+    });
+  }, [markKey, showDests, highlightLastMove, speed]);
 
   const controller: BoardController = {
-    replayLine(fromFen, ucis, msPerPly = DEFAULT_PLY_MS) {
+    replayLine(fromFen, ucis, delay = DEFAULT_PLY_MS) {
       replay.current?.skip();
       syncAfterReplay.current = false;
-      return startReplay(fromFen, ucis, msPerPly);
+      return startReplay(fromFen, ucis, delay);
     },
     reset() {
       replay.current?.skip();
@@ -215,8 +292,9 @@ export function Board(props: BoardProps): JSX.Element {
   useLayoutEffect(() => assignRef(props.controller, controller));
   useLayoutEffect(() => () => assignRef(props.controller, null), [props.controller]);
 
-  function startReplay(fromFen: string, ucis: readonly string[], msPerPly: number): Replay {
+  function startReplay(fromFen: string, ucis: readonly string[], delay: ReplayDelay): Replay {
     const frames = replayFrames(fromFen, ucis);
+    const moves = frames.length - 1;
     const ground = api.current;
     const show = (f: Frame): void =>
       ground?.set({ fen: f.fen, turnColor: f.turn, check: f.check, lastMove: squares(f.lastMove), movable: { color: undefined, dests: new Map() } });
@@ -248,32 +326,40 @@ export function Board(props: BoardProps): JSX.Element {
         finish(false);
       },
     };
+    // Frame i + 1 is the position after move i; the last move gets time to finish animating.
     const step = (i: number): void => {
-      const frame = frames[i];
+      const frame = frames[i + 1];
       if (!frame) return finish(true);
       show(frame);
-      timer = setTimeout(() => step(i + 1), msPerPly);
+      if (frame.lastMove) propsRef.current.onAutoMove?.(frame.lastMove, frame.san ?? frame.lastMove);
+      timer = setTimeout(() => step(i + 1), i + 1 < moves ? delayOf(delay, i + 1, moves) : animationMs(propsRef.current.speed));
     };
     replay.current = handle;
     setReplaying(true);
-    timer = setTimeout(() => step(1), msPerPly);
+    timer = setTimeout(() => step(0), delayOf(delay, 0, moves));
     return { done, skip: handle.skip };
   }
 
   const pickPromotion = (role: Role | null): void => {
     const pending = promotion;
     setPromotion(null);
+    // The picker's buttons had focus and are about to go: hand it back to the board (when it takes focus).
+    const root = rootRef.current;
+    if (root?.hasAttribute('tabindex') && root.contains(document.activeElement)) root.focus({ preventScroll: true });
     if (!pending || !role) return sync();
     finishMove(pending.orig, pending.dest, role);
   };
 
   return (
     <div
+      ref={rootRef}
       class={`board${replaying ? ' is-replaying' : ''}${props.class ? ` ${props.class}` : ''}`}
       role="group"
       aria-label={label ?? 'Chess board'}
       aria-describedby={props.describedBy}
-      tabIndex={props.focusable ? 0 : undefined}
+      tabIndex={TABINDEX[focusTarget]}
+      data-steps={props.steps ? '' : undefined}
+      data-coordinates={String(coordinates)}
     >
       <div class="board-ground" ref={groundRef} />
       {promotion ? <PromotionPicker {...promotion} orientation={orientation} onPick={pickPromotion} /> : null}
@@ -293,7 +379,9 @@ export interface Frame {
   fen: string;
   turn: Color;
   check: boolean;
+  /** The move that led here (standard UCI), and its SAN. */
   lastMove?: string;
+  san?: string;
 }
 
 /** Positions of a replay: the start, then after each move. Stops at the first illegal move. */
@@ -306,7 +394,7 @@ export function replayFrames(fromFen: string, ucis: readonly string[]): Frame[] 
     const next = playUci(fen, uci);
     const pos = next ? posFromFen(next) : undefined;
     if (!next || !pos) break;
-    frames.push({ fen: next, turn: pos.turn, check: pos.isCheck(), lastMove: uci });
+    frames.push({ fen: next, turn: pos.turn, check: pos.isCheck(), lastMove: uci, san: sanOf(fen, uci) });
     fen = next;
   }
   return frames;

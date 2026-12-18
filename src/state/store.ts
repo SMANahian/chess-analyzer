@@ -17,6 +17,7 @@ import {
   type Mistake,
   type MistakeStatus,
   type MoveVerdict,
+  type PositionEval,
   type Profile,
   type ReviewState,
   type SessionCard,
@@ -27,13 +28,13 @@ import {
   type ViewFilters,
   type ViewMistake,
 } from '../core/types';
-import { exportBackup, importBackup, clearAllData } from '../db/backup';
+import { exportBackup, importBackup, clearAllData, parseBackup, type BackupPreview } from '../db/backup';
 import * as repo from '../db/repo';
 import { getDb } from '../db/schema';
 import { ENGINE_ID, createStockfishWorker } from '../engine/engine';
 import { EnginePool, defaultPoolSize } from '../engine/pool';
 import { chesscomUser } from '../sources/chesscom';
-import { SourceError, abortError, isAbortError } from '../sources/http';
+import { LICHESS_COOLDOWN_KEY, SourceError, abortError, isAbortError } from '../sources/http';
 import { lichessUser } from '../sources/lichess';
 import { scanPgnFileNames } from '../sources/pgnFile';
 import { analyzeProfile, presetDepths } from '../services/analysis';
@@ -42,18 +43,34 @@ import type { PoolLike } from '../services/scheduler';
 import { FIRST_RUN_GAMES, importPgnIntoProfile, syncProfile, syncStateKey, type SyncError } from '../services/sync';
 import {
   buildSession,
+  computePracticeCounts,
   evaluateTrainingMove,
   judgeMove,
   judgeRefutationMove,
   recordGrade,
-  sessionCounts,
+  type PracticeCounts,
   type SessionCounts,
+  type SessionOptions,
 } from '../services/training';
+
+export type { BackupPreview } from '../db/backup';
+export type { PracticeCounts } from '../services/training';
 
 export type Notice = {
   kind: 'info' | 'error' | 'success';
   text: string;
   action?: { label: string; run(): void };
+  /**
+   * 'job': about a profile's download or analysis (per-account sync errors, rate limits, partial
+   * analyses, another tab busy), with that profile's id.
+   */
+  topic?: 'job';
+  profileId?: string;
+  /**
+   * Set only when a ProgressCard of `profileId` showing the same state renders this key (its
+   * finishedState key, or 'other-tab'); the UI may then drop the notice as a duplicate.
+   */
+  dedupeKey?: string;
 };
 
 /** Scouted players: games fetched per account (their recent repertoire is what matters). */
@@ -103,8 +120,19 @@ export const updateAvailable: Signal<null | (() => void)> = signal(null);
 
 /** Current time for time-dependent views (snoozes, due cards); ticks every minute. */
 const clock = signal(Date.now());
-/** New cards started today (for the daily new-card limit). */
-const newToday = signal(0);
+/** New positions started on `day` (local 'YYYY-MM-DD'), as loadNewToday last counted them. */
+const startedNew = signal<{ day: string; count: number }>({ day: '', count: 0 });
+/**
+ * New positions started today (own profile, local day; prep drills do not count): the daily allowance is
+ * newPerDay − newToday. It follows the minute clock: once the day of the last count has passed (a tab
+ * left open overnight), nothing has been started today yet, so it is 0 until the next count.
+ */
+export const newToday: ReadonlySignal<number> = computed(() => {
+  const started = startedNew.value;
+  return started.day === localDay(clock.value) ? started.count : 0;
+});
+/** settings.newPerDay alone: saving an unrelated setting does not recompute the counts. */
+const newPerDay = computed(() => settings.value.newPerDay);
 
 /** Self profile's active mistakes under the current view filters, sorted. */
 export const visibleMistakes: ReadonlySignal<ViewMistake[]> = computed(() => {
@@ -118,13 +146,24 @@ export const visibleMistakes: ReadonlySignal<ViewMistake[]> = computed(() => {
 export type TrainingCounts = SessionCounts;
 
 /**
- * What training offers now (self profile, default filters), in one filter pass: reviews due
+ * Everything the Practice overview counts (self profile, default filters), in the app's only
+ * default-filter pass (it follows the minute clock): reviews due, new positions still allowed today,
+ * never-reviewed (`unseen`), reviewed and not due (`upToDate`, with the earliest `nextDue`) and all
+ * trainable positions.
+ */
+export const practiceCounts: ReadonlySignal<PracticeCounts> = computed(() =>
+  computePracticeCounts(mistakes.value, reviews.value, clock.value, { newToday: newToday.value, newPerDay: newPerDay.value }),
+);
+
+/**
+ * What training offers now (self profile, default filters), derived from practiceCounts: reviews due
  * (`dueReviews`), new positions still allowed today (`newAvailable`), and their sum (`total`, the
  * cards a session without a size limit would hold).
  */
-export const trainingCounts: ReadonlySignal<TrainingCounts> = computed(() =>
-  sessionCounts(mistakes.value, reviews.value, clock.value, { newToday: newToday.value, newPerDay: settings.value.newPerDay }),
-);
+export const trainingCounts: ReadonlySignal<TrainingCounts> = computed(() => {
+  const c = practiceCounts.value;
+  return { dueReviews: c.dueReviews, newAvailable: c.newAvailable, total: c.total };
+});
 
 /** trainingCounts.total: due reviews plus today's remaining new cards (not only reviews). */
 export const dueCount: ReadonlySignal<number> = computed(() => trainingCounts.value.total);
@@ -208,9 +247,9 @@ function syncErrorText(e: SyncError): string {
     case 'closed':
       return `The ${site} account ${who} is closed.`;
     case 'rate-limited':
-      return `${site} asked us to slow down; the rest of ${who}'s games will follow on the next sync.`;
+      return `${site} asked us to slow down; the rest of ${who}’s games will follow on the next update.`;
     case 'network':
-      return `Couldn't reach ${site} for ${who}. Check your connection (or an ad-blocker), or upload a PGN file instead.`;
+      return `Couldn’t reach ${site} for ${who}. Check your connection (or an ad-blocker), or upload a PGN file instead.`;
     default:
       return `${site} ${who}: ${e.message}`;
   }
@@ -230,18 +269,18 @@ function localDay(ms: number): string {
 
 /**
  * New cards started today (local day) = own mistakes whose first attempt was today. Derived from the
- * attempts, so it survives a backup restore; prep drills on scouted players do not count.
+ * attempts, so it survives a backup restore; prep drills on scouted players do not count. Publishes the
+ * count with its day (see newToday) and returns it.
  */
-async function loadNewToday(): Promise<void> {
+async function loadNewToday(): Promise<number> {
   const self = selfProfile.value;
-  if (!self) {
-    newToday.value = 0;
-    return;
-  }
   const firstAttempt = new Map<string, number>();
-  for (const a of await repo.getAttempts(self.id)) if (!firstAttempt.has(a.mistakeId)) firstAttempt.set(a.mistakeId, a.at);
+  const attempts = self ? await repo.getAttempts(self.id) : [];
+  for (const a of attempts) if (!firstAttempt.has(a.mistakeId)) firstAttempt.set(a.mistakeId, a.at);
   const today = localDay(now());
-  newToday.value = [...firstAttempt.values()].filter(at => localDay(at) === today).length;
+  const count = [...firstAttempt.values()].filter(at => localDay(at) === today).length;
+  startedNew.value = { day: today, count };
+  return count;
 }
 
 async function reloadSelfData(): Promise<void> {
@@ -271,6 +310,14 @@ async function reloadProfiles(): Promise<void> {
 function storage(): Storage | undefined {
   try {
     return typeof localStorage === 'undefined' ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+function sessionStore(): Storage | undefined {
+  try {
+    return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
   } catch {
     return undefined;
   }
@@ -341,8 +388,15 @@ function enqueue(kind: string, profileId: string, work: (signal: AbortSignal) =>
       });
       if (ran === null) {
         otherTabBusy.value = true;
-        if (opts.mustRun) throw new Error('Another tab is downloading or analysing right now; try again when it has finished.');
-        notice.value = { kind: 'info', text: 'Another tab is already analysing; this page will update when it finishes.' };
+        if (opts.mustRun) throw new Error('Another tab is downloading or analyzing right now; try again when it has finished.');
+        // The ProgressCard shows "Analysis is running in another tab" (key 'other-tab') meanwhile.
+        notice.value = {
+          kind: 'info',
+          text: 'Another tab is already analyzing; this page will update when it finishes.',
+          topic: 'job',
+          profileId,
+          dedupeKey: 'other-tab',
+        };
       }
     } finally {
       if (currentJob === job) currentJob = null;
@@ -436,15 +490,29 @@ async function runSync(profileId: string, limit: number, signal: AbortSignal, pe
     await markAnalysisStale(profileId).catch(() => undefined);
     throw err;
   }
+  // How the sync ended, as the ProgressCard reads it (taken before anything else can change it).
+  const ended = syncProgress.value?.profileId === profileId ? syncProgress.value : null;
   if (result.added > 0) await markAnalysisStale(profileId);
-  if (result.errors.length > 0) {
+  const accounts = (await repo.getProfile(profileId))?.accounts.length ?? 0;
+  const allFailed = accounts > 0 && result.errors.length >= accounts;
+  const [first, ...more] = result.errors;
+  if (first) {
     for (const e of result.errors) logError(`sync ${e.account.platform}`, new Error(e.message));
-    notice.value = { kind: 'error', text: result.errors.map(syncErrorText).join(' ') };
+    // The ProgressCard shows a failed sync (phase 'error') as `s${error}`, its first error. That stands
+    // for this notice only when it was the only error: a sync that partly worked ends 'done' and a rate
+    // limit ends 'cooldown' (the card shows a pause), and then this notice is the only signal.
+    const shownByCard = ended?.phase === 'error' && ended.error === first.message && more.length === 0;
+    notice.value = {
+      kind: 'error',
+      text: result.errors.map(syncErrorText).join(' '),
+      topic: 'job',
+      profileId,
+      ...(shownByCard ? { dedupeKey: `s${first.message}` } : {}),
+    };
   }
   if (profileId === selfProfile.value?.id && result.added > 0) games.value = await repo.getGames(profileId);
   await reloadProfiles();
-  const accounts = (await repo.getProfile(profileId))?.accounts.length ?? 0;
-  return { added: result.added, allFailed: accounts > 0 && result.errors.length >= accounts };
+  return { added: result.added, allFailed };
 }
 
 function mergeIntoMistakes(ms: Iterable<Mistake>): void {
@@ -514,9 +582,17 @@ async function runAnalysis(profileId: string, signal: AbortSignal): Promise<void
   }
   if (complete) await repo.setMeta(analysisKeyMeta(profileId), analysisKeyOf(used));
   else {
-    // The run finished without some positions; say so (the progress card only shows failed runs).
-    const detail = analysisProgress.value?.profileId === profileId ? analysisProgress.value.error : undefined;
-    notice.value = { kind: 'error', text: `${detail ?? 'Some positions could not be evaluated.'} The next refresh tries them again.` };
+    // The run finished without some positions; say so. Where a ProgressCard shows this run, it shows
+    // the same (key `d${startedAt}`): the notice can then be dropped as a duplicate.
+    const run = analysisProgress.value?.profileId === profileId ? analysisProgress.value : null;
+    const detail = run?.error;
+    notice.value = {
+      kind: 'error',
+      text: `${detail ?? 'Some positions could not be evaluated.'} The next update tries them again.`,
+      topic: 'job',
+      profileId,
+      ...(run?.phase === 'done' && detail ? { dedupeKey: `d${run.startedAt}` } : {}),
+    };
   }
   await reloadProfiles();
   // Asked once, after the first analysis (some browsers show a prompt); Settings shows the result.
@@ -613,17 +689,17 @@ async function validateAccount(a: Account): Promise<Account> {
       a.platform === 'lichess'
         ? await lichessUser(a.username, { fetchImpl: deps.fetchImpl })
         : await chesscomUser(a.username, { fetchImpl: deps.fetchImpl });
-    if (!user) throw new AccountError('not-found', a, `No ${site} account “${a.username}”. Check the spelling (it's the name in your profile URL).`);
-    if (user.closed) throw new AccountError('closed', a, `The ${site} account “${a.username}” is closed, so its games can't be downloaded.`);
+    if (!user) throw new AccountError('not-found', a, `No ${site} account “${a.username}”. Check the spelling (it’s the name in your profile URL).`);
+    if (user.closed) throw new AccountError('closed', a, `The ${site} account “${a.username}” is closed, so its games can’t be downloaded.`);
     return { platform: a.platform, username: user.username };
   } catch (err) {
     if (err instanceof AccountError || isAbortError(err)) throw err;
     if (err instanceof SourceError && err.kind === 'network') {
       logError(`validate ${a.platform}`, err);
-      throw new AccountError('network', a, `Couldn't reach ${site} to look up “${a.username}” (${err.message}).`);
+      throw new AccountError('network', a, `Couldn’t reach ${site} to look up “${a.username}” (${err.message}).`);
     }
     logError(`validate ${a.platform}`, err);
-    notice.value = { kind: 'info', text: `Couldn't check the ${site} account “${a.username}” right now (${messageOf(err)}); continuing anyway.` };
+    notice.value = { kind: 'info', text: `Couldn’t check the ${site} account “${a.username}” right now (${messageOf(err)}); continuing anyway.` };
     return a;
   }
 }
@@ -736,6 +812,8 @@ export function scanPgn(file: Blob): Promise<{ name: string; games: number }[]> 
 export async function importPgn(file: Blob, opts: { aliases?: string[]; asColor?: Color; profileId?: string }): Promise<void> {
   let profile = await targetProfile(opts.profileId);
   if (!profile && opts.profileId !== undefined) throw new Error('That profile no longer exists.');
+  // The bundled example's data must not mix with real games (it is deleted as a whole).
+  if (profile?.demo) throw new Error('The example report can’t take your games. Analyze your own games first.');
   profile ??= await repo.ensureSelfProfile({ name: opts.aliases?.[0]?.trim() || 'Me', accounts: [], aliases: [] }, now());
   await repo.addAliases(profile.id, opts.aliases ?? []);
   await reloadAll();
@@ -805,24 +883,42 @@ export function getMistakeByShortId(shortId: string): Mistake | undefined {
 
 // ── Training ──────────────────────────────────────────────────────────────
 
-/** Builds a session for the self profile (or a scout prep drill when profileId is an opponent). */
-export async function startSession(opts: { profileId?: string; filters?: Partial<ViewFilters> } = {}): Promise<SessionCard[]> {
+/** Session kinds of the own profile: see startSession. */
+export type SessionMode = 'mixed' | 'review' | 'learn';
+
+const SESSION_INCLUDE: Record<SessionMode, NonNullable<SessionOptions['include']>> = { mixed: 'both', review: 'due', learn: 'new' };
+
+/**
+ * Builds a session for the self profile (or a scout prep drill when profileId is an opponent), at
+ * most settings.sessionSize cards, parents before their children:
+ * - 'mixed' (default): due reviews (oldest due first), then new positions within today's allowance
+ *   (newPerDay − newToday);
+ * - 'review': due reviews only;
+ * - 'learn': new positions only, within today's allowance; with `beyondDailyLimit` the positions
+ *   already started today are not counted, so up to min(newPerDay, sessionSize) new positions.
+ * Prep drills ignore `mode` and `beyondDailyLimit`.
+ */
+export async function startSession(
+  opts: { profileId?: string; filters?: Partial<ViewFilters>; mode?: SessionMode; beyondDailyLimit?: boolean } = {},
+): Promise<SessionCard[]> {
   tick();
   const profile = await targetProfile(opts.profileId);
   if (!profile) return [];
-  const { sessionSize, newPerDay } = settings.value;
+  const size = settings.value.sessionSize;
   if (profile.kind === 'opponent') {
     // Prep drill: their leaks with a known punishment, by impact; no daily new-card limit.
     const [ms, rs] = await Promise.all([repo.getMistakes(profile.id), repo.getReviews(profile.id)]);
     const drill = ms.filter(m => m.refutation !== undefined);
-    return buildSession(drill.length > 0 ? drill : ms, rs, now(), { size: sessionSize, newToday: 0, newPerDay: sessionSize, filters: opts.filters });
+    return buildSession(drill.length > 0 ? drill : ms, rs, now(), { size, newToday: 0, newPerDay: size, filters: opts.filters });
   }
-  await loadNewToday();
+  const mode = opts.mode ?? 'mixed';
+  const startedToday = await loadNewToday();
   return buildSession(mistakes.value, [...reviews.value.values()], now(), {
-    size: sessionSize,
-    newToday: newToday.value,
-    newPerDay,
+    size,
+    newToday: mode === 'learn' && opts.beyondDailyLimit === true ? 0 : startedToday,
+    newPerDay: settings.value.newPerDay,
     filters: opts.filters,
+    include: SESSION_INCLUDE[mode],
   });
 }
 
@@ -908,31 +1004,154 @@ export async function exportMistakesPgn(): Promise<Blob> {
   return new Blob([pgn], { type: 'application/x-chess-pgn' });
 }
 
-/** Replaces all data with a backup (v3, or merges a legacy v2 backup into the own profile). */
-export async function importData(file: Blob): Promise<void> {
-  if (currentJob || jobs.size > 0) throw new Error('Wait for the current download or analysis to finish (or cancel it) before restoring a backup.');
+/** Throws when a restore would race a job: one of this tab's (running or queued) or another tab's (it holds the job lock). */
+async function assertNoJobs(): Promise<void> {
+  const busyHere = (): boolean => currentJob !== null || jobs.size > 0;
+  const waitHere = 'Wait for the current download or analysis to finish (or cancel it) before restoring a backup.';
+  if (busyHere()) throw new Error(waitHere);
+  const held = await isJobLockHeld();
+  // Checked again: a job queued here while the lock was queried would write into the restored data,
+  // and a lock it holds is this tab's, not another tab's.
+  if (busyHere()) throw new Error(waitHere);
   // This tab runs no job, so a held lock means another tab's job, which would keep writing into the restored data.
-  if (await isJobLockHeld()) throw new Error('Another tab is downloading or analysing; wait for it to finish (or close it) before restoring a backup.');
+  if (held) throw new Error('Another tab is downloading or analyzing; wait for it to finish (or close it) before restoring a backup.');
+}
+
+/**
+ * Reads and checks a backup file once (the checks of importData: no job running here or in another
+ * tab, valid JSON, a valid v3 or legacy v2 backup) without writing anything; throws a friendly Error.
+ * Returns what the file holds and `restore()`, which writes the already-parsed data: it checks the
+ * jobs again first (and throws if one started meanwhile), clears the earlier jobs' progress (their
+ * outcomes were about the data it replaced), reloads, marks the own profile for analysis when a
+ * legacy backup merged games into it, and sets the notice "Backup restored: N mistakes, N games.".
+ */
+export async function previewBackup(file: Blob): Promise<{ preview: BackupPreview; restore(): Promise<{ mistakes: number; games: number }> }> {
+  await assertNoJobs();
   let json: unknown;
   try {
     json = JSON.parse(await file.text());
   } catch {
     throw new Error('This file is not a Chess Analyzer backup (it is not valid JSON).');
   }
-  const result = await importBackup(json, { now: now() });
-  await reloadAll();
-  notice.value = { kind: 'success', text: `Backup restored: ${result.mistakes} mistakes, ${result.games} games.` };
+  const parsed = parseBackup(json, { now: now() });
+  return {
+    preview: parsed.preview,
+    async restore() {
+      await assertNoJobs();
+      const { mistakes: m, games: g } = await parsed.write();
+      // How the earlier downloads and analyses ended (failed, stopped, partial, paused) was about the data the
+      // backup just replaced or merged into: the progress cards start afresh, as after a reload (unless a job
+      // was queued meanwhile, which reports its own progress).
+      if (currentJob === null && jobs.size === 0) {
+        syncProgress.value = null;
+        analysisProgress.value = null;
+      }
+      await reloadAll();
+      // A legacy backup's games were merged into the own profile: the next update analyzes them as well.
+      const self = selfProfile.value;
+      if (parsed.preview.merges && g > 0 && self) await markAnalysisStale(self.id);
+      notice.value = { kind: 'success', text: `Backup restored: ${m} mistakes, ${g} games.` };
+      return { mistakes: m, games: g };
+    },
+  };
 }
 
+/** Replaces all data with a backup (v3, or merges a legacy v2 backup into the own profile): previewBackup, then restore(). */
+export async function importData(file: Blob): Promise<void> {
+  const { restore } = await previewBackup(file);
+  await restore();
+}
+
+/** Cached evaluation of a position by this engine build (eval chips); undefined if never analyzed here. */
+export async function positionEval(posKey: string): Promise<PositionEval | undefined> {
+  const key = `${ENGINE_ID}|${posKey}`;
+  return (await repo.getEvals([key])).get(key);
+}
+
+export interface DataInventory {
+  /** Every profile (the own profile first, then the others by creation time) with its rows: games, mistakes (any status), review states. */
+  profiles: { id: string; name: string; kind: 'self' | 'opponent'; accounts: Account[]; demo?: boolean; games: number; mistakes: number; reviews: number }[];
+  /** navigator.storage: bytes used and available, and whether the storage is persistent (absent = unknown). */
+  storage: { usage?: number; quota?: number; persisted?: boolean };
+  /** ms of the last backup created here (exportData). */
+  lastBackupAt?: number;
+}
+
+/** navigator.storage's estimate and persistence; fields the browser cannot tell are left out. */
+async function storageState(): Promise<DataInventory['storage']> {
+  const api = typeof navigator === 'undefined' ? undefined : navigator.storage;
+  const out: DataInventory['storage'] = {};
+  try {
+    const persisted = await api?.persisted?.();
+    if (persisted !== undefined) out.persisted = persisted;
+  } catch {
+    // not available (or blocked): unknown
+  }
+  try {
+    const estimate = await api?.estimate?.();
+    if (estimate?.usage !== undefined) out.usage = estimate.usage;
+    if (estimate?.quota !== undefined) out.quota = estimate.quota;
+  } catch {
+    // not available (or blocked): unknown
+  }
+  return out;
+}
+
+/**
+ * What this browser holds (Your data, the delete dialog): each profile with its row counts (counted on
+ * the profileId indexes), the storage estimate and persistence (the browser's answer, else the result
+ * of the request after the first analysis), and when the last backup was created. Rejects when the
+ * database cannot be read.
+ */
+export async function dataInventory(): Promise<DataInventory> {
+  const [list, stored, browser] = await Promise.all([repo.listProfiles(), repo.getSettings(), storageState()]);
+  // listProfiles orders by creation time only: a player scouted before the own profile was set up (or
+  // restored from a backup in that order) would otherwise come first. The sort is stable.
+  const ordered = [...list].sort((a, b) => Number(b.kind === 'self') - Number(a.kind === 'self'));
+  const profiles = await Promise.all(
+    ordered.map(async p => ({
+      id: p.id,
+      name: p.name,
+      kind: p.kind,
+      accounts: p.accounts,
+      ...(p.demo === true ? { demo: true } : {}),
+      ...(await repo.profileCounts(p.id)),
+    })),
+  );
+  if (browser.persisted === undefined && stored.storagePersisted !== undefined) browser.persisted = stored.storagePersisted;
+  return { profiles, storage: browser, ...(stored.lastBackupAt === undefined ? {} : { lastBackupAt: stored.lastBackupAt }) };
+}
+
+/** Keys of the app's browser storage that survive clearData: the Lichess rate-limit cooldown (it expires by itself). */
+const KEPT_STORAGE_KEYS: ReadonlySet<string> = new Set([LICHESS_COOLDOWN_KEY]);
+
+/** Removes every `ca:` key from localStorage and sessionStorage except KEPT_STORAGE_KEYS. */
+function clearAppStorage(): void {
+  for (const area of [storage(), sessionStore()]) {
+    try {
+      if (!area) continue;
+      const keys: string[] = [];
+      for (let i = 0; i < area.length; i++) {
+        const key = area.key(i);
+        if (key !== null && key.startsWith('ca:') && !KEPT_STORAGE_KEYS.has(key)) keys.push(key);
+      }
+      for (const key of keys) area.removeItem(key);
+    } catch {
+      // Blocked storage: nothing of ours can be in it.
+    }
+  }
+}
+
+/**
+ * Deletes everything: jobs are cancelled, every table (settings and the eval cache included) is
+ * cleared, and so is every `ca:` key in localStorage and sessionStorage (filters, visits, theme,
+ * shortcuts, filtersHidden, …) except `ca:lichessCooldownUntil`.
+ */
 export async function clearData(): Promise<void> {
   cancelJobs();
   await jobTail;
   await clearAllData();
-  try {
-    storage()?.removeItem(FILTERS_KEY);
-  } catch {
-    // ignore
-  }
+  clearAppStorage();
   filters.value = DEFAULT_FILTERS;
   syncProgress.value = null;
   analysisProgress.value = null;
@@ -1031,8 +1250,8 @@ async function handleDeepLink(): Promise<void> {
   const names = accounts.map(a => a.username).join(' / ');
   notice.value = {
     kind: 'info',
-    text: `This link analyses ${names}. Your own profile is ${self.name}.`,
-    action: { label: `Analyse ${names} instead`, run: () => void setupSelf(accounts).catch(reportError('deep link')) },
+    text: `This link analyzes ${names}. Your own profile is ${self.name}.`,
+    action: { label: `Analyze ${names} instead`, run: () => void setupSelf(accounts).catch(reportError('deep link')) },
   };
 }
 
@@ -1170,7 +1389,7 @@ export async function __resetForTests(): Promise<void> {
   analysisProgress.value = null;
   otherTabBusy.value = false;
   notice.value = null;
-  newToday.value = 0;
+  startedNew.value = { day: '', count: 0 };
   deps = {};
   tick();
 }

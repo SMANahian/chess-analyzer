@@ -266,6 +266,16 @@ export interface SyncState {
 
 export type AnalysisPreset = 'quick' | 'standard' | 'thorough';
 
+/**
+ * How the trainer opens a position: replay your last moves (replay1 = the last 2 plies, replay3 = the
+ * last 6; see START_REPLAY_PLIES), watch the whole line from the start, play the line yourself from the
+ * start (warmup), or show the position at once (direct).
+ */
+export type StartMode = 'warmup' | 'watch' | 'replay1' | 'replay3' | 'direct';
+/** Wrong moves before the trainer shows the answer: 'auto' = 1 on a new position, 2 otherwise; 0 = only when asked. */
+export type RevealAfter = 'auto' | 0 | 1 | 2;
+export type SoundSet = 'standard' | 'soft';
+
 export interface Settings {
   /** Plies of each game to analyse (default 20 = first 10 moves each). */
   openingPlies: number;
@@ -276,14 +286,42 @@ export interface Settings {
   engineWorkers: number;
   /** Most recent games kept per account (the first sync fetches min(300, this) first, then backfills). */
   gamesPerAccount: number;
-  /** Training: cards per session and new cards per day. */
+  /** Training: positions per session and new positions per day. */
   sessionSize: number;
   newPerDay: number;
-  /** Replay the last N plies before each training card (0 = off). */
+  /**
+   * Replay the last N plies before each training card (0 = off). Kept for backups and the migration to
+   * newStart/reviewStart (db/backup.ts migrateSettings); the UI no longer reads it.
+   */
   replayPlies: number;
   /** Sync automatically when the app opens and the last sync is older than 6 h. */
   autoSync: boolean;
   theme: 'system' | 'light' | 'dark';
+  /** How a new position starts (default 'replay3'). */
+  newStart: StartMode;
+  /** How a review starts (default 'replay3'). */
+  reviewStart: StartMode;
+  /** Replay speed multiplier: one of PLAYBACK_SPEEDS (default 1). */
+  playbackSpeed: number;
+  /** When the answer is shown after wrong moves (default 'auto'). */
+  revealAfter: RevealAfter;
+  /** "Show new positions first": a new position starts with its answer shown (default true). */
+  showNewAnswer: boolean;
+  /** Go to the next position by itself after an answer (default false). */
+  autoNext: boolean;
+  /** Delay before autoNext advances, ms: one of ADVANCE_DELAYS (0 = automatic; default 0). */
+  advanceDelay: number;
+  /** Board sounds (default true). */
+  sound: boolean;
+  soundSet: SoundSet;
+  /** Sound volume, 5–100 in steps of 5 (SETTING_RANGES.volume; default 100). */
+  volume: number;
+  /** Board coordinates (default true). */
+  coordinates: boolean;
+  /** Dots on the squares the picked piece can move to (default true). */
+  showDests: boolean;
+  /** Highlight the last move's squares (default true). */
+  highlightLastMove: boolean;
   /** Result of navigator.storage.persist(), if requested. */
   storagePersisted?: boolean;
   /** ms of the last backup export. */
@@ -301,6 +339,19 @@ export const DEFAULT_SETTINGS: Settings = {
   replayPlies: 6,
   autoSync: true,
   theme: 'system',
+  newStart: 'replay3',
+  reviewStart: 'replay3',
+  playbackSpeed: 1,
+  revealAfter: 'auto',
+  showNewAnswer: true,
+  autoNext: false,
+  advanceDelay: 0,
+  sound: true,
+  soundSet: 'standard',
+  volume: 100,
+  coordinates: true,
+  showDests: true,
+  highlightLastMove: true,
 };
 
 /**
@@ -314,12 +365,29 @@ export const SETTING_RANGES = {
   replayPlies: { min: 0, max: 12, step: 1 },
   /** 0 = automatic; the pool never uses more workers than there are cores. */
   engineWorkers: { min: 0, max: 32, step: 1 },
+  /** Board sound volume (percent). */
+  volume: { min: 5, max: 100, step: 5 },
 } as const;
 /** Confirm-depth choices (0 = from the preset). */
 export const DEPTH_OVERRIDE_OPTIONS: readonly number[] = [0, 8, 10, 12, 14, 16, 18, 20, 22];
 export const GAMES_PER_ACCOUNT_OPTIONS: readonly number[] = [300, 1000, 3000, 10000];
 export const ANALYSIS_PRESETS: readonly AnalysisPreset[] = ['quick', 'standard', 'thorough'];
 export const THEMES: readonly Settings['theme'][] = ['system', 'light', 'dark'];
+/** Start modes in the order the start-option menus list them. */
+export const START_MODES: readonly StartMode[] = ['replay1', 'replay3', 'watch', 'warmup', 'direct'];
+/** Plies replayed before the position by the replay start modes. */
+export const START_REPLAY_PLIES = { replay1: 2, replay3: 6 } as const;
+/** "Show the answer after" choices, in menu order. */
+export const REVEAL_AFTER_OPTIONS: readonly RevealAfter[] = ['auto', 1, 2, 0];
+export const SOUND_SETS: readonly SoundSet[] = ['standard', 'soft'];
+/** Playback speed multipliers. */
+export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.5, 2] as const;
+/** autoNext delays in ms (0 = automatic). */
+export const ADVANCE_DELAYS = [0, 500, 1000, 2000, 3000, 5000] as const;
+/** "Positions per session" choices (sessionSize stays any value in SETTING_RANGES.sessionSize). */
+export const SESSION_SIZE_OPTIONS = [5, 10, 15, 20, 30] as const;
+/** "New positions per day" choices (newPerDay stays any value in SETTING_RANGES.newPerDay). */
+export const NEW_PER_DAY_OPTIONS = [0, 3, 5, 10, 20] as const;
 
 /** Live view filters (UI state, persisted in localStorage; never trigger re-analysis). */
 export interface ViewFilters {

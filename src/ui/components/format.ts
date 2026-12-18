@@ -1,5 +1,5 @@
 // Pure formatting helpers for UI copy (no DOM). Everything user-facing reads from the USER's side.
-import { posFromFen, sanOfCached } from '../../core/chess';
+import { lineToSan, posFromFen, sanOfCached } from '../../core/chess';
 import { formatScore, scoreForColor } from '../../core/winrate';
 import type { Color, Platform, Score, Speed } from '../../core/types';
 
@@ -40,10 +40,14 @@ export function relativeTime(ms: number | undefined, now: number): string {
   return ago(`${Math.floor(days / 365)} years`);
 }
 
-/** Remaining-time copy for progress: 'less than a minute', 'about 4 min', 'about 1 h 20 min'. */
+/**
+ * Remaining-time copy for progress, read after " · ": 'a few seconds', 'about 10 s' (5 s steps),
+ * 'about 4 min', 'about 1 h 20 min'.
+ */
 export function formatEta(ms: number | undefined): string | undefined {
   if (ms === undefined || !Number.isFinite(ms) || ms < 0) return undefined;
-  if (ms < 45_000) return 'less than a minute';
+  if (ms < 5_000) return 'a few seconds';
+  if (ms < 45_000) return `about ${Math.round(ms / 5_000) * 5} s`;
   const minutes = Math.max(1, Math.round(ms / MINUTE));
   if (minutes < 60) return `about ${minutes} min`;
   const h = Math.floor(minutes / 60);
@@ -66,6 +70,34 @@ export function moveLabel(fen: string, uci: string): string {
   const parts = fen.split(' ');
   const moveNo = Number(parts[5]) || 1;
   return parts[1] === 'b' ? `${moveNo}${ELLIPSIS}${san}` : `${moveNo}.${san}`;
+}
+
+/**
+ * A line shortened for one row: the first two plies, " … ", then the last `keepLast` plies, numbered like
+ * moveLabel: "1.e4 c5 … 4.Nxd4 Nf6 5.Nc3 a6". Lines of at most 2 + keepLast plies are shown in full
+ * ("1.e4 c5 2.Nf3"). A part that starts with Black's move gets "N…" ("5…Nc6 6.O-O"). Stops at the
+ * first illegal move; '' for an empty line.
+ */
+export function shortLine(startFen: string, ucis: readonly string[], keepLast = 4): string {
+  const sans = lineToSan(startFen, ucis);
+  const parts = startFen.split(' ');
+  const firstNo = Number(parts[5]) || 1;
+  const blackFirst = parts[1] === 'b';
+  const label = (i: number, runStart: boolean): string => {
+    const ply = i + (blackFirst ? 1 : 0);
+    const no = firstNo + Math.floor(ply / 2);
+    const san = sans[i] ?? '';
+    if (ply % 2 === 0) return `${no}.${san}`;
+    return runStart ? `${no}${ELLIPSIS}${san}` : san;
+  };
+  const run = (from: number, to: number): string => {
+    const out: string[] = [];
+    for (let i = from; i < to; i++) out.push(label(i, i === from));
+    return out.join(' ');
+  };
+  const tail = Math.max(0, Math.floor(keepLast));
+  if (sans.length <= 2 + tail) return run(0, sans.length);
+  return tail === 0 ? `${run(0, 2)} ${ELLIPSIS}` : `${run(0, 2)} ${ELLIPSIS} ${run(sans.length - tail, sans.length)}`;
 }
 
 /** Which side moves in `fen` ('white' for an unparsable FEN). */

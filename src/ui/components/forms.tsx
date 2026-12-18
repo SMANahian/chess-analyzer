@@ -1,5 +1,6 @@
-// Form building blocks: Field, Segmented (radio group), Toggle (switch), RangeField, FileButton, DropZone.
-import type { ComponentChildren, JSX } from 'preact';
+// Form building blocks: Field, Segmented (radio group), Toggle (switch), RangeField, Choice (select),
+// SettingsGroup (a disclosure of related settings), FileButton, DropZone.
+import type { ComponentChildren, JSX, Ref } from 'preact';
 import { useId, useRef, useState } from 'preact/hooks';
 import { Icon } from './Icon';
 
@@ -21,7 +22,7 @@ export function Field({ label, htmlFor, hint, error, children }: FieldProps): JS
       </label>
       {children}
       {error ? (
-        <p class="field-error" id={`${htmlFor}-error`} role="alert">
+        <p class="error field-error" id={`${htmlFor}-error`} role="alert">
           {error}
         </p>
       ) : hint ? (
@@ -36,7 +37,10 @@ export function Field({ label, htmlFor, hint, error, children }: FieldProps): JS
 export interface SegmentedOption<T extends string> {
   value: T;
   label: ComponentChildren;
-  /** One line under the label (wide layouts) — e.g. a preset's plain-language explanation. */
+  /**
+   * A preset's plain-language explanation: under its label where the control is wide, else the chosen
+   * option's hint shows under the tray. Screen readers get it as the radio's description.
+   */
   hint?: ComponentChildren;
 }
 
@@ -51,29 +55,46 @@ export interface SegmentedProps<T extends string> {
   disabled?: boolean;
 }
 
-/** Single choice among 2–5 options, as native radios (keyboard: arrows). */
+/**
+ * Single choice among 2–5 options, as native radios (keyboard: arrows) in OpenMoves' tray. Each radio
+ * is named by its label alone; its hint is the description.
+ */
 export function Segmented<T extends string>({ label, options, value, onChange, hideLabel, disabled }: SegmentedProps<T>): JSX.Element {
   const name = useId();
   const withHints = options.some(o => o.hint);
+  const chosen = options.find(o => o.value === value);
   return (
     <fieldset class={`segmented${withHints ? ' segmented-hints' : ''}`} disabled={disabled}>
       <legend class={hideLabel ? 'sr-only' : 'field-label'}>{label}</legend>
       <div class="segmented-options">
-        {options.map(o => (
-          <label key={o.value} class={`segmented-option${o.value === value ? ' is-checked' : ''}`}>
-            <input
-              type="radio"
-              class="sr-only"
-              name={name}
-              value={o.value}
-              checked={o.value === value}
-              onChange={() => onChange(o.value)}
-            />
-            <span class="segmented-label">{o.label}</span>
-            {o.hint ? <span class="segmented-hint">{o.hint}</span> : null}
-          </label>
-        ))}
+        {options.map((o, i) => {
+          const hintId = o.hint ? `${name}-hint-${i}` : undefined;
+          return (
+            <label key={o.value} class={`segmented-option${o.value === value ? ' is-checked' : ''}`}>
+              <input
+                type="radio"
+                class="sr-only"
+                name={name}
+                value={o.value}
+                checked={o.value === value}
+                aria-describedby={hintId}
+                onChange={() => onChange(o.value)}
+              />
+              <span class="segmented-label">{o.label}</span>
+              {o.hint ? (
+                <span class="segmented-hint" id={hintId} aria-hidden="true">
+                  {o.hint}
+                </span>
+              ) : null}
+            </label>
+          );
+        })}
       </div>
+      {withHints ? (
+        <p class="segmented-chosen-hint field-hint" aria-hidden="true">
+          {chosen?.hint}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
@@ -168,6 +189,72 @@ export function RangeField({ label, value, min, max, step = 1, onChange, format 
   );
 }
 
+export interface ChoiceOption<T extends string | number> {
+  value: T;
+  label: string;
+}
+
+export interface ChoiceProps<T extends string | number> {
+  label: ComponentChildren;
+  value: T;
+  options: readonly ChoiceOption<T>[];
+  onChange(value: T): void;
+  hint?: ComponentChildren;
+  disabled?: boolean;
+}
+
+/** A labelled native <select>: OpenMoves' training option row, the label left and the select right. */
+export function Choice<T extends string | number>({ label, value, options, onChange, hint, disabled }: ChoiceProps<T>): JSX.Element {
+  const id = useId();
+  return (
+    <div class="choice-row">
+      <div class="choice-line">
+        <label class="field-label" for={id}>
+          {label}
+        </label>
+        <select
+          id={id}
+          value={String(value)}
+          disabled={disabled}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          onChange={e => {
+            const option = options[e.currentTarget.selectedIndex];
+            if (option) onChange(option.value);
+          }}
+        >
+          {options.map(o => (
+            <option key={String(o.value)} value={String(o.value)}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {hint ? (
+        <p class="field-hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export interface SettingsGroupProps {
+  title: ComponentChildren;
+  children: ComponentChildren;
+  /** Starts open. */
+  open?: boolean;
+}
+
+/** Related settings behind a native disclosure ("Sessions", "Hints", "Keyboard"). */
+export function SettingsGroup({ title, children, open }: SettingsGroupProps): JSX.Element {
+  return (
+    <details class="settings-group" open={open}>
+      <summary>{title}</summary>
+      <div class="settings-group-body">{children}</div>
+    </details>
+  );
+}
+
 export interface FileButtonProps {
   onFile(file: File): void;
   accept?: string;
@@ -175,14 +262,35 @@ export interface FileButtonProps {
   /** Button classes, default 'btn'. */
   class?: string;
   disabled?: boolean;
+  /** Id of the button (a page can focus it, e.g. `?games=pgn`). */
+  id?: string;
+  buttonRef?: Ref<HTMLButtonElement>;
+  'aria-describedby'?: string;
 }
 
 /** A button that opens the file picker. */
-export function FileButton({ onFile, accept, children, class: cls = 'btn', disabled }: FileButtonProps): JSX.Element {
+export function FileButton({
+  onFile,
+  accept,
+  children,
+  class: cls = 'btn',
+  disabled,
+  id,
+  buttonRef,
+  'aria-describedby': describedBy,
+}: FileButtonProps): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" class={cls} disabled={disabled} onClick={() => input.current?.click()}>
+      <button
+        type="button"
+        id={id}
+        ref={buttonRef}
+        class={cls}
+        disabled={disabled}
+        aria-describedby={describedBy}
+        onClick={() => input.current?.click()}
+      >
         {children}
       </button>
       <input

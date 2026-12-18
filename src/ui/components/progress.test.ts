@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisProgress, SyncProgress } from '../../core/types';
-import { ANNOUNCE_MIN_MS, finishedState, jobView, nextAnnouncement, syncMessageDetail, type Announcement, type JobView } from './ProgressCard';
+import {
+  ANNOUNCE_MIN_MS,
+  finishedState,
+  jobPillText,
+  jobStep,
+  jobView,
+  nextAnnouncement,
+  syncMessageDetail,
+  type Announcement,
+  type JobView,
+} from './ProgressCard';
 
 const NOW = 1_800_000_000_000;
 const sync = (p: Partial<SyncProgress>): SyncProgress => ({ profileId: 'self', phase: 'running', fetched: 0, added: 0, ...p });
@@ -44,7 +54,7 @@ describe('finishedState: what Retry / Resume restarts', () => {
     const a = analysis({ profileId: 'scout-4', phase: 'done', error: '3 positions could not be evaluated.' });
     const f = finishedState(null, a);
     expect(f).toMatchObject({ tone: 'info', key: `d${a.startedAt}`, retry: { kind: 'analyze', profileId: 'scout-4' } });
-    expect(f?.text).toBe('3 positions could not be evaluated. The next refresh tries them again.');
+    expect(f?.text).toBe('3 positions could not be evaluated. The next update tries them again.');
   });
 
   it('is null after a clean finish', () => {
@@ -72,7 +82,7 @@ describe('jobView copy', () => {
     );
     expect(v?.detail).toBe('100 of 220 games · 90 new');
     expect(v?.detail).not.toContain('left');
-    expect(v?.eta).toBe('less than a minute');
+    expect(v?.eta).toBe('about 5 s'); // 120 games at 20/s
   });
 
   it('keeps an informative message (the Chess.com month)', () => {
@@ -81,16 +91,48 @@ describe('jobView copy', () => {
     expect(syncMessageDetail(undefined)).toBe('');
   });
 
-  it('counts the leaks the list shows for the own profile, and findings for anyone else', () => {
-    expect(jobView(null, analysis({}), NOW, { selfId: 'self', leaksShown: 36 })?.detail).toBe('41 of 310 positions checked · 36 leaks found so far');
-    expect(jobView(null, analysis({ profileId: 'scout' }), NOW, { selfId: 'self', leaksShown: 36 })?.detail).toBe(
-      '41 of 310 positions checked · 41 findings so far',
+  it('counts the mistakes the list shows for the own profile, and findings for anyone else', () => {
+    expect(jobView(null, analysis({}), NOW, { selfId: 'self', leaksShown: 36 })?.detail).toBe('60% done · 36 mistakes found so far');
+    expect(jobView(null, analysis({ profileId: 'scout' }), NOW, { selfId: 'self', leaksShown: 36 })?.detail).toBe('60% done · 41 findings so far');
+    expect(jobView(null, analysis({ weightDone: 920 }), NOW, { selfId: 'self', leaksShown: 1 })?.detail).toBe('92% done · 1 mistake found so far');
+  });
+
+  it('notes that the positions reached most often are checked first', () => {
+    expect(jobView(null, analysis({}), NOW, { selfId: 'self' })?.note).toBe('The positions you reach most often are checked first (41 of 310).');
+    expect(jobView(null, analysis({ profileId: 'scout' }), NOW, { selfId: 'self' })?.note).toBe(
+      'The positions they reach most often are checked first (41 of 310).',
     );
+    expect(jobView(sync({ fetched: 3 }), null, NOW)?.note).toBeUndefined();
+  });
+
+  it('keeps the titles', () => {
+    expect(jobView(null, analysis({ phase: 'preparing' }), NOW)?.title).toBe('Finding the positions you reach again and again');
+    expect(jobView(null, analysis({}), NOW)?.title).toBe('Checking your positions with Stockfish');
+  });
+});
+
+describe('first-run steps and the header pill', () => {
+  it('marks the current step: download, then finding positions, then Stockfish', () => {
+    expect(jobStep(sync({}), null)).toBe(0);
+    expect(jobStep(sync({ phase: 'cooldown' }), null)).toBe(0);
+    expect(jobStep(sync({ phase: 'done' }), analysis({ phase: 'preparing' }))).toBe(1);
+    expect(jobStep(null, analysis({}))).toBe(2);
+    expect(jobStep(sync({ phase: 'done' }), analysis({ phase: 'done' }))).toBeNull();
+  });
+
+  it('reads “Downloading · 40%”, “Importing”, “Analyzing · 60%” and “Busy in another tab”', () => {
+    const download = sync({ account: { platform: 'lichess', username: 'hero' }, fetched: 120, expected: 300 });
+    expect(jobPillText(true, download, jobView(download, null, NOW))).toEqual({ label: 'Downloading', pct: '40%' });
+    const pgn = sync({ fetched: 10, message: 'Reading the PGN file' });
+    expect(jobPillText(true, pgn, jobView(pgn, null, NOW))).toEqual({ label: 'Importing', pct: '' });
+    expect(jobPillText(true, null, jobView(null, analysis({}), NOW))).toEqual({ label: 'Analyzing', pct: '60%' });
+    expect(jobPillText(true, null, jobView(null, analysis({ phase: 'preparing' }), NOW))).toEqual({ label: 'Analyzing', pct: '' });
+    expect(jobPillText(false, null, null)).toEqual({ label: 'Busy in another tab', pct: '' });
   });
 });
 
 describe('nextAnnouncement (the only live region for jobs)', () => {
-  const view = (title: string, fraction: number | null): JobView => ({ title, detail: '', fraction, cancellable: true });
+  const view = (title: string, fraction: number | null): Pick<JobView, 'title' | 'fraction'> => ({ title, fraction });
 
   it('announces a new phase at once', () => {
     const a = nextAnnouncement(null, view('Checking your positions with Stockfish', 0.01), NOW);

@@ -1,15 +1,18 @@
 // Sync + analysis progress from the store signals: what is happening, counts, a progress bar by
-// importance (weight), ETA, cancel, "keep this tab open", and "running in another tab".
+// importance (weight), ETA, Cancel, "keep this tab open", and "running in another tab"; after a job,
+// the failed / stopped / partial states with Try again, Resume or Retry now (spec §4.2).
 // Screen readers get a separate, throttled announcer (JobAnnouncer, mounted once by the app): the
 // visible counters change every second and would otherwise be read out continuously.
 import type { JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import * as store from '../../state/store';
-import type { AnalysisProgress, SyncProgress } from '../../core/types';
-import { formatCountdown, formatCount, formatEta, plural, platformName } from './format';
+import type { AnalysisProgress, Profile, SyncProgress } from '../../core/types';
+import { FIRST_RUN_GAMES } from '../../services/sync';
+import { formatCountdown, formatCount, formatEta, formatPercent, plural, platformName } from './format';
 import { toast, useNow } from './hooks';
 import { Icon } from './Icon';
-import { Banner } from './Notice';
+import { useJobSurface } from './notices';
+import { ProgressBar } from './Progress';
 import { safeRead } from './safe';
 import { Spinner } from './Spinner';
 import { href } from '../router';
@@ -20,16 +23,20 @@ const LICHESS_GAMES_PER_SEC = 20;
 export interface JobView {
   title: string;
   detail: string;
+  /** A muted second line (the evaluating order). */
+  note?: string;
   /** 0..1, or null when indeterminate. */
   fraction: number | null;
   eta?: string;
   cancellable: boolean;
+  /** The profile the job belongs to. */
+  profileId: string;
 }
 
 export interface JobViewOptions {
-  /** The own profile's id: its analysis counts the leaks the Leaks list shows. */
+  /** The own profile's id: other profiles are scouted players ("their games"). */
   selfId?: string;
-  /** Leaks listed under the current filters (store.visibleMistakes), for the own profile's analysis. */
+  /** Mistakes listed under the current filters (store.visibleMistakes), for the own profile's analysis. */
   leaksShown?: number;
 }
 
@@ -47,6 +54,7 @@ export function syncMessageDetail(message: string | undefined): string {
 
 /** Pure: what to show for the current sync/analysis state (null when idle). */
 export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | null, now: number, opts: JobViewOptions = {}): JobView | null {
+  const own = (profileId: string): boolean => opts.selfId === undefined || profileId === opts.selfId;
   if (sync?.phase === 'cooldown') {
     const left = (sync.cooldownUntil ?? now) - now;
     return {
@@ -54,6 +62,7 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
       detail: `Resuming automatically in ${formatCountdown(left)}. Games downloaded so far are saved.`,
       fraction: null,
       cancellable: true,
+      profileId: sync.profileId,
     };
   }
   if (sync?.phase === 'running' && isPgnImport(sync)) {
@@ -63,9 +72,11 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
       detail: [`${plural(sync.fetched, 'game')} read`, sync.added > 0 ? `${formatCount(sync.added)} new` : ''].filter(Boolean).join(' · '),
       fraction: pct ? Math.min(1, Number(pct[1]) / 100) : null,
       cancellable: true,
+      profileId: sync.profileId,
     };
   }
   if (sync?.phase === 'running') {
+    const whose = own(sync.profileId) ? 'your' : 'their';
     const site = sync.account ? ` from ${platformName(sync.account.platform)}` : '';
     const who = sync.account ? ` (${sync.account.username})` : '';
     const expected = sync.expected && sync.expected > 0 ? sync.expected : undefined;
@@ -78,11 +89,12 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
       syncMessageDetail(sync.message),
     ].filter(Boolean);
     return {
-      title: `Downloading your games${site}${who}`,
+      title: `Downloading ${whose} games${site}${who}`,
       detail: detail.join(' · '),
       fraction,
       eta: formatEta(etaMs),
       cancellable: true,
+      profileId: sync.profileId,
     };
   }
   if (analysis?.phase === 'preparing') {
@@ -91,21 +103,26 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
       detail: analysis.gamesUsed > 0 ? `Replaying the openings of ${plural(analysis.gamesUsed, 'game')}` : 'Reading your games…',
       fraction: null,
       cancellable: true,
+      profileId: analysis.profileId,
     };
   }
   if (analysis?.phase === 'evaluating') {
     const fraction = analysis.weightTotal > 0 ? Math.min(1, analysis.weightDone / analysis.weightTotal) : null;
-    // The own profile: the leaks its list shows (borderline and book findings are hidden by default).
+    const mine = opts.selfId !== undefined && analysis.profileId === opts.selfId;
+    // The own profile: the mistakes its list shows (borderline and book findings are hidden by default).
     const found =
-      opts.selfId !== undefined && analysis.profileId === opts.selfId && opts.leaksShown !== undefined
-        ? `${plural(opts.leaksShown, 'leak')} found so far`
+      mine && opts.leaksShown !== undefined
+        ? `${plural(opts.leaksShown, 'mistake')} found so far`
         : `${plural(analysis.mistakesFound, 'finding')} so far`;
+    const who = own(analysis.profileId) ? 'you reach' : 'they reach';
     return {
       title: 'Checking your positions with Stockfish',
-      detail: [`${formatCount(analysis.donePositions)} of ${plural(analysis.totalPositions, 'position')} checked`, found].join(' · '),
+      detail: [fraction === null ? '' : `${formatPercent(fraction)} done`, found].filter(Boolean).join(' · '),
+      note: `The positions ${who} most often are checked first (${formatCount(analysis.donePositions)} of ${formatCount(analysis.totalPositions)}).`,
       fraction,
       eta: formatEta(analysis.etaMs),
       cancellable: true,
+      profileId: analysis.profileId,
     };
   }
   return null;
@@ -115,21 +132,10 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
 function currentJobView(now: number): JobView | null {
   const self = store.selfProfile.value;
   return jobView(store.syncProgress.value, store.analysisProgress.value, now, {
-    ...(self ? { selfId: self.id } : {}),
+    // No own profile: every job is a scouted player's.
+    selfId: self?.id ?? '',
     leaksShown: safeRead(() => store.visibleMistakes.value.length, 0),
   });
-}
-
-function ProgressBar({ fraction, label }: { fraction: number | null; label: string }): JSX.Element {
-  if (fraction === null) {
-    return <div class="progress progress-indeterminate" role="progressbar" aria-label={label} />;
-  }
-  const pct = Math.round(fraction * 100);
-  return (
-    <div class="progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-      <div class="progress-fill" style={{ width: `${Math.max(2, pct)}%` }} />
-    </div>
-  );
 }
 
 /** What "Try again" / "Resume" restarts: the whole refresh, or only the analysis, of that profile. */
@@ -141,6 +147,7 @@ export interface RetryTarget {
 export interface Finished {
   tone: 'danger' | 'info';
   text: string;
+  /** Identifies this outcome (dismissal, job-notice deduplication): `s…`, `a…`, `c…` or `d…`. */
   key: string;
   /** The site can't be reached or the account is closed: a PGN upload is the way around it. */
   suggestPgn?: boolean;
@@ -149,7 +156,9 @@ export interface Finished {
   retryLabel: string;
 }
 
-/** Pure: the banner after a job ended badly (failed, cancelled, or finished with positions it could not check). */
+const STOPPED = 'Stopped. Everything found so far is saved. Resume any time.';
+
+/** Pure: the box after a job ended badly (failed, cancelled, or finished with positions it could not check). */
 export function finishedState(sync: SyncProgress | null, analysis: AnalysisProgress | null): Finished | null {
   if (sync?.phase === 'error') {
     return {
@@ -171,27 +180,15 @@ export function finishedState(sync: SyncProgress | null, analysis: AnalysisProgr
     };
   }
   if (sync?.phase === 'cancelled') {
-    return {
-      tone: 'info',
-      text: 'Stopped. Everything found so far is saved — resume any time.',
-      key: `c${analysis?.startedAt ?? 0}`,
-      retry: { kind: 'refresh', profileId: sync.profileId },
-      retryLabel: 'Resume',
-    };
+    return { tone: 'info', text: STOPPED, key: `c${analysis?.startedAt ?? 0}`, retry: { kind: 'refresh', profileId: sync.profileId }, retryLabel: 'Resume' };
   }
   if (analysis?.phase === 'cancelled') {
-    return {
-      tone: 'info',
-      text: 'Stopped. Everything found so far is saved — resume any time.',
-      key: `c${analysis.startedAt}`,
-      retry: { kind: 'analyze', profileId: analysis.profileId },
-      retryLabel: 'Resume',
-    };
+    return { tone: 'info', text: STOPPED, key: `c${analysis.startedAt}`, retry: { kind: 'analyze', profileId: analysis.profileId }, retryLabel: 'Resume' };
   }
   if (analysis?.phase === 'done' && analysis.error) {
     return {
       tone: 'info',
-      text: `${analysis.error} The next refresh tries them again.`,
+      text: `${analysis.error} The next update tries them again.`,
       key: `d${analysis.startedAt}`,
       retry: { kind: 'analyze', profileId: analysis.profileId },
       retryLabel: 'Retry now',
@@ -199,6 +196,9 @@ export function finishedState(sync: SyncProgress | null, analysis: AnalysisProgr
   }
   return null;
 }
+
+/** The profile a finished state belongs to (sync before analysis, as in finishedState). */
+const finishedProfile = (f: Finished): string => f.retry.profileId;
 
 async function runRetry(target: RetryTarget): Promise<void> {
   try {
@@ -208,30 +208,55 @@ async function runRetry(target: RetryTarget): Promise<void> {
   }
 }
 
+/** The first-run steps (spec §4.2): which one is running. */
+export type JobStep = 0 | 1 | 2;
+
+export function jobStep(sync: SyncProgress | null, analysis: AnalysisProgress | null): JobStep | null {
+  if (sync?.phase === 'running' || sync?.phase === 'cooldown') return 0;
+  if (analysis?.phase === 'preparing') return 1;
+  if (analysis?.phase === 'evaluating') return 2;
+  return null;
+}
+
 export interface ProgressCardProps {
-  /** Also show the "stopped" / "failed" states after a job ends (Dashboard), default true. */
+  /** Also show the failed / stopped / partial states after a job ends (default true). */
   showFinished?: boolean;
+  /** Only this profile's job (and its finished states); other profiles' jobs render nothing. */
+  profileId?: string;
+  /** Title, bar and Cancel only (Mistakes › Your games). */
+  compact?: boolean;
+  /** The first run of the own profile: the three steps and the "newest games first" sentence while it has no analysis yet. */
+  firstRun?: boolean;
 }
 
 /** Renders nothing when no job is running (and nothing finished with an error or cancellation). */
-export function ProgressCard({ showFinished = true }: ProgressCardProps): JSX.Element | null {
+export function ProgressCard({ showFinished = true, profileId, compact = false, firstRun = false }: ProgressCardProps): JSX.Element | null {
   const sync = store.syncProgress.value;
   const analysis = store.analysisProgress.value;
   const busy = store.busy.value;
   const now = useNow(1000, busy);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const view = currentJobView(now);
+  const titleId = useId();
+  const anyView = currentJobView(now);
+  const view = anyView && (profileId === undefined || anyView.profileId === profileId) ? anyView : null;
+  const otherTab = !busy && store.otherTabBusy.value;
+  const finished = !otherTab && !anyView && showFinished ? finishedState(sync, analysis) : null;
+  const done = finished && finished.key !== dismissed && (profileId === undefined || finishedProfile(finished) === profileId) ? finished : null;
+  const surfaceProfile = profileId ?? (done ? finishedProfile(done) : store.selfProfile.value?.id);
+  useJobSurface(surfaceProfile, otherTab ? 'other-tab' : done ? done.key : null);
 
-  if (!busy && store.otherTabBusy.value) {
+  if (otherTab) {
     return (
-      <section class="card progress-card" aria-labelledby="progress-other-title">
+      <section class="card progress-card" aria-labelledby={titleId}>
         <div class="progress-head">
           <Spinner label="" />
-          <div>
-            <h2 class="progress-title" id="progress-other-title">
+          <div class="progress-text">
+            <h2 class="progress-title" id={titleId}>
               Analysis is running in another tab
             </h2>
-            <p class="muted small">This page will update when it finishes. Only one tab works at a time so they don’t compete for your CPU.</p>
+            {compact ? null : (
+              <p class="note">This page will update when it finishes. Only one tab works at a time so they don’t compete for your CPU.</p>
+            )}
           </div>
         </div>
       </section>
@@ -239,61 +264,96 @@ export function ProgressCard({ showFinished = true }: ProgressCardProps): JSX.El
   }
 
   if (!view) {
-    const done = showFinished ? finishedState(sync, analysis) : null;
-    if (!done || done.key === dismissed) return null;
+    if (!done) return null;
     const retry = (): void => {
       setDismissed(done.key);
       void runRetry(done.retry);
     };
+    const danger = done.tone === 'danger';
     return (
-      <Banner
-        tone={done.tone}
-        title={done.tone === 'danger' ? 'Something went wrong' : undefined}
-        actions={
-          <>
-            <button type="button" class="btn btn-sm" onClick={retry}>
-              <Icon name="refresh" size={18} />
-              {done.retryLabel}
-            </button>
-            {done.suggestPgn ? (
-              <a class="btn btn-sm btn-ghost" href={href('settings')}>
-                <Icon name="upload" size={18} /> Upload a PGN file instead
-              </a>
-            ) : null}
-          </>
-        }
-        onDismiss={() => setDismissed(done.key)}
-      >
-        {done.text}
-      </Banner>
+      <div class={danger ? 'error-box job-finished' : 'warn job-finished'} role={danger ? 'alert' : 'status'}>
+        <div class="job-finished-text">
+          {danger ? <p class="job-finished-title">Something went wrong</p> : null}
+          <p>{done.text}</p>
+        </div>
+        <div class="job-finished-actions">
+          <button type="button" class="btn small" onClick={retry}>
+            <Icon name="refresh" size={16} />
+            {done.retryLabel}
+          </button>
+          {done.suggestPgn ? (
+            <a class="btn small ghost" href={href('leaks', undefined, { games: 'pgn' })}>
+              <Icon name="upload" size={16} /> Upload a PGN file instead
+            </a>
+          ) : null}
+          <button type="button" class="btn ghost icon small" aria-label="Dismiss" onClick={() => setDismissed(done.key)}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      </div>
     );
   }
 
+  const profile = store.profiles.value.find(p => p.id === view.profileId);
+  const steps = firstRun && !compact && profile && profile.lastAnalysisAt === undefined ? firstRunSteps(profile) : null;
   return (
-    <section class="card progress-card" aria-labelledby="progress-title">
+    <section class={`card progress-card${compact ? ' compact' : ''}`} aria-labelledby={titleId}>
       <div class="progress-head">
         <Spinner label="" />
         <div class="progress-text">
-          <h2 class="progress-title" id="progress-title">
+          <h2 class="progress-title" id={titleId}>
             {view.title}
           </h2>
-          <p class="muted small num">
-            {view.detail}
-            {view.eta ? <span class="progress-eta"> · {view.eta} left</span> : null}
-          </p>
+          {compact ? null : (
+            <p class="note num">
+              {view.detail}
+              {view.eta ? <span class="progress-eta"> · {view.eta} left</span> : null}
+            </p>
+          )}
         </div>
         {view.cancellable ? (
-          <button type="button" class="btn btn-sm btn-ghost progress-cancel" onClick={() => cancel()}>
+          <button type="button" class="btn small ghost progress-cancel" onClick={() => cancel()}>
             Cancel
           </button>
         ) : null}
       </div>
-      <ProgressBar fraction={view.fraction} label={view.title} />
-      <p class="progress-hint faint small">
-        <Icon name="about" size={16} /> Keep this tab open — switching to other tabs is fine. Results are saved as they are found.
-      </p>
+      <ProgressBar value={view.fraction === null ? null : Math.round(view.fraction * 100)} max={100} label={view.title} />
+      {!compact && view.note ? <p class="note">{view.note}</p> : null}
+      {steps ? (
+        <>
+          <ol class="job-steps">
+            {steps.labels.map((label, i) => {
+              const current = jobStep(sync, analysis);
+              const state = current === null ? 'next' : i < current ? 'done' : i === current ? 'current' : 'next';
+              return (
+                <li key={label} class={`job-step is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+                  <span class="job-step-mark" aria-hidden="true">
+                    {state === 'done' ? '✓' : state === 'current' ? '●' : '○'}
+                  </span>
+                  {label}
+                  {state === 'done' ? <span class="sr-only"> (done)</span> : null}
+                </li>
+              );
+            })}
+          </ol>
+          {steps.sentence ? <p class="note">{steps.sentence}</p> : null}
+        </>
+      ) : null}
+      {compact ? null : <p class="progress-hint note">Keep this tab open. Switching to other tabs is fine. Results are saved as they’re found.</p>}
     </section>
   );
+}
+
+function firstRunSteps(profile: Profile): { labels: readonly string[]; sentence: string | null } {
+  const pgnOnly = profile.accounts.length === 0;
+  const kept = store.settings.value.gamesPerAccount;
+  return {
+    labels: [pgnOnly ? 'Reading your PGN file' : 'Downloading your newest games', 'Finding positions you reach again and again', 'Checking each one with Stockfish'],
+    sentence:
+      pgnOnly || kept <= FIRST_RUN_GAMES
+        ? null
+        : `The first pass uses your ${FIRST_RUN_GAMES} newest games so results come quickly. Older games are added afterwards.`,
+  };
 }
 
 function cancel(): void {
@@ -326,7 +386,7 @@ export interface Announcement {
  * finding positions, checking them) is announced at once; inside a phase only each further 25 %,
  * and never sooner than ANNOUNCE_MIN_MS after the previous announcement.
  */
-export function nextAnnouncement(prev: Announcement | null, view: JobView | null, now: number): Announcement | null {
+export function nextAnnouncement(prev: Announcement | null, view: Pick<JobView, 'title' | 'fraction'> | null, now: number): Announcement | null {
   if (!view) return null;
   const milestone = view.fraction === null ? -1 : Math.floor(view.fraction * 4 + 1e-9);
   if (!prev || prev.phase !== view.title) return { text: `${view.title}.`, at: now, phase: view.title, milestone };
@@ -338,7 +398,7 @@ export function nextAnnouncement(prev: Announcement | null, view: JobView | null
 
 /**
  * The only live region for jobs (mounted once, by the app shell): phase changes and coarse progress,
- * then a toast when an analysis finishes ("Analysis finished — 12 leaks found").
+ * then a toast when an analysis finishes ("Analysis finished: 12 recurring mistakes found.").
  */
 export function JobAnnouncer(): JSX.Element {
   const busy = store.busy.value;
@@ -368,7 +428,7 @@ export function JobAnnouncer(): JSX.Element {
       if (a?.phase !== 'done' || a.error || a.startedAt !== ran) return;
       if (self && a.profileId === self.id) {
         const n = safeRead(() => store.visibleMistakes.peek().length, 0);
-        toast('success', `Analysis finished — ${n === 0 ? 'no leaks' : plural(n, 'leak')} found.`);
+        toast('success', `Analysis finished: ${n === 0 ? 'no recurring mistakes' : plural(n, 'recurring mistake')} found.`);
       } else {
         const name = store.profiles.peek().find(p => p.id === a.profileId)?.name;
         if (name) toast('success', `Analysis of ${name} finished.`);
@@ -384,22 +444,36 @@ export function JobAnnouncer(): JSX.Element {
   );
 }
 
-/** Compact header indicator while a job runs: "Analyzing · 41%", linking home. */
-export function JobStatusPill({ href }: { href: string }): JSX.Element | null {
-  const busy = store.busy.value;
-  const view = jobView(store.syncProgress.value, store.analysisProgress.value, Date.now());
-  if (!busy && !store.otherTabBusy.value) return null;
-  const sync = store.syncProgress.value;
+/** The header pill's text: "Downloading · 40%", "Importing", "Analyzing · 92%", "Busy in another tab". */
+export function jobPillText(busy: boolean, sync: SyncProgress | null, view: JobView | null): { label: string; pct: string } {
   const syncing = sync?.phase === 'running' || sync?.phase === 'cooldown';
   const label = !busy ? 'Busy in another tab' : syncing ? (sync && isPgnImport(sync) ? 'Importing' : 'Downloading') : 'Analyzing';
-  const pct = view?.fraction != null ? ` · ${Math.round(view.fraction * 100)}%` : '';
+  return { label, pct: busy && view?.fraction != null ? formatPercent(view.fraction) : '' };
+}
+
+/**
+ * Compact header indicator while a job runs, linking to `#/` (or to the scouted player for their job).
+ * Below 671 px only the spinner and the percentage show; aria-label carries the full text.
+ */
+export function JobStatusPill({ href: to }: { href?: string } = {}): JSX.Element | null {
+  const busy = store.busy.value;
+  if (!busy && !store.otherTabBusy.value) return null;
+  const self = store.selfProfile.value;
+  const sync = store.syncProgress.value;
+  const view = jobView(sync, store.analysisProgress.value, Date.now(), { selfId: self?.id ?? '' });
+  const { label, pct } = jobPillText(busy, sync, view);
+  const target = to ?? (view && view.profileId !== self?.id ? href('scout', view.profileId) : href('home'));
+  const full = pct ? `${label} · ${pct}` : label;
   return (
-    <a class="job-pill" href={href} title={view?.title}>
+    <a class="job-pill" href={target} title={view?.title ?? full} aria-label={view ? `${full}: ${view.title}` : full}>
       <Spinner label="" size={14} />
-      <span>
-        {label}
-        <span class="num">{pct}</span>
-      </span>
+      <span class="job-pill-label">{label}</span>
+      {pct ? (
+        <span class="num">
+          <span class="job-pill-sep"> · </span>
+          {pct}
+        </span>
+      ) : null}
     </a>
   );
 }

@@ -53,12 +53,12 @@ export function isShortcut(e: KeyboardEvent): boolean {
   return !(typeof Element !== 'undefined' && e.target instanceof Element && e.target.closest('dialog[open]'));
 }
 
-/** Character keys used as shortcuts (j, k, f, ?, h, Space): only when the user has them turned on. */
-export const CHARACTER_SHORTCUTS: ReadonlySet<string> = new Set(['j', 'k', 'f', '?', 'h', ' ']);
+/** Character keys used as shortcuts (j, k, f, ?, h, r, Space): only when the user has them turned on. */
+export const CHARACTER_SHORTCUTS: ReadonlySet<string> = new Set(['j', 'k', 'f', '?', 'h', 'r', ' ']);
 
 /**
- * isShortcut, plus: a character key counts only while single-key shortcuts are on (`enabled`,
- * Settings → Appearance). Other keys (arrows, Escape, Enter) are not affected by the setting.
+ * isShortcut, plus: a character key counts only while single-key shortcuts are on (`enabled`: the
+ * "Single-key shortcuts" setting). Other keys (arrows, Escape, Enter) are not affected by the setting.
  */
 export function isKeyShortcut(e: KeyboardEvent, enabled: boolean): boolean {
   if (!isShortcut(e)) return false;

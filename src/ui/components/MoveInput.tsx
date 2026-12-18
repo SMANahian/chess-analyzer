@@ -16,15 +16,29 @@ export interface MoveInputProps {
   readOnly?: boolean;
   /** A move is being checked (aria-busy). */
   busy?: boolean;
-  /** Visible label, default 'Type your move'. */
+  /** Label, default 'Type a move'. */
   label?: string;
+  /** Default 'Type a move'. */
   placeholder?: string;
-  /** Hide the visible label (keeps it for screen readers). */
+  /** Hide the label visually (default true: the placeholder says the same; screen readers still hear it). */
   hideLabel?: boolean;
+  /** OpenMoves' compact entry: the Play button shows only while the field has text. */
+  compact?: boolean;
   inputRef?: Ref<HTMLInputElement>;
 }
 
-export function MoveInput({ fen, onSubmit, disabled, readOnly, busy, label = 'Type your move', placeholder = 'e.g. Nf3', hideLabel, inputRef }: MoveInputProps): JSX.Element {
+export function MoveInput({
+  fen,
+  onSubmit,
+  disabled,
+  readOnly,
+  busy,
+  label = 'Type a move',
+  placeholder = 'Type a move',
+  hideLabel = true,
+  compact = false,
+  inputRef,
+}: MoveInputProps): JSX.Element {
   const id = useId();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +61,7 @@ export function MoveInput({ fen, onSubmit, disabled, readOnly, busy, label = 'Ty
   };
 
   return (
-    <form class="move-input" onSubmit={submit}>
+    <form class={`move-input${compact ? ' compact' : ''}`} noValidate onSubmit={submit}>
       <label for={id} class={hideLabel ? 'sr-only' : 'field-label'}>
         {label}
       </label>
@@ -75,9 +89,11 @@ export function MoveInput({ fen, onSubmit, disabled, readOnly, busy, label = 'Ty
             if (error) setError(null);
           }}
         />
-        <button type="submit" class="btn" disabled={inactive || !text.trim()}>
-          Play
-        </button>
+        {compact && !text.trim() ? null : (
+          <button type="submit" class="btn" disabled={inactive || !text.trim()}>
+            Play
+          </button>
+        )}
       </div>
       <datalist id={`${id}-moves`}>
         {moves.map(m => (
@@ -85,7 +101,7 @@ export function MoveInput({ fen, onSubmit, disabled, readOnly, busy, label = 'Ty
         ))}
       </datalist>
       {error ? (
-        <p class="field-error" id={`${id}-error`} role="alert">
+        <p class="error" id={`${id}-error`} role="alert">
           {error}
         </p>
       ) : null}

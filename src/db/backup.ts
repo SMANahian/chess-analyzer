@@ -7,12 +7,17 @@ import { toStoredGame } from '../core/games';
 import { shortId } from '../core/hash';
 import { parsePgnText, pgnGameToRaw } from '../core/pgn';
 import {
+  ADVANCE_DELAYS,
   ANALYSIS_PRESETS,
   DEFAULT_SETTINGS,
   DEPTH_OVERRIDE_OPTIONS,
   GAMES_PER_ACCOUNT_OPTIONS,
   MAX_STORED_PLIES,
+  PLAYBACK_SPEEDS,
+  REVEAL_AFTER_OPTIONS,
   SETTING_RANGES,
+  SOUND_SETS,
+  START_MODES,
   THEMES,
   type Account,
   type Attempt,
@@ -35,8 +40,11 @@ import {
   type SyncState,
 } from '../core/types';
 import { LOW_CONFIDENCE_BELOW, severityOf, winLoss } from '../core/winrate';
-import { addGames, randomId } from './repo';
+import { addGames, migrateSettings, randomId } from './repo';
 import { getDb } from './schema';
+
+// Defined next to repo.getSettings (which runs it on every read) so that repo does not import this module.
+export { migrateSettings };
 
 export interface BackupFile {
   app: 'chess-analyzer';
@@ -61,6 +69,31 @@ export interface ImportResult {
   profiles: number;
   games: number;
   mistakes: number;
+}
+
+/** What a backup file holds, read and checked without writing anything (shown before a restore). */
+export interface BackupPreview {
+  /** 3 = a backup of this app; 2 = a backup of the old (v1/v2) app. */
+  version: 2 | 3;
+  /** ms when the file was written; 0 = unknown. */
+  exportedAt: number;
+  /** v2: one entry, the own profile the old app's data goes into (its name is 'Imported' when it is created). */
+  profiles: { name: string; kind: 'self' | 'opponent'; accounts: Account[]; demo?: boolean; games: number; mistakes: number; reviews: number }[];
+  /** The file carries settings (they replace this browser's). */
+  hasSettings: boolean;
+  /** v2: merged into the own profile instead of replacing everything. */
+  merges: boolean;
+}
+
+/** A backup that passed every check (see parseBackup), ready to be written. */
+export interface ParsedBackup {
+  readonly preview: BackupPreview;
+  /**
+   * Writes the checked data, like importBackup: replaces everything (v3), replaces only the backup's
+   * profiles (v3 with mode 'merge'), or merges into the own profile (v2). `opts.now` is not read here:
+   * it was taken when the file was parsed.
+   */
+  write(opts?: ImportOptions): Promise<ImportResult>;
 }
 
 export interface ImportOptions {
@@ -103,7 +136,8 @@ export async function exportBackup(opts: { now?: number } = {}): Promise<BackupF
     // Rows of a deleted profile (left by an older version) would make the file fail its own validation.
     const ids = new Set(profiles.map(p => p.id));
     const owned = <T extends { profileId: string }>(rows: T[]): T[] => rows.filter(r => ids.has(r.profileId));
-    const { storagePersisted: _thisBrowser, ...settings } = { ...DEFAULT_SETTINGS, ...(settingsRow?.value as Partial<Settings> | undefined) };
+    // Migrated like a read (a row saved before the start modes existed gets them from replayPlies).
+    const { storagePersisted: _thisBrowser, ...settings } = migrateSettings(settingsRow?.value as Partial<Settings> | undefined);
     return {
       app: 'chess-analyzer',
       version: 3,
@@ -270,28 +304,50 @@ function nearestOption(v: unknown, options: readonly number[], fallback: number)
   return options.reduce((best, o) => (Math.abs(o - v) < Math.abs(best - v) ? o : best));
 }
 
+/** `v` when it is one of `values`, else the fallback. */
+const choice = <T>(v: unknown, values: readonly T[], fallback: T): T => (oneOf(values)(v) ? v : fallback);
+/** A start mode as stored: kept when valid, left out when absent (migrateSettings derives it), else the default. */
+const startModeField = (v: unknown, fallback: Settings['newStart']): Settings['newStart'] | undefined =>
+  v === undefined ? undefined : choice(v, START_MODES, fallback);
+
 /**
  * Settings from outside (a backup), field by field: values the Settings page cannot produce are
  * clamped to its ranges or replaced by the default, unknown fields are dropped, and so is
- * `storagePersisted` (it describes the browser that wrote the file, not this one).
+ * `storagePersisted` (it describes the browser that wrote the file, not this one). A file written
+ * before the start modes existed gets them from its replayPlies (migrateSettings).
  */
 export function sanitizeSettings(raw: unknown): Settings {
   const s = isRecord(raw) ? raw : {};
   const d = DEFAULT_SETTINGS;
-  const out: Settings = {
+  const out: Partial<Settings> = {
     openingPlies: inRange(s.openingPlies, SETTING_RANGES.openingPlies, d.openingPlies),
-    preset: oneOf(ANALYSIS_PRESETS)(s.preset) ? s.preset : d.preset,
-    depthOverride: oneOf(DEPTH_OVERRIDE_OPTIONS)(s.depthOverride) ? s.depthOverride : d.depthOverride,
+    preset: choice(s.preset, ANALYSIS_PRESETS, d.preset),
+    depthOverride: choice(s.depthOverride, DEPTH_OVERRIDE_OPTIONS, d.depthOverride),
     engineWorkers: inRange(s.engineWorkers, SETTING_RANGES.engineWorkers, d.engineWorkers),
     gamesPerAccount: nearestOption(s.gamesPerAccount, GAMES_PER_ACCOUNT_OPTIONS, d.gamesPerAccount),
     sessionSize: inRange(s.sessionSize, SETTING_RANGES.sessionSize, d.sessionSize),
     newPerDay: inRange(s.newPerDay, SETTING_RANGES.newPerDay, d.newPerDay),
     replayPlies: inRange(s.replayPlies, SETTING_RANGES.replayPlies, d.replayPlies),
     autoSync: isBoolean(s.autoSync) ? s.autoSync : d.autoSync,
-    theme: oneOf(THEMES)(s.theme) ? s.theme : d.theme,
+    theme: choice(s.theme, THEMES, d.theme),
+    playbackSpeed: choice<number>(s.playbackSpeed, PLAYBACK_SPEEDS, d.playbackSpeed),
+    revealAfter: choice(s.revealAfter, REVEAL_AFTER_OPTIONS, d.revealAfter),
+    showNewAnswer: isBoolean(s.showNewAnswer) ? s.showNewAnswer : d.showNewAnswer,
+    autoNext: isBoolean(s.autoNext) ? s.autoNext : d.autoNext,
+    advanceDelay: choice<number>(s.advanceDelay, ADVANCE_DELAYS, d.advanceDelay),
+    sound: isBoolean(s.sound) ? s.sound : d.sound,
+    soundSet: choice(s.soundSet, SOUND_SETS, d.soundSet),
+    volume: inRange(s.volume, SETTING_RANGES.volume, d.volume),
+    coordinates: isBoolean(s.coordinates) ? s.coordinates : d.coordinates,
+    showDests: isBoolean(s.showDests) ? s.showDests : d.showDests,
+    highlightLastMove: isBoolean(s.highlightLastMove) ? s.highlightLastMove : d.highlightLastMove,
   };
+  const newStart = startModeField(s.newStart, d.newStart);
+  const reviewStart = startModeField(s.reviewStart, d.reviewStart);
+  if (newStart !== undefined) out.newStart = newStart;
+  if (reviewStart !== undefined) out.reviewStart = reviewStart;
   if (isNumber(s.lastBackupAt)) out.lastBackupAt = s.lastBackupAt;
-  return out;
+  return migrateSettings(out);
 }
 
 /**
@@ -326,18 +382,66 @@ function parseV3(data: Json): BackupFile {
 
 // ── Import ────────────────────────────────────────────────────────────────
 
-/** Validates `data` (v3 or legacy v2) and writes it in one rw transaction over the affected tables. */
-export async function importBackup(data: unknown, opts: ImportOptions = {}): Promise<ImportResult> {
+/**
+ * Checks `data` (v3, or a legacy v1/v2 file) as importBackup does, without writing anything: throws
+ * the same friendly errors, or returns what the file holds and a `write` that stores it. `opts.now` is
+ * the clock for legacy files (snooze end, timestamps).
+ */
+export function parseBackup(data: unknown, opts: { now?: number } = {}): ParsedBackup {
   if (!isRecord(data)) throw new Error('This file is not a Chess Analyzer backup.');
-  if (data.backup_version === 1 || data.backup_version === 2) return importLegacy(data, opts.now ?? Date.now());
+  if (data.backup_version === 1 || data.backup_version === 2) {
+    const legacy = parseLegacy(data, opts.now ?? Date.now());
+    return { preview: legacyPreview(legacy), write: () => writeLegacy(legacy) };
+  }
   if (data.app !== 'chess-analyzer') throw new Error('This file is not a Chess Analyzer backup.');
   if (data.version !== 3) throw new Error(`This backup has version ${String(data.version)}; this app reads version 3.`);
   const file = parseV3(data);
-  if (opts.mode === 'merge') {
-    const profiles = file.profiles.map(p => ({ ...p, ...(opts.asKind ? { kind: opts.asKind } : {}), ...(opts.demo ? { demo: true } : {}) }));
-    return mergeV3({ ...file, profiles });
-  }
-  return replaceV3(file);
+  return {
+    preview: v3Preview(file, isRecord(data.settings)),
+    write: (o = {}) => {
+      if (o.mode !== 'merge') return replaceV3(file);
+      const profiles = file.profiles.map(p => ({ ...p, ...(o.asKind ? { kind: o.asKind } : {}), ...(o.demo ? { demo: true } : {}) }));
+      return mergeV3({ ...file, profiles });
+    },
+  };
+}
+
+/** What `data` would restore (checked like importBackup; throws its errors); writes nothing. */
+export function previewBackupData(data: unknown): BackupPreview {
+  return parseBackup(data).preview;
+}
+
+/** Validates `data` (v3 or legacy v2) and writes it in one rw transaction over the affected tables. */
+export async function importBackup(data: unknown, opts: ImportOptions = {}): Promise<ImportResult> {
+  return parseBackup(data, opts).write(opts);
+}
+
+/** Rows per profile id. */
+function countBy(rows: readonly { profileId: string }[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of rows) out.set(r.profileId, (out.get(r.profileId) ?? 0) + 1);
+  return out;
+}
+
+function v3Preview(file: BackupFile, hasSettings: boolean): BackupPreview {
+  const games = countBy(file.games);
+  const mistakes = countBy(file.mistakes);
+  const reviews = countBy(file.reviews);
+  return {
+    version: 3,
+    exportedAt: file.exportedAt,
+    profiles: file.profiles.map(p => ({
+      name: p.name,
+      kind: p.kind,
+      accounts: p.accounts,
+      ...(p.demo === true ? { demo: true } : {}),
+      games: games.get(p.id) ?? 0,
+      mistakes: mistakes.get(p.id) ?? 0,
+      reviews: reviews.get(p.id) ?? 0,
+    })),
+    hasSettings,
+    merges: false,
+  };
 }
 
 const resultOf = (file: Pick<BackupFile, 'profiles' | 'games' | 'mistakes'>): ImportResult => ({
@@ -518,17 +622,54 @@ function legacyGames(files: unknown): { raw: RawGame; color: Color }[] {
   return out;
 }
 
+/** A legacy backup, read and mapped: written by writeLegacy into the own profile. */
+interface LegacyBackup {
+  exportedAt: number;
+  accounts: Account[];
+  games: { raw: RawGame; color: Color }[];
+  /** Mapped for no profile yet (empty profile id), one per position and move; re-keyed when written. */
+  mistakes: Mistake[];
+  now: number;
+}
+
+/** A legacy mistake mapped for no profile, as the mistake of `profileId` (ids are `${profileId}|${posKey}|${move}`). */
+const legacyFor = (m: Mistake, profileId: string): Mistake => ({ ...m, id: `${profileId}|${m.posKey}|${m.move}`, profileId });
+
+function parseLegacy(data: Json, now: number): LegacyBackup {
+  const byId = new Map<string, Mistake>();
+  for (const row of Array.isArray(data.mistakes) ? data.mistakes : []) {
+    const m = legacyMistake(row, '', now);
+    if (m && !byId.has(m.id)) byId.set(m.id, m);
+  }
+  return {
+    exportedAt: isoMs(data.created_at) ?? 0,
+    accounts: legacyAccounts(data.sync_configs),
+    games: legacyGames(data.pgn_files),
+    mistakes: [...byId.values()],
+    now,
+  };
+}
+
+function legacyPreview(legacy: LegacyBackup): BackupPreview {
+  return {
+    version: 2,
+    exportedAt: legacy.exportedAt,
+    profiles: [{ name: 'Imported', kind: 'self', accounts: legacy.accounts, games: legacy.games.length, mistakes: legacy.mistakes.length, reviews: 0 }],
+    hasSettings: false,
+    merges: true,
+  };
+}
+
 /**
  * v2 backups hold mistakes (FEN, UCI move, top moves, centipawn loss, mastered/snoozed), the synced
  * accounts and the user's games (one PGN text per colour). They merge into the existing own profile,
  * or a new one named 'Imported': accounts are added, games stored like a PGN import (duplicates
  * skipped), mistakes that already exist are left alone. Practice sessions and logs are not imported.
  */
-async function importLegacy(data: Json, now: number): Promise<ImportResult> {
+async function writeLegacy(legacy: LegacyBackup): Promise<ImportResult> {
   const db = getDb();
-  const accounts = legacyAccounts(data.sync_configs);
-  // Parsed before the transaction: IndexedDB transactions must not wait on anything else.
-  const games = legacyGames(data.pgn_files);
+  // Games were parsed with the file, before the transaction: IndexedDB transactions must not wait on anything else.
+  const { accounts, games, now } = legacy;
   return db.transaction('rw', [db.profiles, db.games, db.syncState, db.mistakes, db.reviews, db.attempts], async () => {
     let self = await db.profiles.where('kind').equals('self').first();
     if (self?.demo) {
@@ -550,13 +691,9 @@ async function importLegacy(data: Json, now: number): Promise<ImportResult> {
       if (merged.length !== self.accounts.length) await db.profiles.update(self.id, { accounts: merged });
     }
     const profileId = self.id;
-    const byId = new Map<string, Mistake>();
-    for (const row of Array.isArray(data.mistakes) ? data.mistakes : []) {
-      const m = legacyMistake(row, profileId, now);
-      if (m && !byId.has(m.id)) byId.set(m.id, m);
-    }
-    const existing = new Set((await db.mistakes.bulkGet([...byId.keys()])).flatMap(m => (m ? [m.id] : [])));
-    const fresh = [...byId.values()].filter(m => !existing.has(m.id));
+    const mapped = legacy.mistakes.map(m => legacyFor(m, profileId));
+    const existing = new Set((await db.mistakes.bulkGet(mapped.map(m => m.id))).flatMap(m => (m ? [m.id] : [])));
+    const fresh = mapped.filter(m => !existing.has(m.id));
     await db.mistakes.bulkAdd(fresh);
     const added = await addGames(games.map(({ raw, color }) => toStoredGame(raw, profileId, color)));
     return { profiles: created, games: added, mistakes: fresh.length };

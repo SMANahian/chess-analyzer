@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { START_FEN } from '../../core/chess';
-import type { AnalysisProgress, Mistake, Occurrence, ReviewState, StoredGame, SyncProgress } from '../../core/types';
-import { gameBreakdown, nextDue, sinceVisit } from '../pages/Dashboard';
+import type { AnalysisProgress, SyncProgress } from '../../core/types';
 import { arrowFromUci, replayFrames } from './Board';
 import { evalParts, evalSpoken } from './EvalText';
 import { jobView } from './ProgressCard';
@@ -35,7 +34,14 @@ describe('jobView', () => {
     expect(v?.title).toBe('Downloading your games from Lichess (hero)');
     expect(v?.detail).toBe('100 of 300 games · 90 new');
     expect(v?.fraction).toBeCloseTo(1 / 3);
-    expect(v?.eta).toBe('less than a minute'); // 200 games at 20/s
+    expect(v?.eta).toBe('about 10 s'); // 200 games at 20/s
+    expect(v?.profileId).toBe('p');
+  });
+
+  it('says “their games” for a scouted player', () => {
+    const s = sync({ profileId: 'rival', account: { platform: 'chesscom', username: 'Rival' }, fetched: 40 });
+    expect(jobView(s, null, NOW, { selfId: 'p' })?.title).toBe('Downloading their games from Chess.com (Rival)');
+    expect(jobView(s, null, NOW, { selfId: 'rival' })?.title).toBe('Downloading your games from Chess.com (Rival)');
   });
 
   it('counts down a rate-limit pause', () => {
@@ -45,11 +51,18 @@ describe('jobView', () => {
     expect(v?.fraction).toBeNull();
   });
 
-  it('shows analysis progress by weight, with counts and ETA', () => {
+  it('shows analysis progress by weight, with the mistakes found, the order note and ETA', () => {
     const v = jobView(null, analysis({ etaMs: 4 * 60_000 }), NOW, { selfId: 'p', leaksShown: 3 });
-    expect(v?.detail).toBe('41 of 310 positions checked · 3 leaks found so far');
+    expect(v?.detail).toBe('60% done · 3 mistakes found so far');
+    expect(v?.note).toBe('The positions you reach most often are checked first (41 of 310).');
     expect(v?.fraction).toBeCloseTo(0.6);
     expect(v?.eta).toBe('about 4 min');
+  });
+
+  it('counts findings, not listed mistakes, for a scouted player', () => {
+    const v = jobView(null, analysis({ profileId: 'rival' }), NOW, { selfId: 'p', leaksShown: 3 });
+    expect(v?.detail).toBe('60% done · 3 findings so far');
+    expect(v?.note).toBe('The positions they reach most often are checked first (41 of 310).');
   });
 
   it('has an indeterminate preparing phase', () => {
@@ -57,47 +70,10 @@ describe('jobView', () => {
   });
 });
 
-const occ = (t: number, m: string): Occurrence => ({ g: `p|lichess:${t}`, t, s: 'blitz', r: true, o: 'win', m });
-const mistake = (id: string, p: Partial<Mistake>): Mistake =>
-  ({ id, shortId: id, kind: 'mistake', status: 'active', occurrences: [], lastPlayedAt: 0, lastOutcome: 'habit', ...p }) as Mistake;
-
-describe('sinceVisit', () => {
-  const since = NOW - 10 * 86_400_000;
-  it('splits recently reached leaks into fixed and repeated, newest first', () => {
-    const ms = [
-      mistake('a', { lastOutcome: 'fixed', occurrences: [occ(NOW - 1000, 'good')], lastPlayedAt: since - 5 }),
-      mistake('b', { lastOutcome: 'habit', occurrences: [occ(NOW - 5000, 'bad')], lastPlayedAt: NOW - 5000 }),
-      mistake('c', { lastOutcome: 'habit', occurrences: [occ(NOW - 100, 'bad')], lastPlayedAt: NOW - 100 }),
-      mistake('old', { lastOutcome: 'habit', occurrences: [occ(since - 1, 'bad')], lastPlayedAt: since - 1 }),
-      mistake('book', { kind: 'book', lastOutcome: 'habit', occurrences: [occ(NOW, 'bad')], lastPlayedAt: NOW }),
-      mistake('ignored', { status: 'ignored', lastOutcome: 'fixed', occurrences: [occ(NOW, 'x')] }),
-    ];
-    const r = sinceVisit(ms, since);
-    expect(r.fixed.map(m => m.id)).toEqual(['a']);
-    expect(r.repeated.map(m => m.id)).toEqual(['c', 'b']);
-  });
-  it('is empty on the first visit', () => {
-    expect(sinceVisit([mistake('a', { occurrences: [occ(NOW, 'x')] })], 0)).toEqual({ fixed: [], repeated: [] });
-  });
-});
-
-describe('nextDue / gameBreakdown', () => {
-  it('finds the earliest future review', () => {
-    const r = (due: number): ReviewState => ({ mistakeId: String(due), profileId: 'p', due, interval: 1, ease: 2.5, reps: 1, lapses: 0 });
-    expect(nextDue([r(NOW - 5), r(NOW + 50), r(NOW + 10)], NOW)).toBe(NOW + 10);
-    expect(nextDue([r(NOW - 5)], NOW)).toBeUndefined();
-  });
-  it('counts games per colour and speed', () => {
-    const g = (color: 'white' | 'black', speed: StoredGame['speed']): StoredGame => ({ color, speed }) as StoredGame;
-    const b = gameBreakdown([g('white', 'blitz'), g('black', 'blitz'), g('black', 'rapid')]);
-    expect(b).toEqual({ white: 1, black: 2, speeds: [['blitz', 2], ['rapid', 1]] });
-  });
-});
-
 describe('board helpers', () => {
   it('builds arrows from standard UCI', () => {
-    expect(arrowFromUci('e1g1', 'blue')).toEqual({ from: 'e1', to: 'g1', color: 'blue' });
-    expect(arrowFromUci('e7e8q', 'orange')).toEqual({ from: 'e7', to: 'e8', color: 'orange' });
+    expect(arrowFromUci('e1g1', 'best')).toEqual({ from: 'e1', to: 'g1', color: 'best' });
+    expect(arrowFromUci('e7e8q', 'habit')).toEqual({ from: 'e7', to: 'e8', color: 'habit' });
     expect(arrowFromUci('junk', 'red')).toBeUndefined();
     expect(arrowFromUci(undefined, 'red')).toBeUndefined();
   });

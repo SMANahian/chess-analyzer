@@ -2,7 +2,11 @@
 // Links are plain `<a href={href(...)}>`; the current route is a signal.
 import { signal, type ReadonlySignal } from '@preact/signals';
 
-export type RouteName = 'home' | 'leaks' | 'train' | 'openings' | 'scout' | 'settings' | 'about' | 'not-found';
+/**
+ * Tools: home and train (Practice), leaks (Mistakes), openings, scout; data (Your data) and about (Help).
+ * `settings` only redirects (spec §2.2).
+ */
+export type RouteName = 'home' | 'leaks' | 'train' | 'openings' | 'scout' | 'data' | 'settings' | 'about' | 'not-found';
 
 export interface Route {
   name: RouteName;
@@ -24,6 +28,7 @@ const NAMES: Readonly<Record<string, RouteName>> = {
   train: 'train',
   openings: 'openings',
   scout: 'scout',
+  data: 'data',
   settings: 'settings',
   about: 'about',
 };
@@ -86,14 +91,13 @@ export function navigate(to: string, opts: { replace?: boolean } = {}): void {
   }
 }
 
-/** Starts listening to hash changes; returns the unsubscribe function. */
+/**
+ * Starts listening to hash changes; returns the unsubscribe function. Scrolling to the top and moving
+ * focus on a page change are the shell's job (app.tsx, `focusesMain`), so pushes and replaces behave alike.
+ */
 export function startRouter(): () => void {
   const onChange = (): void => {
-    const next = parseHash(currentHash());
-    const prev = routeSignal.value;
-    routeSignal.value = next;
-    // A new page starts at the top; same-page query changes (filters) keep the scroll position.
-    if (next.path !== prev.path) window.scrollTo({ top: 0 });
+    routeSignal.value = parseHash(currentHash());
   };
   window.addEventListener('hashchange', onChange);
   onChange();

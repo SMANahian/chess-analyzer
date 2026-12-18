@@ -1,4 +1,5 @@
-/* Reset, typography, links, focus, buttons and form controls. */
+/* Reset, type, links, focus and the OpenMoves primitives: buttons, links, chips, cards, messages and
+   form controls (ported from OpenMoves src/styles.css; spec §5.2, §5.3, §5.5). */
 *,
 *::before,
 *::after {
@@ -9,6 +10,8 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--bg);
+  /* Keyboard focus never lands under the sticky session topbar (--topbar-h is 0 without one). */
+  scroll-padding-top: calc(var(--topbar-h) + 0.5rem);
 }
 
 body {
@@ -16,12 +19,30 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font);
-  font-size: var(--fs-md);
-  line-height: 1.5;
+  font: 1rem/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* No zoom-on-focus on iOS: text fields are at least 16 px on touch screens. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
 }
 
 h1,
@@ -30,24 +51,26 @@ h3,
 h4 {
   margin: 0;
   line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-weight: 650;
+  font-weight: 700;
   text-wrap: balance;
 }
 h1 {
-  font-size: var(--fs-2xl);
-  letter-spacing: -0.025em;
-  font-weight: 700;
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  letter-spacing: -0.02em;
 }
 h2 {
-  font-size: var(--fs-xl);
+  font-size: 1.1rem;
 }
 h3 {
-  font-size: var(--fs-lg);
+  font-size: 1rem;
 }
 p {
   margin: 0;
   text-wrap: pretty;
+}
+/* Browsers indent a legend by 2 px; group labels line up with the other labels. */
+legend {
+  padding: 0;
 }
 ul,
 ol {
@@ -62,22 +85,47 @@ svg {
 svg {
   flex-shrink: 0;
 }
-code,
-kbd {
-  font-family: var(--font-mono);
+code {
+  font-family: var(--mono);
   font-size: 0.9em;
+  /* File names, FENs and URLs have no break points; never let one widen the page. */
+  overflow-wrap: anywhere;
 }
 kbd {
-  padding: 1px 6px;
-  border: 1px solid var(--border-strong);
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.35em;
+  border: 1px solid var(--border);
   border-bottom-width: 2px;
-  border-radius: 4px;
-  background: var(--surface-2);
+  border-radius: 5px;
+  background: var(--surface);
+  font: 600 0.75rem/1.5 var(--mono);
+  text-align: center;
+  color: var(--muted);
+}
+/* Key hints mean nothing without a keyboard (spec §8.1). */
+@media (pointer: coarse) and (hover: none) {
+  .kbd-hint {
+    display: none;
+  }
 }
 hr {
   border: 0;
   border-top: 1px solid var(--border);
-  margin: var(--s5) 0;
+  margin: 1.25rem 0;
+}
+pre {
+  overflow: auto;
+  max-height: 12rem;
+  margin: 0.5rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 0.78rem/1.5 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 a {
@@ -93,18 +141,6 @@ a:hover {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-/* Inside clipping containers (scroll panes, bordered button groups) the ring is drawn inside. */
-.ld-action-grid .btn:focus-visible,
-.tabs .tab:focus-visible,
-.leaks-list .li-row:focus-visible {
-  outline-offset: -3px;
-}
-
-/* Keyboard focus never lands under the sticky header (or, on phones, the bottom tab bar). */
-html {
-  scroll-padding-top: calc(var(--header-h) + 8px);
 }
 :focus:not(:focus-visible) {
   outline: none;
@@ -128,208 +164,302 @@ html {
 
 .skip-link {
   position: absolute;
-  left: var(--s2);
+  left: 0.5rem;
   top: -100px;
   z-index: 100;
-  padding: var(--s2) var(--s3);
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   background: var(--surface);
-  border-radius: var(--radius-sm);
+  font-weight: 600;
 }
 .skip-link:focus {
-  top: var(--s2);
+  top: 0.5rem;
 }
 
-/* ── Buttons ─────────────────────────────────────────────────────────── */
+/* ── Buttons (OM :116–175, :295) ─────────────────────────────────────── */
 .btn {
-  --btn-bg: var(--surface-2);
-  --btn-fg: var(--text);
-  --btn-border: var(--border-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--s2);
-  min-height: var(--touch);
-  padding: 0 var(--s4);
-  border: 1px solid var(--btn-border);
-  border-radius: var(--radius);
-  background: var(--btn-bg);
-  color: var(--btn-fg);
-  font: inherit;
-  font-weight: 600;
-  font-size: var(--fs-md);
-  line-height: 1.2;
+  gap: 0.4em;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 550;
+  /* OpenMoves' buttons inherit the body's 1.5 (38 px for a .btn, 47 px for .btn.big); set here so a
+     button keeps that height inside text with another line height. */
+  line-height: 1.5;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
   transition:
-    background-color var(--dur) var(--ease),
-    border-color var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
+    border-color 0.12s,
+    transform 0.05s;
 }
-.btn:hover {
-  --btn-bg: var(--surface-3);
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
   text-decoration: none;
 }
-.btn:active {
+.btn:active:not(:disabled) {
   transform: translateY(1px);
 }
 .btn:disabled,
 .btn[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: not-allowed;
-  transform: none;
+  opacity: 0.45;
+  cursor: default;
 }
-.btn-primary {
-  --btn-bg: var(--accent-strong);
-  --btn-fg: var(--accent-contrast);
-  --btn-border: transparent;
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
-.btn-primary:hover {
-  --btn-bg: color-mix(in srgb, var(--accent-strong) 85%, black);
+.btn.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
 }
-.btn-ghost {
-  --btn-bg: transparent;
-  --btn-border: transparent;
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
 }
-.btn-ghost:hover {
-  --btn-bg: var(--surface-2);
+.btn.ghost:hover:not(:disabled) {
+  background: var(--surface-2);
 }
-.btn-danger {
-  --btn-bg: var(--danger-strong);
-  --btn-fg: #fff;
-  --btn-border: transparent;
+.btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-accent);
 }
-.btn-danger:hover {
-  --btn-bg: color-mix(in srgb, var(--danger-strong) 88%, black);
+.btn.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 85%, #000);
 }
-.btn-outline-danger {
-  --btn-fg: var(--danger);
-  --btn-border: color-mix(in srgb, var(--danger) 55%, transparent);
-  --btn-bg: transparent;
+.btn.danger-outline {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  background: var(--surface);
+  color: var(--danger);
 }
-.btn-outline-danger:hover {
-  --btn-bg: var(--danger-soft);
+.btn.danger-outline:hover:not(:disabled) {
+  background: var(--danger-soft);
 }
-.btn-sm {
-  min-height: 36px;
-  padding: 0 var(--s3);
-  font-size: var(--fs-sm);
+/* The "positive secondary" button (Update games, Practice this position). */
+.btn.positive {
+  color: var(--accent-strong);
 }
-.btn-lg {
-  min-height: 52px;
-  padding: 0 var(--s5);
-  font-size: var(--fs-lg);
+.btn.big {
+  padding: 0.7rem 1.4rem;
+  font-size: 1.05rem;
+  border-radius: 10px;
 }
-.btn-block {
+.btn.small {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.88rem;
+}
+.btn.tiny {
+  padding: 0.15rem 0.55rem;
+  font-size: 0.78rem;
+  border-radius: 6px;
+}
+.btn.icon {
+  padding: 0.35rem 0.6rem;
+}
+.btn.block {
   width: 100%;
 }
-.btn-icon {
-  width: var(--touch);
-  padding: 0;
-}
-/* Small buttons still get a 44px hit area on touch screens. */
-@media (pointer: coarse) {
-  .btn-sm {
-    min-height: var(--touch);
-  }
-}
 
-.link-button {
+.link {
   padding: 0;
   border: 0;
   background: none;
   color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  font-weight: 550;
+  text-align: left;
   cursor: pointer;
 }
+.link:hover {
+  text-decoration: underline;
+}
+.link.small {
+  font-size: 0.85rem;
+}
+.link:disabled {
+  opacity: 0.45;
+  cursor: default;
+  text-decoration: none;
+}
 
-/* ── Forms ───────────────────────────────────────────────────────────── */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.88rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chip.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+/* Touch targets on phones (spec §8.1). */
+@media (max-width: 520px) {
+  .btn,
+  .chip {
+    min-height: var(--touch);
+  }
+}
+
+/* ── Card ────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1rem 1.1rem;
+}
+.card > h2 {
+  font-size: 1.1rem;
+}
+
+/* ── Messages (OM :234) ──────────────────────────────────────────────── */
+.error {
+  color: var(--danger);
+}
+.warn {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--theirs-soft);
+  color: var(--theirs);
+  font-size: 0.92rem;
+}
+.error-box {
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.data-notice {
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.context {
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--surface-3);
+  border-radius: 0 8px 8px 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* ── Form controls ───────────────────────────────────────────────────── */
 .field {
   display: grid;
-  gap: 6px;
+  gap: 0.35rem;
 }
 .field-label {
   font-weight: 600;
-  font-size: var(--fs-sm);
+  font-size: 0.92rem;
 }
 .field-hint {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 .field-error {
-  color: var(--danger);
-  font-size: var(--fs-sm);
+  font-size: 0.88rem;
   font-weight: 500;
 }
 
-.input,
-.select {
+.input {
   width: 100%;
-  min-height: var(--touch);
-  padding: 0 var(--s3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--bg);
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--text);
-  font: inherit;
-  font-size: var(--fs-md); /* ≥16px: no iOS zoom on focus */
-  transition: border-color var(--dur) var(--ease);
+  transition: border-color 0.12s;
 }
-.input::placeholder {
-  color: var(--text-faint);
+.input:hover {
+  border-color: var(--surface-3);
 }
-.input:hover,
-.select:hover {
-  border-color: var(--text-faint);
-}
-.input:focus-visible,
-.select:focus-visible {
+.input:focus-visible {
   outline-offset: 0;
   border-color: var(--focus);
 }
 .input[aria-invalid='true'] {
   border-color: var(--danger);
 }
-.select {
-  appearance: none;
-  padding-right: 36px;
-  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
-    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
-  background-position:
-    calc(100% - 18px) 55%,
-    calc(100% - 13px) 55%;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
+select {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
 }
 
 input[type='range'] {
   width: 100%;
-  min-height: var(--touch);
-  accent-color: var(--accent-strong);
+  accent-color: var(--accent);
 }
 input[type='checkbox'],
 input[type='radio'] {
-  accent-color: var(--accent-strong);
-  width: 18px;
-  height: 18px;
+  width: 1.05rem;
+  height: 1.05rem;
   margin: 0;
+  accent-color: var(--accent);
+}
+.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  transform: translateY(0.15em);
+}
+@media (max-width: 520px) {
+  .check {
+    min-height: var(--touch);
+    align-items: center;
+  }
+  .check input {
+    transform: none;
+  }
 }
 
 /* ── Utilities ───────────────────────────────────────────────────────── */
 .muted {
-  color: var(--text-muted);
+  color: var(--muted);
 }
 .faint {
-  color: var(--text-faint);
+  color: var(--faint);
 }
 .small {
-  font-size: var(--fs-sm);
-}
-.tiny {
-  font-size: var(--fs-xs);
+  font-size: 0.85rem;
 }
 .num {
   font-variant-numeric: tabular-nums;
@@ -347,33 +477,55 @@ input[type='radio'] {
 .move-habit {
   color: var(--move-habit);
 }
+.move-theirs {
+  color: var(--move-theirs);
+}
 .row {
   display: flex;
   align-items: center;
-  gap: var(--s2);
+  gap: 0.5rem;
   flex-wrap: wrap;
 }
 .row-between {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s3);
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 .stack {
   display: grid;
-  gap: var(--s4);
+  gap: 1rem;
   align-content: start;
 }
 .stack-sm {
   display: grid;
-  gap: var(--s2);
+  gap: 0.5rem;
   align-content: start;
 }
 .stack-lg {
   display: grid;
-  gap: var(--s5);
+  gap: 1.5rem;
   align-content: start;
+}
+
+/* Forced colors (§8): backgrounds and shadows are replaced, so selected and primary states fall back
+   to the system highlight and borders stay visible. */
+@media (forced-colors: active) {
+  .chip.on,
+  .chip[aria-pressed='true'],
+  .chip[aria-checked='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .btn.primary {
+    border-width: 2px;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

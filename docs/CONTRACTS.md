@@ -24,6 +24,43 @@ Conventions
 
 ## core
 
+### core/types.ts (settings for the trainer, sounds and the board)
+```ts
+export type StartMode = 'warmup' | 'watch' | 'replay1' | 'replay3' | 'direct';  // replay1 = the last 2 plies, replay3 = the last 6
+export type RevealAfter = 'auto' | 0 | 1 | 2;   // wrong moves before the answer shows: 'auto' = 1 on a new position, 2 otherwise; 0 = only when asked
+export type SoundSet = 'standard' | 'soft';
+export interface Settings {
+  /* openingPlies, preset, depthOverride, engineWorkers, gamesPerAccount, sessionSize, newPerDay, autoSync, theme: unchanged.
+     replayPlies stays (backups, the migration below) but the UI no longer reads it. */
+  newStart: StartMode;        // how a new position starts, default 'replay3'
+  reviewStart: StartMode;     // how a review starts, default 'replay3'
+  playbackSpeed: number;      // one of PLAYBACK_SPEEDS, default 1
+  revealAfter: RevealAfter;   // default 'auto'
+  showNewAnswer: boolean;     // "Show new positions first" (a new position starts with its answer shown), default true
+  autoNext: boolean;          // default false
+  advanceDelay: number;       // ms, one of ADVANCE_DELAYS (0 = automatic), default 0
+  sound: boolean;             // default true
+  soundSet: SoundSet;         // default 'standard'
+  volume: number;             // 5–100 in steps of 5 (SETTING_RANGES.volume), default 100
+  coordinates: boolean;       // default true
+  showDests: boolean;         // default true
+  highlightLastMove: boolean; // default true
+  storagePersisted?: boolean; lastBackupAt?: number;
+}
+export const START_MODES: readonly StartMode[] = ['replay1', 'replay3', 'watch', 'warmup', 'direct'];   // menu order
+export const START_REPLAY_PLIES = { replay1: 2, replay3: 6 } as const;
+export const REVEAL_AFTER_OPTIONS: readonly RevealAfter[] = ['auto', 1, 2, 0];                         // menu order
+export const SOUND_SETS: readonly SoundSet[] = ['standard', 'soft'];
+export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.5, 2] as const;
+export const ADVANCE_DELAYS = [0, 500, 1000, 2000, 3000, 5000] as const;
+export const SESSION_SIZE_OPTIONS = [5, 10, 15, 20, 30] as const;   // choices; sessionSize may be any value in SETTING_RANGES.sessionSize
+export const NEW_PER_DAY_OPTIONS = [0, 3, 5, 10, 20] as const;     // choices; newPerDay may be any value in SETTING_RANGES.newPerDay
+// SETTING_RANGES also has volume: { min: 5, max: 100, step: 5 }
+```
+Settings rows written before these fields existed are migrated on read (`repo.getSettings`) and on
+restore (`sanitizeSettings`); see `migrateSettings` under db/repo.ts. The default `replay3` equals the old
+default `replayPlies: 6`, so an upgrade replays the same moves.
+
 ### core/chess.ts
 ```ts
 export const START_FEN: string;
@@ -363,7 +400,11 @@ export function useTestDb(name?: string): AppDB; // fresh db for tests (fake-ind
 export function getMeta<T>(key: string): Promise<T | undefined>;
 export function setMeta<T>(key: string, value: T): Promise<void>;
 export function deleteMeta(key: string): Promise<void>;
-export function getSettings(): Promise<Settings>;                       // merged with DEFAULT_SETTINGS
+/** {...DEFAULT_SETTINGS, ...raw}; when raw lacks newStart/reviewStart, the missing ones come from raw.replayPlies:
+ *  0 → 'direct', 1–3 → 'replay1', 4 or more → 'replay3' (absent or not a number → the default 6). A raw value that is
+ *  not an object (a damaged row: a string, an array, a number) counts as absent. Also exported by db/backup.ts. */
+export function migrateSettings(raw: Readonly<Partial<Settings>> | null | undefined): Settings;
+export function getSettings(): Promise<Settings>;                       // migrateSettings(stored row); a row without start modes (or a damaged one) is saved migrated on first read
 export function saveSettings(patch: Partial<Settings>): Promise<Settings>;
 export function randomId(): string;
 export function listProfiles(): Promise<Profile[]>;
@@ -405,6 +446,7 @@ export function addAttempt(a: Attempt): Promise<void>;
 export function saveGrade(r: ReviewState, a: Attempt): Promise<void>;   // review + attempt in one transaction
 export function getAttempts(profileId: string, sinceMs?: number): Promise<Attempt[]>;   // oldest first
 export function tableCounts(): Promise<Record<string, number>>;        // diagnostics
+export function profileCounts(profileId: string): Promise<{ games: number; mistakes: number; reviews: number }>;  // on the profileId indexes, one read transaction; mistakes of any status
 ```
 
 ### db/backup.ts
@@ -424,11 +466,34 @@ export interface ImportOptions {
   now?: number;               // clock for legacy imports
 }
 export const LEGACY_ENGINE = 'legacy-v2';
+export { migrateSettings } from './repo';                  // see db/repo.ts
 export function exportBackup(opts?: { now?: number }): Promise<BackupFile>;    // everything except the eval cache and storagePersisted
-export function sanitizeSettings(raw: unknown): Settings;  // clamps to the Settings page's ranges/options, drops unknown fields and storagePersisted
+/** Clamps to the Settings page's ranges/options (volume to SETTING_RANGES.volume; playbackSpeed, advanceDelay,
+ *  revealAfter, soundSet, newStart, reviewStart must be one of their lists, else the default), drops unknown fields
+ *  and storagePersisted, then migrateSettings (an old backup without start modes gets them from replayPlies). */
+export function sanitizeSettings(raw: unknown): Settings;
+/** What a backup file holds, read and checked without writing anything (shown before a restore). */
+export interface BackupPreview {
+  version: 2 | 3;                 // 3 = this app; 2 = the old (v1/v2) app
+  exportedAt: number;             // ms; 0 = unknown
+  /** v3: every profile of the file (demo only when flagged). v2: one entry, the own profile the old data goes into
+   *  (kind 'self', reviews 0, name 'Imported': the name it gets when there is no own profile yet). */
+  profiles: { name: string; kind: 'self' | 'opponent'; accounts: Account[]; demo?: boolean; games: number; mistakes: number; reviews: number }[];
+  hasSettings: boolean;           // the file carries settings, which a restore applies (never for v2)
+  merges: boolean;                // v2: merged into the own profile instead of replacing everything
+}
+export interface ParsedBackup {
+  readonly preview: BackupPreview;
+  write(opts?: ImportOptions): Promise<ImportResult>;   // writes the checked data exactly like importBackup (opts.now is not read: taken at parse time)
+}
+/** Every check of importBackup (same messages), nothing written. Legacy rows are mapped now and keyed to the own
+ *  profile when written. */
+export function parseBackup(data: unknown, opts?: { now?: number }): ParsedBackup;
+export function previewBackupData(data: unknown): BackupPreview;   // parseBackup(data).preview
 /** Validates every nested field first (a damaged row rejects with "This backup is damaged: <table>[i] …" and
  *  nothing is written), then writes in one rw transaction. Legacy v2 (backup_version 1/2) always merges into
- *  the own profile: accounts added, its games restored like a PGN import, mistakes mapped (existing ones kept). */
+ *  the own profile: accounts added, its games restored like a PGN import, mistakes mapped (existing ones kept).
+ *  = parseBackup(data, opts).write(opts). */
 export function importBackup(data: unknown, opts?: ImportOptions): Promise<ImportResult>;
 export function legacyMistake(row: unknown, profileId: string, now: number): Mistake | null;
 export function clearAllData(): Promise<void>;     // everything, settings and cached evals included
@@ -510,13 +575,26 @@ export type { MoveVerdict, SessionCard } from '../core/types';
 // SessionCard { mistake: Mistake; review?: ReviewState; isNew: boolean }
 // MoveVerdict = { kind: 'correct'; best: boolean; line?: LineEval } | { kind: 'low-confidence'; loss: number; line?: LineEval }
 //             | { kind: 'habit' } | { kind: 'wrong'; loss: number; line?: LineEval } | { kind: 'unknown' }   (line = the move's evaluated line, when known)
-export interface SessionOptions { size: number; newToday: number; newPerDay: number; filters?: Partial<ViewFilters> /* default DEFAULT_FILTERS */ }
+export interface SessionOptions {
+  size: number; newToday: number; newPerDay: number;
+  filters?: Partial<ViewFilters>;        // default DEFAULT_FILTERS
+  include?: 'both' | 'due' | 'new';      // default 'both'; 'due' = due reviews only, 'new' = new cards only
+}
 /** Due reviews first (oldest due first), then new cards by impact (at most newPerDay − newToday), at most `size`,
- *  parents before children. Only listed items (active, not dormant, not snoozed) passing the filters. */
+ *  parents before children. Only listed items (active, not dormant, not snoozed) passing the filters.
+ *  `include` leaves out the new cards ('due') or the reviews ('new'). */
 export function buildSession(ms: readonly Mistake[], reviews: readonly ReviewState[], now: number, opts: SessionOptions): SessionCard[];
 export interface SessionCounts { dueReviews: number; newAvailable: number; total: number; }   // total = buildSession(..., size ∞).length
+export interface PracticeCounts extends SessionCounts {
+  unseen: number;      // never-reviewed trainable positions (not limited by the daily allowance)
+  upToDate: number;    // reviewed, not due
+  trainable: number;   // listed under the filters (DEFAULT_FILTERS: active, not dormant/snoozed, no book, no low-confidence) = dueReviews + unseen + upToDate
+  nextDue?: number;    // earliest due among upToDate (absent when there is none)
+}
+export function computePracticeCounts(ms: readonly Mistake[], reviews: ReadonlyMap<string, ReviewState> | readonly ReviewState[], now: number,
+  opts: Omit<SessionOptions, 'size' | 'include'>): PracticeCounts;   // one filter pass, no session built
 export function sessionCounts(ms: readonly Mistake[], reviews: ReadonlyMap<string, ReviewState> | readonly ReviewState[], now: number,
-  opts: Omit<SessionOptions, 'size'>): SessionCounts;     // one filter pass, no session built
+  opts: Omit<SessionOptions, 'size' | 'include'>): SessionCounts;   // the SessionCounts part of computePracticeCounts
 export function judgeMove(m: Mistake, uci: string, ev?: PositionEval): MoveVerdict;      // habit, known acceptable, or by loss in `ev`; else 'unknown'
 export function evaluateTrainingMove(pool: PoolLike, m: Mistake, uci: string, depth: number, signal?: AbortSignal): Promise<MoveVerdict>;
 // interactive priority, same deterministic search; caches the eval and adds an acceptable move to the mistake
@@ -546,7 +624,16 @@ export function requestPersistentStorage(): Promise<boolean>;
 Training goes through `startSession` / `submitMove` / `gradeCard`; the UI never touches the engine pool
 directly. Long jobs (sync, analysis, PGN analysis) run one at a time under the cross-tab job lock.
 ```ts
-export type Notice = { kind: 'info' | 'error' | 'success'; text: string; action?: { label: string; run(): void } };
+export type Notice = {
+  kind: 'info' | 'error' | 'success';
+  text: string;
+  action?: { label: string; run(): void };
+  topic?: 'job';        // about a profile's download or analysis (rules below)
+  profileId?: string;   // with topic 'job': that profile
+  dedupeKey?: string;   // the key a ProgressCard of profileId renders for the same state (rules below)
+};
+export type { BackupPreview } from '../db/backup';
+export type { PracticeCounts } from '../services/training';
 export const SCOUT_GAMES = 500;                 // games per scouted account
 export const AUTO_SYNC_AFTER_MS = 6 * 3_600_000;
 export const OTHER_TAB_POLL_MS = 5_000;         // while otherTabBusy: re-check the job lock (a closed tab never says "done")
@@ -568,9 +655,17 @@ export const otherTabBusy: Signal<boolean>;               // cleared on 'job-don
 export const notice: Signal<Notice | null>;
 export const updateAvailable: Signal<null | (() => void)>;  // call to apply a PWA update
 export const visibleMistakes: ReadonlySignal<ViewMistake[]>; // applyFilters(mistakes, filters, now)
+/** New positions started today (own profile, local day; prep drills do not count), as last counted (startSession,
+ *  gradeCard, reloads). Follows the minute clock: once the day of that count has passed (a tab left open overnight),
+ *  it is 0, so the new day's allowance shows before anything recounts. */
+export const newToday: ReadonlySignal<number>;
+/** The app's only default-filter counting pass (self profile; follows the minute clock, mistakes, reviews, newToday and
+ *  settings.newPerDay; saving any other setting does not recount): computePracticeCounts. */
+export const practiceCounts: ReadonlySignal<PracticeCounts>;
 export type TrainingCounts = SessionCounts;
-export const trainingCounts: ReadonlySignal<TrainingCounts>; // { dueReviews, newAvailable, total } for the self profile, default filters
+export const trainingCounts: ReadonlySignal<TrainingCounts>; // { dueReviews, newAvailable, total } picked from practiceCounts
 export const dueCount: ReadonlySignal<number>;               // = trainingCounts.total (due reviews + today's new cards)
+export type SessionMode = 'mixed' | 'review' | 'learn';
 export class AccountError extends Error { readonly kind: 'not-found' | 'closed' | 'network'; readonly account: Account; }
 
 export function init(): Promise<void>;                     // loads db, settings, self profile data; deep links; auto-sync when due. Idempotent
@@ -582,19 +677,47 @@ export function refresh(profileId?: string): Promise<void>;  // sync then analys
 export function analyze(profileId?: string): Promise<void>;
 export function scanPgn(file: Blob): Promise<{ name: string; games: number }[]>;   // "Which of these is you?"
 export function importPgn(file: Blob, opts: { aliases?: string[]; asColor?: Color; profileId?: string }): Promise<void>; // resolves once stored; analysis runs in the background
+// importPgn into the example (a `demo` profile) throws "The example report can’t take your games. Analyze your own games first."
 export function cancelJobs(): void;
 export function setMistakeStatus(id: string, status: MistakeStatus, opts?: { reason?: 'repertoire' | 'other'; snoozeDays?: number }): Promise<void>;
 export function updateSettings(patch: Partial<Settings>): Promise<void>;
 export function setFilters(patch: Partial<ViewFilters>): void;
 export function getMistakeByShortId(shortId: string): Mistake | undefined;   // from the self profile's loaded mistakes
-export function startSession(opts?: { profileId?: string; filters?: Partial<ViewFilters> }): Promise<SessionCard[]>; // self profile, or a scout prep drill
+/** Self profile (at most settings.sessionSize cards, parents first), or a scout prep drill when profileId is an opponent:
+ *  'mixed' (default) = due reviews, then new positions within today's allowance (newPerDay − newToday); 'review' = due
+ *  reviews only; 'learn' = new positions only, within the allowance; 'learn' + beyondDailyLimit = today's count is
+ *  ignored, so up to min(newPerDay, sessionSize). beyondDailyLimit means nothing for the other modes; prep drills ignore both. */
+export function startSession(opts?: { profileId?: string; filters?: Partial<ViewFilters>; mode?: SessionMode; beyondDailyLimit?: boolean }): Promise<SessionCard[]>;
 export function submitMove(card: SessionCard, uci: string, signal?: AbortSignal): Promise<MoveVerdict>;  // unknown moves go to the engine (interactive)
 export function gradeCard(card: SessionCard, grade: Grade): Promise<ReviewState>;
 export function practiceStats(days?: number /* 91 */): Promise<{ byDay: { day: string; total: number; correct: number }[]; streak: number }>;
 export function loadScout(profileId: string): Promise<{ profile: Profile; mistakes: Mistake[]; games: StoredGame[] }>;
 export function exportData(): Promise<Blob>;              // v3 backup JSON; records lastBackupAt
 export function exportMistakesPgn(): Promise<Blob>;       // the visible mistakes as PGN
-export function importData(file: Blob): Promise<void>;    // replace-mode restore (legacy v2 merges); refused while a job runs here or in another tab
+/** Reads and checks a backup once (refused while a job runs here or in another tab; not JSON → "This file is not a
+ *  Chess Analyzer backup (it is not valid JSON)."; then parseBackup's checks) without writing anything. restore()
+ *  writes the parsed data, after checking the jobs again (currentJob, queued jobs, isJobLockHeld(), then this tab's
+ *  jobs once more, since one may have been queued while the lock was queried: it throws if one started meanwhile;
+ *  a held lock counts as another tab's only when this tab runs no job), sets syncProgress and analysisProgress to
+ *  null (how the earlier jobs ended was about the replaced data; kept if a job was queued meanwhile), reloads,
+ *  marks the own profile for analysis at the next update when a legacy v2 backup merged games into it, and sets
+ *  the notice "Backup restored: N mistakes, N games.". Errors: "Wait for the current download or analysis to
+ *  finish (or cancel it) before restoring a backup." (this tab) or "Another tab is downloading or analyzing; wait
+ *  for it to finish (or close it) before restoring a backup.". */
+export function previewBackup(file: Blob): Promise<{ preview: BackupPreview; restore(): Promise<{ mistakes: number; games: number }> }>;
+export function importData(file: Blob): Promise<void>;    // previewBackup, then restore(): replace-mode restore (legacy v2 merges)
+export function positionEval(posKey: string): Promise<PositionEval | undefined>;   // this engine build's cached eval (eval chips); undefined if never analyzed here
+export interface DataInventory {
+  profiles: { id: string; name: string; kind: 'self' | 'opponent'; accounts: Account[]; demo?: boolean; games: number; mistakes: number; reviews: number }[];
+  storage: { usage?: number; quota?: number; persisted?: boolean };   // absent = the browser cannot tell
+  lastBackupAt?: number;                                              // ms of the last exportData here
+}
+/** The own profile first, then the others in listProfiles order (creation time), with repo.profileCounts;
+ *  navigator.storage's estimate and persisted() (persisted falls back to settings.storagePersisted, the result of the
+ *  request after the first analysis). */
+export function dataInventory(): Promise<DataInventory>;
+/** Cancels jobs, clears every table (settings and the eval cache included) and every `ca:` key in localStorage and
+ *  sessionStorage except ca:lichessCooldownUntil (see "Browser storage keys" below). */
 export function clearData(): Promise<void>;
 export function loadDemo(): Promise<void>;                // `${BASE_URL}demo/demo.json`: the (demo) own profile, or a scouted player next to a real one
 export function diagnostics(): Promise<Record<string, unknown>>;
@@ -602,8 +725,71 @@ export function deepLinkAccounts(hash: string, search?: string): Account[];   //
 // Test hooks (not for the UI): StoreTestDeps, __setTestDeps(d), __resetForTests(), __jobsIdle()
 ```
 
+**Job notices.** `topic: 'job'` and `profileId` go on the notices about a profile's download or analysis:
+per-account sync errors (rate limits included), partial analyses ("1 position could not be evaluated. The next
+update tries them again.") and "Another tab is already analyzing; this page will update when it finishes.".
+`dedupeKey` is set only when a ProgressCard of that profile renders the same state, so the UI may drop the
+notice as a duplicate:
+- a sync where every account failed and there was exactly one error, so `syncProgress` ends `error`: `` `s${error}` ``
+  (the card's `s${syncProgress.error}`);
+- a partial analysis (`analysisProgress` of that profile ends `done` with an `error`): `` `d${startedAt}` ``;
+- another tab busy: `'other-tab'`.
+
+A sync that ends `done` with some accounts failing, fails with two or more errors, or ends `cooldown` (its only
+account was rate-limited: the card shows "… asked us to pause", not a finished state) gets no `dedupeKey`.
+Other notices (PGN import summary, backup restored, deep links, account checks, other errors) have no topic.
+A file import while another tab holds the job lock is not dropped: it rejects with "Another tab is downloading
+or analyzing right now; try again when it has finished."
+
+### Browser storage keys
+Per-browser preferences and state live in Web Storage under `ca:` keys (every access is guarded: blocked
+storage is not an error).
+
+| Key | Storage | Owner | Holds |
+|---|---|---|---|
+| `ca:filters` | localStorage | `state/store.ts` | the view filters (JSON) |
+| `ca:theme` | localStorage | `ui/theme.ts` | the theme preference, read by `index.html` before the first paint |
+| `ca:visits` | localStorage | `ui/components/visits.ts` | start of the previous and the current visit (JSON, "Since your last visit") |
+| `ca:shortcuts` | localStorage | `ui/components/keyboard.ts` | `off` when single-key shortcuts are turned off |
+| `ca:filtersHidden` | sessionStorage | the Mistakes workspace (`src/ui`) | whether the filters column is hidden, per browser tab |
+| `ca:lichessCooldownUntil` | localStorage | `sources/http.ts` | ms until which no Lichess request is made (shared by every tab) |
+
+`clearData()` removes every `ca:` key from both storages, including keys not listed here, and keeps only
+`ca:lichessCooldownUntil` (a rate-limit timestamp that expires by itself). A new key starts with `ca:` and is
+added to this table.
+
 ## ui
-`index.html`, `src/main.tsx`, `src/ui/**`, styles. Hash routes (`src/ui/router.ts`): `#/` (onboarding or
-dashboard), `#/leaks`, `#/leaks/<shortId>`, `#/train` (`?leak=<shortId>` for one card), `#/openings`,
-`#/scout`, `#/scout/<profileId>`, `#/settings`, `#/about`. Consumes `state/store.ts` and pure helpers
-from `core/*` only.
+`index.html`, `src/main.tsx`, `src/ui/**`, styles. Consumes `state/store.ts` and pure helpers from `core/*`
+only.
+
+### UI routes
+The hash router stays (`src/ui/router.ts`). `data` is a route name (`RouteName`, `NAMES`); `settings` stays a
+route name, used only for the redirect.
+
+| Hash | Tab | Renders |
+|---|---|---|
+| `#/` | Practice | No own profile: **Connect**. Own profile, including the example: **Practice overview**, with the first-run state while the first job runs. |
+| `#/?settings=1` | Practice | No profile: Connect with ▸ Analysis settings open. With a profile: redirects to `#/leaks?games=settings`. The param is stripped (replace). |
+| `#/?deleted=1` | Practice | Connect with the status line "All Chess Analyzer data was deleted from this browser." The param is stripped. |
+| `#/?lichess=A&chesscom=B` (also `./?lichess=` before the hash) | Practice | Deep link, handled by `store.init()` as today. |
+| `#/train` | Practice | Mixed session: due reviews, then today's new positions. |
+| `#/train?mode=review\|learn\|extra` | Practice | That session kind (**new**). |
+| `#/train?mode=learn&more=1` | Practice | Learn beyond today's new-position allowance (**new**). |
+| `#/train?leak=<shortId>` | Practice | One position: unguided, graded if new or due, otherwise unscored. |
+| `#/train?scout=<profileId>` | Scout | Prep drill: their mistakes that have a punishment. |
+| `#/train?scout=<profileId>&leak=<shortId>` | Scout | One prep position (**new**; built from `store.loadScout`). |
+| any `train` URL + `&start=warmup\|watch\|replay1\|replay3\|direct` | — | Start mode for the first card (**new**; also used by tests). |
+| any `train` URL + `&from=home\|leaks\|scout` | — | Where Finish and End session go (**new**; default `home`). `leaks` goes to `#/leaks/<shortId>` (or `#/leaks`). `scout` goes to `#/scout/<profileId>`, with `?m=<shortId>` for one prep position. |
+| `#/leaks` | Mistakes | Workspace with the first visible mistake selected. Keeps `?tab=active\|mastered\|ignored\|snoozed` and `?opening=&color=`: the store sets the filters, then the params are stripped (as today). |
+| `#/leaks?games=1\|settings\|pgn` | Mistakes | Opens Your games and stores nothing. On desktop it shows the filters column and scrolls to the card; on phones it opens the sheet at the card. `settings` also opens ▸ Analysis settings; `pgn` focuses **Upload a PGN file**. The param is stripped (replace). |
+| `#/leaks/<shortId>` | Mistakes | Workspace with that mistake selected. An unknown id shows the info card "This mistake isn’t in your list." |
+| `#/openings?side=white\|black&moves=e2e4,c7c5` | Openings | Explorer (**new query**; navigation uses replace). |
+| `#/scout` | Scout | Players, and the "+ Scout a player" form. |
+| `#/scout/<profileId>?m=<shortId>` | Scout | Report workspace; `m` selects a mistake (**new**). |
+| `#/data` | — | Your data. |
+| `#/settings` | — | A `useEffect` redirects (replace) to `#/leaks?games=settings` with an own profile, or to `#/?settings=1` without one. It renders nothing in the meantime and never navigates during render. |
+| `#/about` | — | Help. |
+| anything else | — | "Page not found". |
+
+`leaks`, `openings` and `train` (except `?scout=`) need an own profile. Without one they show "Connect your
+games first" with **Get started**, which goes to `#/`. Scout and `#/train?scout=` never need an own profile.

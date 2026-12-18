@@ -2,12 +2,35 @@ import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { START_FEN, playUci, posFromFen, posKey, sansToUci } from '../core/chess';
-import { DEFAULT_SETTINGS, type Mistake, type Occurrence, type PositionEval, type ReviewState, type Settings } from '../core/types';
+import {
+  ADVANCE_DELAYS,
+  DEFAULT_SETTINGS,
+  PLAYBACK_SPEEDS,
+  REVEAL_AFTER_OPTIONS,
+  START_MODES,
+  type Mistake,
+  type Occurrence,
+  type PositionEval,
+  type ReviewState,
+  type Settings,
+  type StartMode,
+} from '../core/types';
 import { winLoss } from '../core/winrate';
 import { setLichessCooldown } from '../sources/http';
 import { FakeLichess, lichessLine, storedGame, testMistake } from '../services/__fixtures__/fakes';
 import { syncProfile } from '../services/sync';
-import { LEGACY_ENGINE, clearAllData, exportBackup, importBackup, legacyMistake, type BackupFile } from './backup';
+import {
+  LEGACY_ENGINE,
+  clearAllData,
+  exportBackup,
+  importBackup,
+  legacyMistake,
+  migrateSettings,
+  parseBackup,
+  previewBackupData,
+  sanitizeSettings,
+  type BackupFile,
+} from './backup';
 import * as repo from './repo';
 import { getDb, useTestDb } from './schema';
 
@@ -171,10 +194,12 @@ describe('v3 import: nested fields and settings', () => {
   }
   const active = (file: BackupFile): Mistake => file.mistakes.find(m => m.status === 'active')!;
 
-  it('round-trips the demo backup', async () => {
+  it('round-trips the demo backup (its settings predate the trainer settings, which come back with their defaults)', async () => {
     await importBackup(demoWith(() => undefined));
     const exported = JSON.parse(JSON.stringify(await exportBackup({ now: DEMO.exportedAt }))) as BackupFile;
-    expect(comparable(exported)).toEqual(comparable(demoWith(() => undefined)));
+    const original = demoWith(() => undefined);
+    expect(original.settings).not.toHaveProperty('newStart');
+    expect(comparable(exported)).toEqual(comparable({ ...original, settings: { ...DEFAULT_SETTINGS, ...original.settings } }));
   });
 
   it('rejects damaged nested data and leaves the database as it was', async () => {
@@ -260,6 +285,117 @@ describe('v3 import: nested fields and settings', () => {
     await repo.saveSettings({ storagePersisted: false });
     await importBackup(JSON.parse(JSON.stringify({ ...fromA, settings: { ...fromA.settings, storagePersisted: true } })));
     expect((await repo.getSettings()).storagePersisted).toBe(false);
+  });
+
+  it('restores a backup made before the start modes existed with the start that matches its replay setting', async () => {
+    // The demo file's settings are such a backup's (no newStart / reviewStart).
+    const old = (replayPlies: number): BackupFile => JSON.parse(JSON.stringify(demoWith(f => (f.settings = { ...f.settings, replayPlies })))) as BackupFile;
+    expect(old(0).settings).not.toHaveProperty('newStart');
+    await importBackup(old(0));
+    expect(await repo.getSettings()).toEqual({ ...DEFAULT_SETTINGS, replayPlies: 0, newStart: 'direct', reviewStart: 'direct' });
+    await importBackup(old(3));
+    expect(await repo.getSettings()).toMatchObject({ replayPlies: 3, newStart: 'replay1', reviewStart: 'replay1' });
+    await importBackup(old(6));
+    expect(await repo.getSettings()).toMatchObject({ replayPlies: 6, newStart: 'replay3', reviewStart: 'replay3' });
+    // A newer backup keeps its own start modes, whatever its replayPlies.
+    await importBackup(demoWith(f => (f.settings = { ...DEFAULT_SETTINGS, replayPlies: 0, newStart: 'watch', reviewStart: 'warmup' })));
+    expect(await repo.getSettings()).toMatchObject({ replayPlies: 0, newStart: 'watch', reviewStart: 'warmup' });
+  });
+});
+
+describe('trainer settings', () => {
+  /** Every trainer setting changed from its default. */
+  const custom: Settings = {
+    ...DEFAULT_SETTINGS,
+    newStart: 'warmup',
+    reviewStart: 'direct',
+    playbackSpeed: 0.75,
+    revealAfter: 0,
+    showNewAnswer: false,
+    autoNext: true,
+    advanceDelay: 2000,
+    sound: false,
+    soundSet: 'soft',
+    volume: 35,
+    coordinates: false,
+    showDests: false,
+    highlightLastMove: false,
+  };
+
+  it('sanitizeSettings keeps every valid value', () => {
+    expect(sanitizeSettings(custom)).toEqual(custom);
+    for (const mode of START_MODES) expect(sanitizeSettings({ ...custom, newStart: mode, reviewStart: mode })).toMatchObject({ newStart: mode, reviewStart: mode });
+    for (const revealAfter of REVEAL_AFTER_OPTIONS) expect(sanitizeSettings({ ...custom, revealAfter }).revealAfter).toBe(revealAfter);
+    for (const playbackSpeed of PLAYBACK_SPEEDS) expect(sanitizeSettings({ ...custom, playbackSpeed }).playbackSpeed).toBe(playbackSpeed);
+    for (const advanceDelay of ADVANCE_DELAYS) expect(sanitizeSettings({ ...custom, advanceDelay }).advanceDelay).toBe(advanceDelay);
+    for (const volume of [5, 50, 100]) expect(sanitizeSettings({ ...custom, volume }).volume).toBe(volume);
+  });
+
+  it('sanitizeSettings replaces unknown values by the defaults', () => {
+    const junk = {
+      ...custom,
+      newStart: 'teleport',
+      reviewStart: 3,
+      playbackSpeed: 3,
+      revealAfter: '1',
+      showNewAnswer: 'yes',
+      autoNext: 1,
+      advanceDelay: 750,
+      sound: null,
+      soundSet: 'loud',
+      volume: 'max',
+      coordinates: 'on',
+      showDests: 0,
+      highlightLastMove: [],
+    };
+    expect(sanitizeSettings(junk)).toEqual(DEFAULT_SETTINGS);
+    expect(sanitizeSettings({ ...custom, revealAfter: true }).revealAfter).toBe('auto');
+    expect(sanitizeSettings({ ...custom, playbackSpeed: Number.NaN }).playbackSpeed).toBe(1);
+  });
+
+  it('sanitizeSettings clamps the volume to 5–100 in steps of 5', () => {
+    for (const [volume, kept] of [
+      [0, 5],
+      [-40, 5],
+      [3, 5],
+      [42, 40],
+      [43, 45],
+      [100.4, 100],
+      [230, 100],
+    ] as const) {
+      expect(sanitizeSettings({ ...custom, volume }).volume).toBe(kept);
+    }
+  });
+
+  it('migrateSettings derives both start modes from replayPlies when they are missing', () => {
+    const cases: [number, StartMode][] = [
+      [0, 'direct'],
+      [1, 'replay1'],
+      [2, 'replay1'],
+      [3, 'replay1'],
+      [4, 'replay3'],
+      [6, 'replay3'],
+      [12, 'replay3'],
+    ];
+    for (const [replayPlies, mode] of cases) {
+      expect(migrateSettings({ replayPlies, sessionSize: 20 })).toEqual({ ...DEFAULT_SETTINGS, replayPlies, sessionSize: 20, newStart: mode, reviewStart: mode });
+    }
+    // Present fields are untouched; only a missing mode is derived.
+    expect(migrateSettings({ replayPlies: 0, newStart: 'watch', reviewStart: 'warmup' })).toMatchObject({ newStart: 'watch', reviewStart: 'warmup' });
+    expect(migrateSettings({ replayPlies: 0, newStart: 'watch' })).toMatchObject({ newStart: 'watch', reviewStart: 'direct' });
+    expect(migrateSettings(custom)).toEqual(custom);
+    // Nothing stored: the defaults (replay3 equals the old default of 6 plies).
+    expect(migrateSettings(undefined)).toEqual(DEFAULT_SETTINGS);
+    expect(migrateSettings({})).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('sanitizeSettings migrates a file without start modes from its clamped replayPlies', () => {
+    const { newStart: _n, reviewStart: _r, ...old } = custom;
+    expect(sanitizeSettings({ ...old, replayPlies: 2 })).toEqual({ ...custom, replayPlies: 2, newStart: 'replay1', reviewStart: 'replay1' });
+    expect(sanitizeSettings({ ...old, replayPlies: -3 })).toMatchObject({ replayPlies: 0, newStart: 'direct', reviewStart: 'direct' });
+    expect(sanitizeSettings({ ...old, replayPlies: 'many' })).toMatchObject({ replayPlies: 6, newStart: 'replay3', reviewStart: 'replay3' });
+    // A start mode that is present but unknown gets the default, not the migration.
+    expect(sanitizeSettings({ ...old, replayPlies: 0, newStart: 'teleport' })).toMatchObject({ newStart: 'replay3', reviewStart: 'direct' });
   });
 });
 
@@ -510,6 +646,87 @@ describe('legacy v2 backup from the old app', () => {
     const result = await importBackup(backup, { now: NOW });
     expect(result).toMatchObject({ mistakes: 3 });
     expect(result.games).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('previewBackupData', () => {
+  const tablesEmpty = async (): Promise<boolean> => Object.values(await repo.tableCounts()).every(n => n === 0);
+
+  it('summarises a v3 backup per profile and writes nothing', async () => {
+    await populate();
+    const file = JSON.parse(JSON.stringify(await exportBackup({ now: 42 }))) as BackupFile;
+    useTestDb(); // another browser
+    expect(previewBackupData(file)).toEqual({
+      version: 3,
+      exportedAt: 42,
+      profiles: [
+        { name: 'Hero', kind: 'self', accounts: [{ platform: 'lichess', username: 'Hero' }], games: 1, mistakes: 1, reviews: 1 },
+        { name: 'Rival', kind: 'opponent', accounts: [{ platform: 'chesscom', username: 'Rival' }], games: 1, mistakes: 1, reviews: 0 },
+      ],
+      hasSettings: true,
+      merges: false,
+    });
+    expect(await tablesEmpty()).toBe(true);
+    // Without settings or an export time.
+    const { settings: _s, exportedAt: _e, ...bare } = file;
+    expect(previewBackupData(bare)).toMatchObject({ version: 3, exportedAt: 0, hasSettings: false });
+  });
+
+  it('marks the bundled example', () => {
+    const demo = JSON.parse(readFileSync(new URL('../../public/demo/demo.json', import.meta.url), 'utf8')) as BackupFile;
+    const preview = previewBackupData(demo);
+    expect(preview.profiles).toEqual([
+      expect.objectContaining({ name: 'Demo Player', kind: 'self', demo: true, games: demo.games.length, mistakes: demo.mistakes.length, reviews: demo.reviews.length }),
+    ]);
+  });
+
+  it('summarises a legacy v2 backup as a merge into the own profile and writes nothing', async () => {
+    expect(previewBackupData(realisticV2Backup())).toEqual({
+      version: 2,
+      exportedAt: Date.parse('2025-03-05T12:00:00.654321+00:00'),
+      profiles: [{ name: 'Imported', kind: 'self', accounts: [{ platform: 'lichess', username: 'Hero' }], games: 4, mistakes: 3, reviews: 0 }],
+      hasSettings: false,
+      merges: true,
+    });
+    expect(previewBackupData({ backup_version: 1, mistakes: [] })).toMatchObject({ version: 2, exportedAt: 0, profiles: [{ games: 0, mistakes: 0 }] });
+    expect(await tablesEmpty()).toBe(true);
+  });
+
+  it('rejects what importBackup rejects, with the same messages', async () => {
+    const { self } = await populate();
+    const good = await exportBackup();
+    const cases: [unknown, RegExp][] = [
+      [null, /not a Chess Analyzer backup/],
+      ['text', /not a Chess Analyzer backup/],
+      [{ hello: 1 }, /not a Chess Analyzer backup/],
+      [{ ...good, version: 4 }, /version 4/],
+      [{ ...good, games: 'nope' }, /"games"/],
+      [{ ...good, mistakes: [...good.mistakes, { id: 'x' }] }, /mistakes\[2\]/],
+      [{ ...good, profiles: [...good.profiles, { ...good.profiles[0]!, id: 'second-self' }] }, /more than one own profile/],
+    ];
+    for (const [data, message] of cases) {
+      expect(() => previewBackupData(data)).toThrow(message);
+      await expect(importBackup(data)).rejects.toThrow(message);
+    }
+    expect(await repo.getMistakes(self)).toHaveLength(1);
+  });
+
+  it('parseBackup checks once; its write stores exactly what importBackup would', async () => {
+    await populate();
+    const file = JSON.parse(JSON.stringify(await exportBackup({ now: 7 }))) as BackupFile;
+    await clearAllData();
+    const parsed = parseBackup(file);
+    expect(await tablesEmpty()).toBe(true);
+    expect(await parsed.write()).toEqual({ profiles: 2, games: 2, mistakes: 2 });
+    expect(comparable(await exportBackup({ now: 7 }))).toEqual(comparable(file));
+
+    // A legacy file: mapped when parsed, keyed to the own profile when written.
+    useTestDb();
+    const legacy = parseBackup(realisticV2Backup(), { now: NOW });
+    expect(await tablesEmpty()).toBe(true);
+    expect(await legacy.write()).toEqual({ profiles: 1, games: 4, mistakes: 3 });
+    const [profile] = await repo.listProfiles();
+    expect((await repo.getMistakes(profile!.id)).every(m => m.id.startsWith(`${profile!.id}|`) && m.profileId === profile!.id)).toBe(true);
   });
 });
 

@@ -6,7 +6,7 @@ import * as repo from '../db/repo';
 import { useTestDb } from '../db/schema';
 import { ENGINE_ID } from '../engine/engine';
 import { FakePool, testMistake } from './__fixtures__/fakes';
-import { buildSession, evaluateTrainingMove, judgeMove, judgeRefutationMove, recordGrade, sessionCounts } from './training';
+import { buildSession, computePracticeCounts, evaluateTrainingMove, judgeMove, judgeRefutationMove, recordGrade, sessionCounts } from './training';
 
 const NOW = Date.UTC(2026, 9, 8, 12);
 const DAY = 86_400_000;
@@ -96,6 +96,98 @@ describe('buildSession', () => {
     const grandchild = leak('c7c6', 60, { dependsOn: child.id, ply: 9 });
     const cards = buildSession([grandchild, child, parent], [], NOW, { size: 5, newToday: 0, newPerDay: 5 });
     expect(cards.map(c => c.mistake.move)).toEqual(['a7a6', 'b7b6', 'c7c6']);
+  });
+});
+
+describe('buildSession: include', () => {
+  const dueLate = leak('a7a6', 1);
+  const dueEarly = leak('b7b6', 1);
+  const notDue = leak('g7g6', 50);
+  const fresh = [leak('h7h6', 40), leak('f7f6', 20), leak('g7g5', 10)];
+  const ms = [dueLate, dueEarly, notDue, ...fresh];
+  const reviews = [review(dueLate, NOW - 1000), review(dueEarly, NOW - 5000), review(notDue, NOW + DAY)];
+  const moves = (opts: Parameters<typeof buildSession>[3]): string[] => buildSession(ms, reviews, NOW, opts).map(c => c.mistake.move);
+
+  it("'both' (the default) is due reviews, then today's new cards", () => {
+    const both = moves({ size: 10, newToday: 1, newPerDay: 3, include: 'both' });
+    expect(both).toEqual(['b7b6', 'a7a6', 'h7h6', 'f7f6']);
+    expect(moves({ size: 10, newToday: 1, newPerDay: 3 })).toEqual(both);
+  });
+
+  it("'due' takes only due reviews, oldest due first, at most `size`", () => {
+    expect(moves({ size: 10, newToday: 0, newPerDay: 5, include: 'due' })).toEqual(['b7b6', 'a7a6']);
+    expect(moves({ size: 1, newToday: 0, newPerDay: 5, include: 'due' })).toEqual(['b7b6']);
+    expect(buildSession(ms, reviews, NOW, { size: 10, newToday: 0, newPerDay: 5, include: 'due' }).every(c => !c.isNew)).toBe(true);
+  });
+
+  it("'new' takes only new cards by impact, within the daily allowance and `size`", () => {
+    expect(moves({ size: 10, newToday: 1, newPerDay: 3, include: 'new' })).toEqual(['h7h6', 'f7f6']);
+    expect(moves({ size: 1, newToday: 0, newPerDay: 3, include: 'new' })).toEqual(['h7h6']);
+    expect(moves({ size: 10, newToday: 3, newPerDay: 3, include: 'new' })).toEqual([]);
+    // Beyond today's allowance (the store passes newToday 0): up to min(newPerDay, size) new cards.
+    expect(moves({ size: 10, newToday: 0, newPerDay: 2, include: 'new' })).toEqual(['h7h6', 'f7f6']);
+    expect(moves({ size: 2, newToday: 0, newPerDay: 5, include: 'new' })).toEqual(['h7h6', 'f7f6']);
+  });
+
+  it("'new' still introduces a never-seen parent before its child", () => {
+    const parent = leak('a7a6', 1);
+    const child = leak('b7b6', 30, { dependsOn: parent.id, ply: 5 });
+    const cards = buildSession([child, leak('h7h6', 10), parent], [], NOW, { size: 10, newToday: 0, newPerDay: 2, include: 'new' });
+    expect(cards.map(c => c.mistake.move)).toEqual(['a7a6', 'b7b6']);
+  });
+});
+
+describe('computePracticeCounts', () => {
+  const dueA = leak('a7a6', 1);
+  const dueB = leak('b7b6', 1);
+  const soon = leak('g7g6', 50);
+  const later = leak('c7c6', 5);
+  const fresh = [leak('h7h6', 40), leak('f7f6', 20), leak('g7g5', 10)];
+  const hidden = [leak('d7d6', 1, { status: 'mastered' }), leak('e7e6', 1, { kind: 'book' }), leak('a7a5', 1, { snoozedUntil: NOW + 2 * DAY })];
+  const ms = [dueA, dueB, soon, later, ...fresh, ...hidden];
+  // Reviews of hidden items count nowhere.
+  const reviews = [
+    review(dueA, NOW - 1000),
+    review(dueB, NOW),
+    review(soon, NOW + DAY),
+    review(later, NOW + 3 * DAY),
+    review(hidden[0]!, NOW - DAY),
+    review(hidden[2]!, NOW + DAY / 2),
+  ];
+
+  it('counts due, unseen, up to date and trainable positions and the next due time in one pass', () => {
+    expect(computePracticeCounts(ms, reviews, NOW, { newToday: 1, newPerDay: 3 })).toEqual({
+      dueReviews: 2,
+      newAvailable: 2,
+      total: 4,
+      unseen: 3,
+      upToDate: 2,
+      trainable: 7,
+      nextDue: NOW + DAY,
+    });
+    // `unseen` is not limited by the daily allowance; `newAvailable` is.
+    expect(computePracticeCounts(ms, reviews, NOW, { newToday: 5, newPerDay: 3 })).toMatchObject({ unseen: 3, newAvailable: 0, total: 2 });
+    // A Map of reviews (as the store keeps them) gives the same counts.
+    expect(computePracticeCounts(ms, new Map(reviews.map(r => [r.mistakeId, r])), NOW, { newToday: 1, newPerDay: 3 })).toEqual(
+      computePracticeCounts(ms, reviews, NOW, { newToday: 1, newPerDay: 3 }),
+    );
+  });
+
+  it('has no nextDue when nothing is up to date, and follows the clock', () => {
+    const counts = computePracticeCounts(fresh, [], NOW, { newToday: 0, newPerDay: 5 });
+    expect(counts).toEqual({ dueReviews: 0, newAvailable: 3, total: 3, unseen: 3, upToDate: 0, trainable: 3 });
+    expect(counts).not.toHaveProperty('nextDue');
+    // A day later the first up-to-date review is due.
+    expect(computePracticeCounts(ms, reviews, NOW + DAY, { newToday: 0, newPerDay: 5 })).toMatchObject({ dueReviews: 3, upToDate: 1, nextDue: NOW + 3 * DAY });
+  });
+
+  it('applies the view filters, and sessionCounts is its SessionCounts part', () => {
+    const low = leak('f7f6', 1, { confidence: 'low', winLoss: 6, severity: 'inaccuracy' });
+    const withLow = [leak('a7a6', 1), low];
+    expect(computePracticeCounts(withLow, [], NOW, { newToday: 0, newPerDay: 5 })).toMatchObject({ unseen: 1, trainable: 1 });
+    expect(computePracticeCounts(withLow, [], NOW, { newToday: 0, newPerDay: 5, filters: { showLowConfidence: true } })).toMatchObject({ unseen: 2, trainable: 2 });
+    const { dueReviews, newAvailable, total } = computePracticeCounts(ms, reviews, NOW, { newToday: 1, newPerDay: 3 });
+    expect(sessionCounts(ms, reviews, NOW, { newToday: 1, newPerDay: 3 })).toEqual({ dueReviews, newAvailable, total });
   });
 });
 

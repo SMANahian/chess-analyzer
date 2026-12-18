@@ -1,19 +1,15 @@
 // Pure pieces of the UI's interaction fixes: confirmation guards, key handling, focus on navigation,
-// list paging, page titles, search debounce, the training card copy and the status toasts.
+// page titles, search debounce, memoised props and the status toasts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { focusesMain } from '../app';
 import { pageTitle } from '../pageTitle';
 import { parseHash } from '../router';
-import { stepKey, statusToastText } from '../pages/LeakDetail';
-import { ROW_PAGE, rowsToRender } from '../pages/Leaks';
-import { trainCardView } from '../pages/Dashboard';
 import { MIN_CONFIRM_MS, confirmStep, isDeliberateClick } from './buttons';
-import { deleteSummary } from './DeleteAllData';
 import { CHARACTER_SHORTCUTS, isKeyShortcut } from './gestures';
 import { debounce } from './hooks';
-import { statusBadge } from './leakView';
+import { statusToastText } from './leakActions';
 import { shallowEqual } from './memo';
 import { NO_TRAINING, safeRead } from './safe';
+import { focusesMain } from './shell';
 
 const NOW = Date.UTC(2026, 9, 8, 12);
 
@@ -36,16 +32,6 @@ describe('two-step delete (ConfirmButton)', () => {
     expect(isDeliberateClick(NOW, NOW + 900, 1)).toBe(true);
     expect(isDeliberateClick(NOW, NOW + 900, 0)).toBe(true);
   });
-  it('names what “Delete all data” removes', () => {
-    expect(deleteSummary({ games: 500, leaks: 47, reviews: 6, scouts: 0 })).toEqual([
-      'your accounts and profile',
-      '500 downloaded games',
-      '47 leaks found by the analysis',
-      'your training history (6 positions in training)',
-      'your settings',
-    ]);
-    expect(deleteSummary({ games: 0, leaks: 0, reviews: 0, scouts: 2 })).toContain('2 scouted players and their games');
-  });
 });
 
 describe('app shell', () => {
@@ -59,20 +45,35 @@ describe('app shell', () => {
     expect(safeRead(() => 7, 0)).toBe(7);
     err.mockRestore();
   });
-  it('moves focus to <main> on a page change, but not between leaks of the Leaks page', () => {
+  it('moves focus to <main> on a page change, but not between mistakes of the Mistakes page', () => {
     expect(focusesMain(parseHash('#/'), parseHash('#/leaks'))).toBe(true);
     expect(focusesMain(parseHash('#/leaks'), parseHash('#/leaks/abc'))).toBe(false);
     expect(focusesMain(parseHash('#/leaks/abc'), parseHash('#/leaks/def'))).toBe(false);
     expect(focusesMain(parseHash('#/leaks/abc'), parseHash('#/train?leak=abc'))).toBe(true);
     expect(focusesMain(parseHash('#/leaks'), parseHash('#/leaks?tab=mastered'))).toBe(false);
+    expect(focusesMain(parseHash('#/scout'), parseHash('#/scout/p1'))).toBe(true);
+    expect(focusesMain(parseHash('#/scout/p1'), parseHash('#/scout/p1?m=abc'))).toBe(false);
+    expect(focusesMain(parseHash('#/scout/p1'), parseHash('#/scout/p2'))).toBe(true);
+  });
+  it('leaves focus to pages that focus their own target (?games=, ?settings=, ?deleted=)', () => {
+    expect(focusesMain(parseHash('#/'), parseHash('#/leaks?games=pgn'))).toBe(false);
+    expect(focusesMain(parseHash('#/train'), parseHash('#/leaks?games=1'))).toBe(false);
+    expect(focusesMain(parseHash('#/settings'), parseHash('#/?settings=1'))).toBe(false);
+    expect(focusesMain(parseHash('#/data'), parseHash('#/?deleted=1'))).toBe(false);
+    expect(focusesMain(parseHash('#/data'), parseHash('#/?lichess=someone'))).toBe(true);
   });
   it('titles every view', () => {
     expect(pageTitle(parseHash('#/'), { hasProfile: false })).toBe('Chess Analyzer — find and fix your opening mistakes');
-    expect(pageTitle(parseHash('#/'), { hasProfile: true })).toBe('Home — Chess Analyzer');
-    expect(pageTitle(parseHash('#/leaks'), { hasProfile: true })).toBe('Leaks — Chess Analyzer');
-    expect(pageTitle(parseHash('#/leaks/x'), { hasProfile: true, leak: '2…c4??' })).toBe('2…c4?? · Leaks — Chess Analyzer');
-    expect(pageTitle(parseHash('#/train?leak=x'), { hasProfile: true })).toBe('Training — Chess Analyzer');
+    expect(pageTitle(parseHash('#/'), { hasProfile: true })).toBe('Practice — Chess Analyzer');
+    expect(pageTitle(parseHash('#/train?leak=x'), { hasProfile: true })).toBe('Practice — Chess Analyzer');
+    expect(pageTitle(parseHash('#/leaks'), { hasProfile: true })).toBe('Mistakes — Chess Analyzer');
+    expect(pageTitle(parseHash('#/leaks/x'), { hasProfile: true, leak: '2…c4??' })).toBe('2…c4?? · Mistakes — Chess Analyzer');
+    expect(pageTitle(parseHash('#/openings'), { hasProfile: true })).toBe('Openings — Chess Analyzer');
+    expect(pageTitle(parseHash('#/scout'), { hasProfile: false })).toBe('Scout — Chess Analyzer');
     expect(pageTitle(parseHash('#/scout/p1'), { hasProfile: true, scout: 'Magnus' })).toBe('Magnus · Scout — Chess Analyzer');
+    expect(pageTitle(parseHash('#/data'), { hasProfile: true })).toBe('Your data — Chess Analyzer');
+    expect(pageTitle(parseHash('#/settings'), { hasProfile: true })).toBe('Settings — Chess Analyzer');
+    expect(pageTitle(parseHash('#/about'), { hasProfile: false })).toBe('Help — Chess Analyzer');
     expect(pageTitle(parseHash('#/nope'), { hasProfile: true })).toBe('Page not found — Chess Analyzer');
   });
 });
@@ -81,6 +82,9 @@ describe('keyboard shortcuts', () => {
   const key = (k: string, extra: Partial<KeyboardEvent> = {}): KeyboardEvent =>
     ({ key: k, defaultPrevented: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target: null, ...extra }) as KeyboardEvent;
 
+  it('has a single-character shortcut for each letter the pages use, including R (replay)', () => {
+    for (const k of ['j', 'k', 'f', '?', 'h', 'r', ' ']) expect(CHARACTER_SHORTCUTS).toContain(k);
+  });
   it('turns the single-character shortcuts off with the setting, and nothing else', () => {
     for (const k of CHARACTER_SHORTCUTS) {
       expect(isKeyShortcut(key(k), true)).toBe(true);
@@ -90,38 +94,20 @@ describe('keyboard shortcuts', () => {
     expect(isKeyShortcut(key('Escape'), false)).toBe(true);
     expect(isKeyShortcut(key('j', { ctrlKey: true }), true)).toBe(false);
   });
-  it('steps through the moves with ←/→ on the board or the bare page, and Home/End only on the board', () => {
-    expect(stepKey('ArrowRight', false, true)).toBe('forward');
-    expect(stepKey('ArrowLeft', true, false)).toBe('back');
-    expect(stepKey('End', false, true)).toBeNull(); // the page scrolls to its end instead
-    expect(stepKey('Home', true, false)).toBe('start');
-    expect(stepKey('End', true, false)).toBe('end');
-    expect(stepKey('ArrowRight', false, false)).toBeNull(); // a list row, a button, a tab…
-    expect(stepKey('ArrowDown', true, true)).toBeNull();
-  });
 });
 
-describe('Leaks list', () => {
-  it('renders a page of rows, more on request, and always the selected row', () => {
-    expect(rowsToRender(570, ROW_PAGE, -1)).toBe(50);
-    expect(rowsToRender(570, ROW_PAGE * 2, 3)).toBe(100);
-    expect(rowsToRender(570, ROW_PAGE, 212)).toBe(213);
-    expect(rowsToRender(12, ROW_PAGE, 5)).toBe(12);
-  });
-  it('labels the rows of the status tabs', () => {
-    expect(statusBadge({ updatedAt: NOW, ignoreReason: 'repertoire' }, 'ignored')).toEqual({ tone: 'neutral', text: 'Your repertoire' });
-    expect(statusBadge({ updatedAt: NOW }, 'mastered').tone).toBe('good');
-    expect(statusBadge({ updatedAt: NOW, snoozedUntil: NOW }, 'snoozed').text).toMatch(/^Until /);
-  });
+describe('mistake lists', () => {
   it('memoised rows compare their props shallowly', () => {
     const m = {};
     expect(shallowEqual({ m, k: 1, href: '#/leaks/a' }, { m, k: 1, href: '#/leaks/a' })).toBe(true);
     expect(shallowEqual({ m, k: 1 }, { m: {}, k: 1 })).toBe(false);
     expect(shallowEqual<{ m: object; k: number; tab?: string }>({ m, k: 1 }, { m, k: 1, tab: 'mastered' })).toBe(false);
   });
-  it('names both leaks after a status change', () => {
+  it('names both mistakes after a status change', () => {
     expect(statusToastText('mastered', '2…c4??', '3…Qa5?')).toBe('Marked as mastered. 2…c4?? moved to Mastered. Now showing 3…Qa5?.');
-    expect(statusToastText('restore', '2…c4??')).toBe('Back in your active leaks. 2…c4?? moved to Active.');
+    expect(statusToastText('restore', '2…c4??')).toBe('Back in your active mistakes. 2…c4?? moved to Active.');
+    expect(statusToastText('repertoire', '5.Bc4')).toBe('Marked as your repertoire. 5.Bc4 moved to My repertoire.');
+    expect(statusToastText('snooze', '2…c4??')).toBe('Snoozed for 30 days. 2…c4?? moved to Snoozed.');
   });
 });
 
@@ -153,23 +139,5 @@ describe('search debounce', () => {
     expect(apply).toHaveBeenCalledTimes(1);
     d.flush(); // nothing pending
     expect(apply).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('Training card (dashboard)', () => {
-  it('tells due reviews from new positions and offers one button for both', () => {
-    const v = trainCardView({ dueReviews: 5, newAvailable: 5, total: 10 }, { now: NOW, newLater: false });
-    expect(v).toEqual({ line: '5 reviews due · 5 new positions', cta: 'Train now (10)' });
-    expect(trainCardView({ dueReviews: 1, newAvailable: 0, total: 1 }, { now: NOW, newLater: true }).line).toBe('1 review due');
-    expect(trainCardView({ dueReviews: 0, newAvailable: 3, total: 3 }, { now: NOW, newLater: false }).line).toBe('3 new positions');
-  });
-  it('offers nothing to click when nothing is left today, and says when to come back', () => {
-    const v = trainCardView({ dueReviews: 0, newAvailable: 0, total: 0 }, { now: NOW, upcoming: NOW + 3 * 3_600_000, newLater: true });
-    expect(v.cta).toBeUndefined();
-    expect(v.line).toBe('Nothing to train right now — next review in 3 h; new positions tomorrow.');
-    expect(trainCardView({ dueReviews: 0, newAvailable: 0, total: 0 }, { now: NOW, upcoming: NOW + 20_000, newLater: false }).line).toBe(
-      'Nothing to train right now — next review in a moment.',
-    );
-    expect(trainCardView({ dueReviews: 0, newAvailable: 0, total: 0 }, { now: NOW, newLater: false }).line).toBe('Nothing to train right now.');
   });
 });

@@ -87,7 +87,7 @@ describe('analysis that did not finish', () => {
     await setupHero();
     expect(store.analysisProgress.value).toMatchObject({ phase: 'done', error: expect.stringMatching(/could not be evaluated/) });
     // Not silent: a notice, and the failing position in the diagnostics.
-    expect(store.notice.value).toMatchObject({ kind: 'error', text: '1 position could not be evaluated. The next refresh tries them again.' });
+    expect(store.notice.value).toMatchObject({ kind: 'error', text: '1 position could not be evaluated. The next update tries them again.' });
     expect(((await store.diagnostics()).lastErrors as { context: string }[]).some(e => e.context.startsWith('analysis '))).toBe(true);
     expect(moves()).toEqual([]);
     pool.failOn.clear();

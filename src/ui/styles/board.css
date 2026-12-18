@@ -1,0 +1,218 @@
+/* Board look (spec §5.6), ported from OpenMoves src/board/training-board.css on top of chessground's
+   cburnett pieces. The board looks the same in both themes: --sq-light / --sq-dark have one value, and
+   every other color here is literal. */
+.board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  /* Keeps the overlays' z-index (promotion, tap to skip) inside the board. */
+  isolation: isolate;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px #0002;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.board:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.board-ground {
+  width: 100%;
+  aspect-ratio: 1;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.board .cg-wrap {
+  border-radius: 4px;
+  overflow: hidden;
+}
+/* Exactly #f0d9b5 / #b58863 (OpenMoves training-board.css). Chessground's brown theme draws the dark
+   squares as 20% black over the light color, which is greyer, and it needs a data: image. */
+.board cg-board {
+  border-radius: 4px;
+  background: conic-gradient(var(--sq-dark) 25%, var(--sq-light) 0 50%, var(--sq-dark) 0 75%, var(--sq-light) 0) 0 0 / 25% 25%;
+}
+/* Chessground dims the whole shapes layer to .6. Every brush carries its own opacity instead
+   (Board.tsx BRUSHES): best .8 and your move .85 as in OpenMoves, hand-drawn arrows .6 as in chessground. */
+.board .cg-wrap .cg-shapes {
+  opacity: 1;
+}
+/* Your move and the opponent's move are dashed, so arrows differ by more than color. Measured on
+   OpenMoves (OM:43): dashes about .33 of a square long with .05 gaps, round ends. Chessground's line is
+   .156 of a square wide with round caps, which add a cap's width to each dash: .174 + .156 ≈ .33 and
+   .206 − .156 = .05. */
+.cg-wrap svg.cg-shapes line[marker-end='url(#arrowhead-habit)'],
+.cg-wrap svg.cg-shapes line[marker-end='url(#arrowhead-theirs)'] {
+  stroke-dasharray: 0.174 0.206;
+}
+/* OpenMoves' slimmer arrowhead (.36 of a square long, .40 wide) instead of chessground's .47 × .63:
+   the marker path (M0,0 V4 L3,2 Z, in line widths) is scaled around its tip at (3, 2). Hand-drawn
+   arrows keep chessground's head. */
+.cg-wrap svg.cg-shapes marker#arrowhead-best path,
+.cg-wrap svg.cg-shapes marker#arrowhead-habit path,
+.cg-wrap svg.cg-shapes marker#arrowhead-theirs path {
+  transform-origin: 0 0;
+  transform: translate(3px, 2px) scale(0.77, 0.64) translate(-3px, -2px);
+}
+
+/* ── Highlights ──────────────────────────────────────────────────────── */
+.board cg-board square.last-move {
+  background: rgb(155 199 0 / 41%);
+}
+.board cg-board square.selected {
+  background: rgb(20 85 30 / 50%);
+}
+.board cg-board square.move-dest {
+  background: radial-gradient(rgb(20 85 30 / 52%) 20%, transparent 23%);
+}
+.board cg-board square.move-dest.oc {
+  background: radial-gradient(transparent 79%, rgb(20 85 30 / 50%) 80%);
+}
+.board cg-board square.move-dest:hover {
+  background: rgb(20 85 30 / 35%);
+}
+.board cg-board square.check {
+  background: radial-gradient(ellipse, #f00 15%, #b50000b3 42%, transparent 70%);
+}
+/* Feedback squares (Board `mark`, through chessground's highlight.custom). */
+.board cg-board square.feedback-wrong {
+  background: #d63131a6;
+}
+.board cg-board square.feedback-right {
+  background: #22953a91;
+}
+.board cg-board square.feedback-hint,
+.board cg-board square.feedback-other {
+  background: #3876d480;
+}
+
+/* ── Coordinates inside the edge squares ─────────────────────────────── */
+/* Always rendered; hidden by the setting, so toggling never rebuilds the board. */
+.board[data-coordinates='false'] .cg-wrap coords {
+  display: none;
+}
+.board .cg-wrap coords {
+  font: 700 2.15cqw/1 var(--font);
+  opacity: 1;
+  z-index: 1;
+}
+.board .cg-wrap coords.ranks {
+  top: 0;
+  left: 0;
+  width: 12.5%;
+  height: 100%;
+  align-items: stretch;
+}
+.board .cg-wrap coords.files {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 12.5%;
+  text-transform: lowercase;
+}
+.board .cg-wrap coords coord {
+  flex: 1 1 0;
+}
+/* Ranks at the top left of the left-hand file's squares, files at the bottom right of the bottom row. */
+.board .cg-wrap coords.ranks coord {
+  padding: 0.75cqw 0 0 0.75cqw;
+  transform: none;
+}
+.board .cg-wrap coords.files coord {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 0.65cqw 0.65cqw 0;
+}
+/* Each label takes the other square color. White: a1 (rank 1, file a) is dark; black: h8 is dark. */
+.board .cg-wrap.orientation-white coords.ranks coord:nth-child(odd),
+.board .cg-wrap.orientation-white coords.files coord:nth-child(odd),
+.board .cg-wrap.orientation-black coords.ranks coord:nth-child(even),
+.board .cg-wrap.orientation-black coords.files coord:nth-child(even) {
+  color: var(--sq-light);
+}
+.board .cg-wrap.orientation-white coords.ranks coord:nth-child(even),
+.board .cg-wrap.orientation-white coords.files coord:nth-child(even),
+.board .cg-wrap.orientation-black coords.ranks coord:nth-child(odd),
+.board .cg-wrap.orientation-black coords.files coord:nth-child(odd) {
+  color: var(--sq-dark);
+}
+
+/* ── Tap to skip a replay ────────────────────────────────────────────── */
+.board-skip {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.board-skip-hit {
+  position: absolute;
+  inset: 0;
+}
+.board-skip-chip {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  background: rgb(20 19 17 / 0.82);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.board-skip:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── Promotion picker (OpenMoves .promote) ───────────────────────────── */
+.promo.cg-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: #0005;
+}
+.promo-choice {
+  width: 16%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #aaa;
+  border-radius: 50%;
+  background: #f5f4f0;
+  cursor: pointer;
+}
+.promo-choice:hover {
+  background: #c9e2b3;
+}
+.promo-choice:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.promo.cg-wrap .promo-choice piece {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .board cg-board square.selected,
+  .board cg-board square.feedback-wrong,
+  .board cg-board square.feedback-right {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}

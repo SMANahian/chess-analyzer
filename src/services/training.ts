@@ -29,6 +29,11 @@ export interface SessionOptions {
   newPerDay: number;
   /** View filters for the session (default: DEFAULT_FILTERS, i.e. no book and no low-confidence items). */
   filters?: Partial<ViewFilters>;
+  /**
+   * Which cards the session takes: 'both' (default) = due reviews, then today's new cards; 'due' = only
+   * due reviews; 'new' = only new cards (still at most newPerDay − newToday).
+   */
+  include?: 'both' | 'due' | 'new';
 }
 
 /** Puts each card's parent (dependsOn), when it is in the session, before it; otherwise keeps the order. */
@@ -48,14 +53,18 @@ function parentsFirst(cards: readonly SessionCard[]): SessionCard[] {
   return out;
 }
 
+/** New cards still allowed today. */
+const newAllowance = (opts: Pick<SessionOptions, 'newPerDay' | 'newToday'>): number => Math.max(0, opts.newPerDay - opts.newToday);
+
 /**
  * A training session: due reviews first (oldest due first), then new cards by impact (at most
  * newPerDay − newToday), at most `size` cards, parents before their children. Only listed items count
  * (active, not dormant, not snoozed) that pass the filters; book and low-confidence items are left out
- * unless the filters show them.
+ * unless the filters show them. `include` limits the session to due reviews or to new cards.
  */
 export function buildSession(ms: readonly Mistake[], reviews: readonly ReviewState[], now: number, opts: SessionOptions): SessionCard[] {
   const filters: ViewFilters = { ...DEFAULT_FILTERS, ...opts.filters };
+  const include = opts.include ?? 'both';
   const review = new Map(reviews.map(r => [r.mistakeId, r]));
   const original = new Map(ms.map(m => [m.id, m]));
   const due: { card: SessionCard; impact: number }[] = [];
@@ -69,9 +78,11 @@ export function buildSession(ms: readonly Mistake[], reviews: readonly ReviewSta
   due.sort((a, b) => a.card.review!.due - b.card.review!.due || b.impact - a.impact);
   fresh.sort((a, b) => b.impact - a.impact);
   const size = Math.max(0, opts.size);
-  const picked = due.slice(0, size).map(d => d.card);
-  const newSlots = Math.min(Math.max(0, opts.newPerDay - opts.newToday), size - picked.length);
-  picked.push(...pickNew(fresh.map(f => f.card), newSlots));
+  const picked = include === 'new' ? [] : due.slice(0, size).map(d => d.card);
+  if (include !== 'due') {
+    const newSlots = Math.min(newAllowance(opts), size - picked.length);
+    picked.push(...pickNew(fresh.map(f => f.card), newSlots));
+  }
   return parentsFirst(picked);
 }
 
@@ -85,29 +96,64 @@ export interface SessionCounts {
   total: number;
 }
 
+/** SessionCounts plus the rest of the picture the Practice overview shows, from the same filter pass. */
+export interface PracticeCounts extends SessionCounts {
+  /** Never-reviewed trainable positions (not limited by the daily allowance). */
+  unseen: number;
+  /** Reviewed positions that are not due yet. */
+  upToDate: number;
+  /** Positions listed under the filters (DEFAULT_FILTERS: active, not dormant or snoozed, no book, no low-confidence): dueReviews + unseen + upToDate. */
+  trainable: number;
+  /** The earliest due time (ms) among the upToDate positions; absent when there are none. */
+  nextDue?: number;
+}
+
 /**
- * The counts behind buildSession without building it (one filter pass, no sorting of cards, no
- * parent ordering): due reviews and the new cards still available today, under the same filters.
+ * Every count behind buildSession and the Practice overview in one filter pass, without building a
+ * session (no sorting of cards, no parent ordering). Takes the review states as a list or as a map by
+ * mistake id.
  */
-export function sessionCounts(
+export function computePracticeCounts(
   ms: readonly Mistake[],
   reviews: ReadonlyMap<string, ReviewState> | readonly ReviewState[],
   now: number,
-  opts: Omit<SessionOptions, 'size'>,
-): SessionCounts {
+  opts: Omit<SessionOptions, 'size' | 'include'>,
+): PracticeCounts {
   const filters: ViewFilters = { ...DEFAULT_FILTERS, ...opts.filters };
   const review: ReadonlyMap<string, ReviewState> = Array.isArray(reviews)
     ? new Map((reviews as readonly ReviewState[]).map(r => [r.mistakeId, r]))
     : (reviews as ReadonlyMap<string, ReviewState>);
   let dueReviews = 0;
   let unseen = 0;
+  let upToDate = 0;
+  let nextDue: number | undefined;
   for (const view of applyFilters(ms, filters, now)) {
     const r = review.get(view.id);
     if (!r) unseen++;
     else if (r.due <= now) dueReviews++;
+    else {
+      upToDate++;
+      if (nextDue === undefined || r.due < nextDue) nextDue = r.due;
+    }
   }
-  const newAvailable = Math.min(Math.max(0, opts.newPerDay - opts.newToday), unseen);
-  return { dueReviews, newAvailable, total: dueReviews + newAvailable };
+  const newAvailable = Math.min(newAllowance(opts), unseen);
+  const counts: PracticeCounts = { dueReviews, newAvailable, total: dueReviews + newAvailable, unseen, upToDate, trainable: dueReviews + unseen + upToDate };
+  if (nextDue !== undefined) counts.nextDue = nextDue;
+  return counts;
+}
+
+/**
+ * The counts behind buildSession without building it (one filter pass): due reviews and the new cards
+ * still available today, under the same filters. The SessionCounts part of computePracticeCounts.
+ */
+export function sessionCounts(
+  ms: readonly Mistake[],
+  reviews: ReadonlyMap<string, ReviewState> | readonly ReviewState[],
+  now: number,
+  opts: Omit<SessionOptions, 'size' | 'include'>,
+): SessionCounts {
+  const { dueReviews, newAvailable, total } = computePracticeCounts(ms, reviews, now, opts);
+  return { dueReviews, newAvailable, total };
 }
 
 /**

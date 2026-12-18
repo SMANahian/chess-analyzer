@@ -9,12 +9,46 @@ import {
   type Profile,
   type ReviewState,
   type Settings,
+  type StartMode,
   type StoredGame,
   type SyncState,
 } from '../core/types';
 import { getDb } from './schema';
 
 const SETTINGS_KEY = 'settings';
+
+/** The start mode that replays what `replayPlies` did: 0 → direct, 1–3 → replay1 (2 plies), 4 or more → replay3 (6 plies). */
+function startModeForReplay(replayPlies: unknown): StartMode {
+  const plies = typeof replayPlies === 'number' && Number.isFinite(replayPlies) ? Math.round(replayPlies) : DEFAULT_SETTINGS.replayPlies;
+  if (plies <= 0) return 'direct';
+  return plies <= 3 ? 'replay1' : 'replay3';
+}
+
+/** Settings saved before the start modes existed: newStart or reviewStart is missing. */
+const lacksStartModes = (raw: Readonly<Partial<Settings>> | null | undefined): boolean =>
+  raw?.newStart === undefined || raw.reviewStart === undefined;
+
+/** A settings value that can be merged: an object that is not an array (a damaged row may hold anything). */
+const isSettingsRecord = (raw: unknown): raw is Readonly<Partial<Settings>> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
+
+/**
+ * Stored (or restored) settings merged over DEFAULT_SETTINGS, so new settings get their defaults. A
+ * row saved before the start modes existed gets newStart and reviewStart (each only where missing)
+ * from its replayPlies: 0 → 'direct', 1–3 → 'replay1', 4 or more → 'replay3' (the old default of 6
+ * plies replays the same as the new default). Fields that are present are kept as they are; a value
+ * that is not an object (a damaged row) counts as no row. Also exported from db/backup.ts, whose
+ * sanitizeSettings runs it on restored settings.
+ */
+export function migrateSettings(raw: Readonly<Partial<Settings>> | null | undefined): Settings {
+  const row = isSettingsRecord(raw) ? raw : undefined;
+  const out: Settings = { ...DEFAULT_SETTINGS, ...row };
+  if (row && lacksStartModes(row)) {
+    const mode = startModeForReplay(row.replayPlies);
+    if (row.newStart === undefined) out.newStart = mode;
+    if (row.reviewStart === undefined) out.reviewStart = mode;
+  }
+  return out;
+}
 
 // ── Meta and settings ─────────────────────────────────────────────────────
 
@@ -31,10 +65,22 @@ export async function deleteMeta(key: string): Promise<void> {
   await getDb().meta.delete(key);
 }
 
-/** Stored settings merged over DEFAULT_SETTINGS (new settings get their defaults). */
+/**
+ * Stored settings merged over DEFAULT_SETTINGS (new settings get their defaults), migrated by
+ * migrateSettings. A row saved before the start modes existed is saved migrated on its first read (a
+ * damaged row that is not an object is replaced by the defaults).
+ */
 export async function getSettings(): Promise<Settings> {
   const stored = await getMeta<Partial<Settings>>(SETTINGS_KEY);
-  return { ...DEFAULT_SETTINGS, ...stored };
+  if (!stored || !lacksStartModes(stored)) return migrateSettings(stored);
+  const db = getDb();
+  // Read again inside the transaction, so a save that landed in between is migrated, not overwritten.
+  return db.transaction('rw', db.meta, async () => {
+    const row = await getMeta<Partial<Settings>>(SETTINGS_KEY);
+    const migrated = migrateSettings(row);
+    if (row && lacksStartModes(row)) await db.meta.put({ key: SETTINGS_KEY, value: migrated });
+    return migrated;
+  });
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
@@ -336,6 +382,19 @@ export async function getAttempts(profileId: string, sinceMs?: number): Promise<
   const rows = await getDb().attempts.where('profileId').equals(profileId).toArray();
   const kept = sinceMs === undefined ? rows : rows.filter(a => a.at >= sinceMs);
   return kept.sort((a, b) => a.at - b.at);
+}
+
+/** The profile's games, mistakes (any status) and review states, counted on the profileId indexes (no rows are read). */
+export async function profileCounts(profileId: string): Promise<{ games: number; mistakes: number; reviews: number }> {
+  const db = getDb();
+  return db.transaction('r', db.games, db.mistakes, db.reviews, async () => {
+    const [games, mistakes, reviews] = await Promise.all([
+      db.games.where('profileId').equals(profileId).count(),
+      db.mistakes.where('profileId').equals(profileId).count(),
+      db.reviews.where('profileId').equals(profileId).count(),
+    ]);
+    return { games, mistakes, reviews };
+  });
 }
 
 /** Row counts per table (diagnostics). */

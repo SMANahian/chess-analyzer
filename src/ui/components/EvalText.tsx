@@ -54,7 +54,7 @@ export const evalSpoken = (parts: readonly EvalPart[]): string =>
 
 export function EvalText(props: EvalTextProps): JSX.Element {
   return (
-    <span class="eval">
+    <span class="eval-text">
       {evalParts(props).map((p, i) => {
         const cls = [p.class, p.only === 'sr' ? 'sr-only' : ''].filter(Boolean).join(' ');
         if (!cls && !p.only) return p.text;

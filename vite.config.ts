@@ -24,6 +24,9 @@ Files that carry their own licence:
   https://github.com/nmrugg/stockfish.js
 - The chess pieces in the stylesheet: cburnett piece set from chessground, GPL-2.0-or-later.
 - \`data/openings.json\`: opening names from https://github.com/lichess-org/chess-openings, CC0-1.0.
+- \`assets/*.wav\` (board sounds): synthesized by \`scripts/render-board-sounds.mjs\` in the source repository,
+  a generator adapted from OpenMoves (https://github.com/OpenMoves/openmoves.github.io) by the same author.
+  The interface design and some of its CSS are adapted from OpenMoves too.
 
 Every package with code in the app's JavaScript and its service worker follows, with its version and
 licence text.
@@ -56,7 +59,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,woff2}'],
+        // wav: the board sounds, so practice keeps its sounds offline.
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,woff2,wav}'],
         // The engine binary is ~1.8 MB; precache it so analysis works offline.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
@@ -71,6 +75,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // Never inline the board sounds: fetching a data: URL breaks connect-src 'self' (spec §8.4).
+    assetsInlineLimit: (file: string) => (file.endsWith('.wav') ? false : undefined),
     // The licences of the bundled packages (MIT and Apache-2.0 require shipping them; the minifier strips
     // their banners). licenseNotices completes the file.
     license: { fileName: LICENSES_FILE },

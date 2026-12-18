@@ -7,6 +7,7 @@ import { DEFAULT_FILTERS, DEFAULT_SETTINGS } from '../core/types';
 import { exportBackup } from '../db/backup';
 import * as repo from '../db/repo';
 import { useTestDb } from '../db/schema';
+import { ENGINE_ID } from '../engine/engine';
 import { setLichessCooldown } from '../sources/http';
 import { fixture } from '../sources/__fixtures__/testing';
 import {
@@ -20,8 +21,15 @@ import {
   testMistake,
   type ScoreTable,
 } from '../services/__fixtures__/fakes';
-import { buildSession } from '../services/training';
+import { JOB_LOCK } from '../services/jobs';
+import { buildSession, computePracticeCounts } from '../services/training';
 import * as store from './store';
+
+// The real counting function, wrapped so tests can count the store's counting passes.
+vi.mock('../services/training', async importOriginal => {
+  const actual = await importOriginal<typeof import('../services/training')>();
+  return { ...actual, computePracticeCounts: vi.fn(actual.computePracticeCounts) };
+});
 
 const NOW = Date.UTC(2026, 9, 8, 12);
 const DAY = 86_400_000;
@@ -68,6 +76,39 @@ function englishGames(n: number): Record<string, unknown>[] {
   return Array.from({ length: n }, (_, i) =>
     lichessLine({ id: `en${String(i).padStart(6, '0')}`, createdAt: NOW - DAY / 2 + i * 60_000, white: 'hero', black: `x${i}`, moves: 'c4 e5 Nc3 Nf6 g3 d5' }),
   );
+}
+
+/** A Web Storage area in memory (keys in insertion order). */
+class MemoryStorage {
+  private readonly data = new Map<string, string>();
+  get length(): number {
+    return this.data.size;
+  }
+  key(index: number): string | null {
+    return [...this.data.keys()][index] ?? null;
+  }
+  getItem(key: string): string | null {
+    return this.data.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.data.set(key, String(value));
+  }
+  removeItem(key: string): void {
+    this.data.delete(key);
+  }
+  clear(): void {
+    this.data.clear();
+  }
+  keys(): string[] {
+    return [...this.data.keys()];
+  }
+}
+
+/** Web Locks as in a browser where another tab holds the job lock. */
+function lockHeldByAnotherTab(): void {
+  vi.stubGlobal('navigator', {
+    locks: { request: async (_n: string, _o: unknown, cb: (lock: unknown) => Promise<unknown>) => cb(null), query: async () => ({ held: [{ name: JOB_LOCK }] }) },
+  });
 }
 
 /** Calls `action` once, as soon as an analysis reports the given phase; returns the action's promise. */
@@ -130,7 +171,14 @@ describe('init', () => {
     await store.init();
     await store.__jobsIdle();
     expect(store.selfProfile.value!.accounts).toEqual([{ platform: 'lichess', username: 'Hero' }]);
-    expect(store.notice.value).toMatchObject({ kind: 'info', action: { label: 'Analyse someone / else instead' } });
+    expect(store.notice.value).toMatchObject({
+      kind: 'info',
+      text: 'This link analyzes someone / else. Your own profile is Hero.',
+      action: { label: 'Analyze someone / else instead' },
+    });
+    // Not about a job: no topic, nothing a ProgressCard shows.
+    expect(store.notice.value).not.toHaveProperty('topic');
+    expect(store.notice.value).not.toHaveProperty('dedupeKey');
   });
 
   it('auto-syncs on open when the last sync is older than 6 hours', async () => {
@@ -214,7 +262,11 @@ describe('setupSelf and refresh', () => {
     lichess.missing.add('ghost');
     const err = await store.setupSelf([{ platform: 'lichess', username: 'ghost' }]).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(store.AccountError);
-    expect(err).toMatchObject({ kind: 'not-found', account: { platform: 'lichess', username: 'ghost' }, message: expect.stringContaining('“ghost”') });
+    expect(err).toMatchObject({
+      kind: 'not-found',
+      account: { platform: 'lichess', username: 'ghost' },
+      message: 'No Lichess account “ghost”. Check the spelling (it’s the name in your profile URL).',
+    });
 
     const cc = new FakeChesscom('Closed1');
     const closedFetch = combinedFetch({
@@ -222,7 +274,10 @@ describe('setupSelf and refresh', () => {
       other: async input => (String(input).endsWith('/closed1') ? Response.json({ username: 'closed1', status: 'closed:fair_play_violations' }) : cc.fetchImpl(input)),
     });
     store.__setTestDeps({ fetchImpl: closedFetch, pool, book, now: () => NOW });
-    await expect(store.setupSelf([{ platform: 'chesscom', username: 'Closed1' }])).rejects.toMatchObject({ kind: 'closed' });
+    await expect(store.setupSelf([{ platform: 'chesscom', username: 'Closed1' }])).rejects.toMatchObject({
+      kind: 'closed',
+      message: 'The Chess.com account “Closed1” is closed, so its games can’t be downloaded.',
+    });
     await expect(store.setupSelf([{ platform: 'lichess', username: '  ' }])).rejects.toThrow(/Enter a Lichess or Chess.com username/);
     expect(store.selfProfile.value).toBeNull();
   });
@@ -240,7 +295,7 @@ describe('setupSelf and refresh', () => {
     expect(profile.accounts).toEqual([HERO]);
     await store.__jobsIdle();
     stop();
-    expect(notices[0]).toMatch(/^info: Couldn't check the Lichess account “hero”/);
+    expect(notices[0]).toMatch(/^info: Couldn’t check the Lichess account “hero”/);
     expect(notices.at(-1)).toMatch(/^error: Lichess “hero”: .*blocked by an extension/);
     expect(store.syncProgress.value).toMatchObject({ phase: 'error', errorKind: 'unknown' });
   });
@@ -438,6 +493,127 @@ describe('mistakes found while an analysis runs', () => {
   });
 });
 
+describe('job notices', () => {
+  const HERO_CC = { platform: 'chesscom' as const, username: 'HeroCC' };
+  const lichessExportFails = (url: URL): Response | undefined => (url.pathname.startsWith('/api/games/user/') ? new Response('', { status: 403 }) : undefined);
+
+  /** Every notice published while `run` runs. */
+  async function noticesOf(run: () => Promise<unknown>): Promise<store.Notice[]> {
+    const seen: store.Notice[] = [];
+    const stop = store.notice.subscribe(n => n && seen.push(n));
+    try {
+      await run();
+      await store.__jobsIdle();
+    } finally {
+      stop();
+    }
+    return seen;
+  }
+
+  it('a sync that fails for one of two accounts: a job notice without a dedupe key (the ProgressCard says done)', async () => {
+    await store.init();
+    const cc = new FakeChesscom('HeroCC');
+    cc.addMonth(2026, 10, 4, 1);
+    lichess.override = lichessExportFails;
+    store.__setTestDeps({ fetchImpl: combinedFetch({ lichess, chesscom: cc }), pool, book, now: () => NOW });
+    const seen = await noticesOf(() => store.setupSelf([HERO, HERO_CC]));
+    const id = store.selfProfile.value!.id;
+    expect(store.syncProgress.value).toMatchObject({ phase: 'done' });
+    const job = seen.filter(n => n.topic === 'job');
+    expect(job.length).toBeGreaterThan(0);
+    for (const n of job) {
+      // A 403 for the games of an existing account: the site reports it closed.
+      expect(n).toMatchObject({ kind: 'error', profileId: id, text: 'The Lichess account “Hero” is closed.' });
+      expect(n).not.toHaveProperty('dedupeKey');
+    }
+  });
+
+  it('a sync whose only account fails: the notice carries the ProgressCard’s key s<error>', async () => {
+    await store.init();
+    lichess.override = lichessExportFails;
+    const seen = await noticesOf(() => store.setupSelf([HERO]));
+    const progress = store.syncProgress.value!;
+    expect(progress).toMatchObject({ phase: 'error', error: expect.any(String) });
+    expect(seen.at(-1)).toEqual({
+      kind: 'error',
+      text: 'The Lichess account “Hero” is closed.',
+      topic: 'job',
+      profileId: store.selfProfile.value!.id,
+      dedupeKey: `s${progress.error!}`,
+    });
+  });
+
+  it('a sync where every one of two accounts fails: both errors, no dedupe key (the card shows only the first)', async () => {
+    await store.init();
+    const cc = new FakeChesscom('HeroCC');
+    const archivesFail: typeof fetch = async (input, init) =>
+      String(input).endsWith('/games/archives') ? new Response('', { status: 403 }) : cc.fetchImpl(input, init);
+    lichess.override = lichessExportFails;
+    store.__setTestDeps({ fetchImpl: combinedFetch({ lichess, other: archivesFail }), pool, book, now: () => NOW });
+    const seen = await noticesOf(() => store.setupSelf([HERO, HERO_CC]));
+    expect(store.syncProgress.value).toMatchObject({ phase: 'error' });
+    const last = seen.at(-1)!;
+    expect(last).toMatchObject({ kind: 'error', topic: 'job', profileId: store.selfProfile.value!.id, text: 'The Lichess account “Hero” is closed. The Chess.com account “HeroCC” is closed.' });
+    expect(last).not.toHaveProperty('dedupeKey');
+  });
+
+  it('a rate limit is a job notice without a dedupe key (the card shows a pause, not s<error>): the rest of the games follow on the next update', async () => {
+    await store.init();
+    lichess.override = url => (url.pathname.startsWith('/api/games/user/') ? new Response('', { status: 429 }) : undefined);
+    const seen = await noticesOf(() => store.setupSelf([HERO]));
+    const progress = store.syncProgress.value!;
+    expect(progress).toMatchObject({ phase: 'cooldown', errorKind: 'rate-limited' });
+    const last = seen.at(-1)!;
+    expect(last).toEqual({
+      kind: 'error',
+      text: 'Lichess asked us to slow down; the rest of “Hero”’s games will follow on the next update.',
+      topic: 'job',
+      profileId: store.selfProfile.value!.id,
+    });
+    expect(last).not.toHaveProperty('dedupeKey');
+  });
+
+  it('a partial analysis: the notice carries the ProgressCard’s key d<startedAt>', async () => {
+    pool.failOn.add(keyOf(AFTER_BC4));
+    await setupHero();
+    const run = store.analysisProgress.value!;
+    expect(run).toMatchObject({ phase: 'done', error: '1 position could not be evaluated.' });
+    expect(store.notice.value).toEqual({
+      kind: 'error',
+      text: '1 position could not be evaluated. The next update tries them again.',
+      topic: 'job',
+      profileId: store.selfProfile.value!.id,
+      dedupeKey: `d${run.startedAt}`,
+    });
+  });
+
+  it('another tab holds the job lock: a sync waits with the other-tab notice; a file import is refused', async () => {
+    await setupHero();
+    const id = store.selfProfile.value!.id;
+    lockHeldByAnotherTab();
+    await store.refresh();
+    expect(store.otherTabBusy.value).toBe(true);
+    expect(store.notice.value).toEqual({
+      kind: 'info',
+      text: 'Another tab is already analyzing; this page will update when it finishes.',
+      topic: 'job',
+      profileId: id,
+      dedupeKey: 'other-tab',
+    });
+    const pgn = '[White "Hero"]\n[Black "Other"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n';
+    await expect(store.importPgn(new Blob([pgn]), {})).rejects.toThrow(
+      new Error('Another tab is downloading or analyzing right now; try again when it has finished.'),
+    );
+  });
+
+  it('notices that are not about a job have no topic', async () => {
+    await store.init();
+    const otb = '[White "Me"]\n[Black "Other"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n';
+    await store.importPgn(new Blob([otb]), { aliases: ['Me'] });
+    expect(store.notice.value).toEqual({ kind: 'success', text: 'Imported 1 game.' });
+  });
+});
+
 describe('mistakes, filters and settings', () => {
   it('snooze hides a mistake until the date; restore and ignore update the signal and the database', async () => {
     await setupHero();
@@ -535,6 +711,127 @@ describe('training', () => {
     expect(store.trainingCounts.value).toEqual({ dueReviews: 5, newAvailable: 0, total: 5 });
   });
 
+  it('practiceCounts is the one counting pass: trainingCounts and dueCount derive from it, and unrelated settings saves do not recount', async () => {
+    await setupHero();
+    const passes = vi.mocked(computePracticeCounts);
+    await store.updateSettings({ newPerDay: 4 });
+    passes.mockClear();
+    const counts = store.practiceCounts.value;
+    expect(counts).toEqual({ dueReviews: 0, newAvailable: 1, total: 1, unseen: 1, upToDate: 0, trainable: 1 });
+    expect(store.trainingCounts.value).toEqual({ dueReviews: counts.dueReviews, newAvailable: counts.newAvailable, total: counts.total });
+    expect(store.dueCount.value).toBe(1);
+    expect(passes).toHaveBeenCalledTimes(1);
+
+    // Saving other settings (theme, sound, analysis) does not count again.
+    await store.updateSettings({ preset: 'quick', sound: false, theme: 'dark' });
+    expect(store.trainingCounts.value.total).toBe(1);
+    expect(store.practiceCounts.value).toBe(counts);
+    expect(passes).toHaveBeenCalledTimes(1);
+
+    // A graded card is counted again, once for all three.
+    const [card] = await store.startSession();
+    await store.gradeCard(card!, 'good');
+    expect(store.practiceCounts.value).toEqual({ dueReviews: 0, newAvailable: 0, total: 0, unseen: 0, upToDate: 1, trainable: 1, nextDue: NOW + DAY });
+    expect(store.trainingCounts.value).toEqual({ dueReviews: 0, newAvailable: 0, total: 0 });
+    expect(store.dueCount.value).toBe(0);
+    expect(passes).toHaveBeenCalledTimes(2);
+    expect(store.newToday.value).toBe(1);
+  });
+
+  it('startSession: review, learn, and learn beyond the daily allowance (the example data)', async () => {
+    const demo = readFileSync(new URL('../../public/demo/demo.json', import.meta.url), 'utf8');
+    const at = (JSON.parse(demo) as { exportedAt: number }).exportedAt + 2 * DAY;
+    store.__setTestDeps({ fetchImpl: lichess.fetchImpl, pool, book, now: () => at });
+    await store.init();
+    await store.importData(new Blob([demo]));
+    const { unseen } = store.practiceCounts.value;
+    expect(store.practiceCounts.value).toMatchObject({ dueReviews: 6, newAvailable: 5 });
+    expect(unseen).toBeGreaterThanOrEqual(10);
+    expect(store.settings.value).toMatchObject({ sessionSize: 10, newPerDay: 5 });
+    const kinds = (cards: { isNew: boolean }[]): string => cards.map(c => (c.isNew ? 'n' : 'r')).join('');
+
+    expect(kinds(await store.startSession({ mode: 'review' }))).toBe('rrrrrr');
+    const learn = await store.startSession({ mode: 'learn' });
+    expect(kinds(learn)).toBe('nnnnn');
+    // Mixed (the default) is today's session: the reviews, then new positions up to the session size.
+    const mixed = await store.startSession();
+    expect(kinds(mixed).split('').sort().join('')).toBe('nnnnrrrrrr');
+    expect(await store.startSession({ mode: 'mixed' })).toEqual(mixed);
+
+    // Today's five new positions are practiced.
+    for (const card of learn) await store.gradeCard(card, 'good');
+    expect(store.newToday.value).toBe(5);
+    expect(await store.startSession({ mode: 'learn' })).toEqual([]);
+    const more = await store.startSession({ mode: 'learn', beyondDailyLimit: true });
+    expect(kinds(more)).toBe('nnnnn');
+    const learned = new Set(learn.map(c => c.mistake.id));
+    expect(more.some(c => learned.has(c.mistake.id))).toBe(false);
+    // Beyond the allowance: up to min(newPerDay, sessionSize) new positions.
+    await store.updateSettings({ newPerDay: 3 });
+    expect(await store.startSession({ mode: 'learn' })).toEqual([]);
+    expect(kinds(await store.startSession({ mode: 'learn', beyondDailyLimit: true }))).toBe('nnn');
+    await store.updateSettings({ newPerDay: 20, sessionSize: 5 });
+    expect(kinds(await store.startSession({ mode: 'learn', beyondDailyLimit: true }))).toBe('nnnnn');
+    // beyondDailyLimit is only for learn sessions.
+    await store.updateSettings({ newPerDay: 5, sessionSize: 10 });
+    expect(kinds(await store.startSession({ mode: 'review', beyondDailyLimit: true }))).toBe('rrrrrr');
+    expect(kinds(await store.startSession({ mode: 'mixed', beyondDailyLimit: true }))).toBe('rrrrrr');
+  });
+
+  it('a tab left open overnight: the minute clock starts the new day with the full new-position allowance (the example data)', async () => {
+    const demo = readFileSync(new URL('../../public/demo/demo.json', import.meta.url), 'utf8');
+    const at = (JSON.parse(demo) as { exportedAt: number }).exportedAt + 2 * DAY;
+    store.__setTestDeps({ fetchImpl: lichess.fetchImpl, pool, book, now: () => at });
+    await store.init();
+    await store.importData(new Blob([demo]));
+    const learn = await store.startSession({ mode: 'learn' });
+    for (const card of learn) await store.gradeCard(card, 'good');
+    expect(store.newToday.value).toBe(5);
+    expect(store.practiceCounts.value.newAvailable).toBe(0);
+
+    // 9:00 the next local morning (whatever the time zone and DST): only the clock has ticked, nothing recounted.
+    const day = new Date(at);
+    const nextMorning = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 9).getTime();
+    store.__setTestDeps({ fetchImpl: lichess.fetchImpl, pool, book, now: () => nextMorning });
+    expect(store.newToday.value).toBe(0);
+    expect(store.practiceCounts.value.newAvailable).toBe(5);
+    expect(store.trainingCounts.value.newAvailable).toBe(5);
+    const learned = new Set(learn.map(c => c.mistake.id));
+    const next = await store.startSession({ mode: 'learn' });
+    expect(next).toHaveLength(5);
+    expect(next.every(c => c.isNew && !learned.has(c.mistake.id))).toBe(true);
+    expect(store.newToday.value).toBe(0);
+  });
+
+  it('prep drills ignore the session mode and the daily allowance', async () => {
+    await store.init();
+    await store.updateSettings({ newPerDay: 0 });
+    const rival = await repo.createProfile({ name: 'Rival', kind: 'opponent', accounts: [], aliases: [] }, NOW);
+    await repo.upsertMistakes([testMistake(rival.id, fenAt('e4'), 'f7f6'), testMistake(rival.id, fenAt('e4'), 'g7g5', { winLoss: 40 })]);
+    const drill = await store.startSession({ profileId: rival.id });
+    expect(drill.map(c => [c.mistake.move, c.isNew])).toEqual([
+      ['g7g5', true],
+      ['f7f6', true],
+    ]);
+    for (const mode of ['mixed', 'review', 'learn'] as const) {
+      expect(await store.startSession({ profileId: rival.id, mode })).toEqual(drill);
+      expect(await store.startSession({ profileId: rival.id, mode, beyondDailyLimit: true })).toEqual(drill);
+    }
+  });
+
+  it('positionEval reads this engine build’s cached evaluation of a position', async () => {
+    await setupHero();
+    const m = store.mistakes.value[0]!;
+    const ev = await store.positionEval(m.posKey);
+    expect(ev).toMatchObject({ key: `${ENGINE_ID}|${m.posKey}`, posKey: m.posKey, engine: ENGINE_ID, best: { move: 'f8c5' } });
+    expect(ev!.moves).toHaveProperty('c6d4');
+    // Never analyzed, or analyzed only by another engine build: nothing.
+    const elsewhere = keyOf(fenAt('a4 h5 h4 a5'));
+    expect(await store.positionEval(elsewhere)).toBeUndefined();
+    await repo.putEval({ ...ev!, key: `sf18@1|${elsewhere}`, posKey: elsewhere, engine: 'sf18@1' });
+    expect(await store.positionEval(elsewhere)).toBeUndefined();
+  });
+
   it('practiceStats: attempts per local day and the current streak', async () => {
     await setupHero();
     const id = store.selfProfile.value!.id;
@@ -622,6 +919,18 @@ describe('PGN import', () => {
     await store.importPgn(new Blob([fixture('games.pgn')]), { asColor: 'white' });
     expect(store.games.value.filter(g => g.platform !== 'lichess' || g.sourceId === 'Xk3jP9qa')).toHaveLength(4);
   });
+
+  it('refuses to import into the example report, which must not mix with real games', async () => {
+    const example = await repo.createProfile({ name: 'Demo Player', kind: 'self', accounts: [], aliases: [], demo: true }, NOW);
+    await store.init();
+    expect(store.selfProfile.value).toMatchObject({ id: example.id, demo: true });
+    const refused = new Error('The example report can’t take your games. Analyze your own games first.');
+    await expect(store.importPgn(new Blob([fixture('games.pgn')]), { aliases: ['SMA-Nahian'] })).rejects.toThrow(refused);
+    await expect(store.importPgn(new Blob([fixture('games.pgn')]), { profileId: example.id })).rejects.toThrow(refused);
+    expect(await repo.getGames(example.id)).toEqual([]);
+    expect(await repo.getProfile(example.id)).toEqual(example);
+    expect(store.syncProgress.value).toBeNull();
+  });
 });
 
 describe('data', () => {
@@ -662,6 +971,184 @@ describe('data', () => {
     await store.analyze();
     expect(persist).toHaveBeenCalledTimes(1);
     expect(store.settings.value.storagePersisted).toBe(true);
+  });
+
+  it('previewBackup reads and checks a backup without writing anything; restore() writes it', async () => {
+    await setupHero();
+    const [card] = await store.startSession();
+    await store.gradeCard(card!, 'good');
+    const blob = await store.exportData();
+    const games = store.games.value.length;
+    await store.clearData();
+
+    const { preview, restore } = await store.previewBackup(blob);
+    expect(preview).toEqual({
+      version: 3,
+      exportedAt: NOW,
+      hasSettings: true,
+      merges: false,
+      profiles: [{ name: 'Hero', kind: 'self', accounts: [{ platform: 'lichess', username: 'Hero' }], games, mistakes: 1, reviews: 1 }],
+    });
+    expect(await repo.listProfiles()).toEqual([]);
+    expect(store.profiles.value).toEqual([]);
+
+    expect(await restore()).toEqual({ mistakes: 1, games });
+    expect(store.selfProfile.value).toMatchObject({ name: 'Hero' });
+    expect(store.reviews.value.size).toBe(1);
+    expect(store.notice.value).toEqual({ kind: 'success', text: `Backup restored: 1 mistakes, ${games} games.` });
+
+    await expect(store.previewBackup(new Blob(['{"app":"something-else","version":3}']))).rejects.toThrow(new Error('This file is not a Chess Analyzer backup.'));
+    await expect(store.previewBackup(new Blob(['{'])).catch((e: unknown) => e)).resolves.toMatchObject({
+      message: 'This file is not a Chess Analyzer backup (it is not valid JSON).',
+    });
+  });
+
+  it('restore() checks the jobs again: a download or analysis started after the preview (here or in another tab) stops it', async () => {
+    await setupHero();
+    const blob = await store.exportData();
+    const { restore } = await store.previewBackup(blob);
+    const during = onAnalysisPhase('preparing', () => restore().catch((e: unknown) => e));
+    await store.analyze();
+    expect(await during.started()).toMatchObject({ message: 'Wait for the current download or analysis to finish (or cancel it) before restoring a backup.' });
+    during.stop();
+
+    lockHeldByAnotherTab();
+    await expect(restore()).rejects.toThrow(new Error('Another tab is downloading or analyzing; wait for it to finish (or close it) before restoring a backup.'));
+    vi.unstubAllGlobals();
+    expect(await restore()).toEqual({ mistakes: 1, games: store.games.value.length });
+  });
+
+  it('restore() also stops for a job this tab queues while the browser answers whether the job lock is held', async () => {
+    await setupHero();
+    const { restore } = await store.previewBackup(await store.exportData());
+    /**
+     * Web Locks where this tab queues an analysis while `query` is pending; the analysis then waits for the lock
+     * until `release`. `query` answers that nobody holds the lock yet, or that this tab's analysis holds it.
+     */
+    const analysisQueuedDuringQuery = (heldByThisTab: boolean): { release(): Promise<void> } => {
+      let open = (): void => undefined;
+      const gate = new Promise<void>(resolve => (open = resolve));
+      let requested = (): void => undefined;
+      const lockRequested = new Promise<void>(resolve => (requested = resolve));
+      let queued: Promise<void> | undefined;
+      vi.stubGlobal('navigator', {
+        locks: {
+          request: async (_name: string, _opts: unknown, cb: (lock: unknown) => Promise<unknown>) => {
+            requested();
+            await gate;
+            return cb({});
+          },
+          query: async () => {
+            queued ??= store.analyze();
+            await lockRequested;
+            return { held: heldByThisTab ? [{ name: JOB_LOCK }] : [] };
+          },
+        },
+      });
+      return {
+        release: async () => {
+          open();
+          await queued;
+          vi.unstubAllGlobals();
+        },
+      };
+    };
+    for (const heldByThisTab of [false, true]) {
+      const job = analysisQueuedDuringQuery(heldByThisTab);
+      try {
+        await expect(restore()).rejects.toThrow(new Error('Wait for the current download or analysis to finish (or cancel it) before restoring a backup.'));
+      } finally {
+        await job.release();
+      }
+    }
+    expect(await restore()).toEqual({ mistakes: 1, games: store.games.value.length });
+  });
+
+  it('restore() clears how the earlier jobs ended: their failed, stopped or partial states were about the replaced data', async () => {
+    pool.failOn.add(keyOf(AFTER_BC4));
+    await setupHero();
+    expect(store.analysisProgress.value).toMatchObject({ phase: 'done', error: '1 position could not be evaluated.' });
+    expect(store.syncProgress.value).toMatchObject({ phase: 'done' });
+    const { restore } = await store.previewBackup(await store.exportData());
+    await restore();
+    expect(store.analysisProgress.value).toBeNull();
+    expect(store.syncProgress.value).toBeNull();
+  });
+
+  it('a legacy v2 backup that merges games into the analyzed own profile has them analyzed at the next update', async () => {
+    await setupHero();
+    const v2 = {
+      backup_version: 2,
+      created_at: '2026-01-01T10:00:00.123456+00:00',
+      pgn_files: [{ color: 'white', content: '[White "Hero"]\n[Black "Rival"]\n[Result "1-0"]\n[UTCDate "2026.01.01"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 1-0\n' }],
+      mistakes: [],
+      sync_configs: [],
+    };
+    const { preview, restore } = await store.previewBackup(new Blob([JSON.stringify(v2)]));
+    expect(preview).toMatchObject({ version: 2, merges: true, profiles: [{ games: 1 }] });
+    expect(await restore()).toEqual({ mistakes: 0, games: 1 });
+    expect(store.selfProfile.value).toMatchObject({ name: 'Hero' });
+    const phases: string[] = [];
+    const stop = store.analysisProgress.subscribe(p => p && phases.push(p.phase));
+    phases.length = 0; // subscribe reports the current value first
+    await store.refresh(); // the Lichess games are the same: no new games from the sync
+    stop();
+    expect(phases).toContain('done');
+  });
+
+  it('dataInventory counts each profile’s rows and reports the storage and the last backup', async () => {
+    await store.init();
+    vi.stubGlobal('navigator', {});
+    expect(await store.dataInventory()).toEqual({ profiles: [], storage: {} });
+
+    vi.stubGlobal('navigator', {
+      storage: { persisted: async () => true, persist: async () => true, estimate: async () => ({ usage: 2_000_000, quota: 50_000_000 }) },
+    });
+    await store.setupSelf([HERO]);
+    await store.__jobsIdle();
+    const [card] = await store.startSession();
+    await store.gradeCard(card!, 'good');
+    const rival = await repo.createProfile({ name: 'Rival', kind: 'opponent', accounts: [], aliases: [], demo: true }, NOW + 1);
+    await repo.upsertMistakes([testMistake(rival.id, fenAt('e4'), 'f7f6', { status: 'ignored' })]);
+    const hero = store.selfProfile.value!;
+    expect(await store.dataInventory()).toEqual({
+      profiles: [
+        { id: hero.id, name: 'Hero', kind: 'self', accounts: [{ platform: 'lichess', username: 'Hero' }], games: 400 - Math.floor(400 / 7), mistakes: 1, reviews: 1 },
+        { id: rival.id, name: 'Rival', kind: 'opponent', accounts: [], demo: true, games: 0, mistakes: 1, reviews: 0 },
+      ],
+      storage: { persisted: true, usage: 2_000_000, quota: 50_000_000 },
+    });
+
+    await store.exportData();
+    expect(await store.dataInventory()).toMatchObject({ lastBackupAt: NOW });
+    // The browser tells nothing now: persistence is the result of the request after the first analysis.
+    vi.stubGlobal('navigator', {});
+    expect((await store.dataInventory()).storage).toEqual({ persisted: true });
+  });
+
+  it('dataInventory lists the own profile first, also when players were scouted before it was set up', async () => {
+    vi.stubGlobal('navigator', {});
+    const early = await repo.createProfile({ name: 'Early rival', kind: 'opponent', accounts: [], aliases: [] }, NOW - 2 * DAY);
+    const self = await repo.createProfile({ name: 'Me', kind: 'self', accounts: [], aliases: [] }, NOW - DAY);
+    const late = await repo.createProfile({ name: 'Late rival', kind: 'opponent', accounts: [], aliases: [] }, NOW);
+    expect((await store.dataInventory()).profiles.map(p => p.name)).toEqual(['Me', 'Early rival', 'Late rival']);
+    expect((await store.dataInventory()).profiles.map(p => p.id)).toEqual([self.id, early.id, late.id]);
+  });
+
+  it('clearData removes every ca: key from local and session storage except the Lichess cooldown', async () => {
+    const local = new MemoryStorage();
+    const session = new MemoryStorage();
+    for (const k of ['ca:filters', 'ca:visits', 'ca:theme', 'ca:shortcuts', 'ca:somethingNew', 'ca:lichessCooldownUntil', 'other-app']) local.setItem(k, '0');
+    for (const k of ['ca:filtersHidden', 'ca:lichessCooldownUntil', 'other']) session.setItem(k, '0');
+    vi.stubGlobal('localStorage', local);
+    vi.stubGlobal('sessionStorage', session);
+    await setupHero();
+    store.setFilters({ color: 'white' });
+    await store.clearData();
+    expect(local.keys()).toEqual(['ca:lichessCooldownUntil', 'other-app']);
+    expect(session.keys()).toEqual(['ca:lichessCooldownUntil', 'other']);
+    expect(store.filters.value).toEqual(DEFAULT_FILTERS);
+    expect(store.profiles.value).toEqual([]);
   });
 
   it('exports the visible mistakes as PGN', async () => {

@@ -12,6 +12,7 @@ import {
   plural,
   relativeTime,
   scoreFor,
+  shortLine,
   sideToMove,
 } from './format';
 
@@ -51,7 +52,10 @@ describe('formatEta / formatCountdown', () => {
   it('rounds to friendly units', () => {
     expect(formatEta(undefined)).toBeUndefined();
     expect(formatEta(Number.NaN)).toBeUndefined();
-    expect(formatEta(10_000)).toBe('less than a minute');
+    expect(formatEta(2_000)).toBe('a few seconds');
+    expect(formatEta(9_000)).toBe('about 10 s');
+    expect(formatEta(31_000)).toBe('about 30 s');
+    expect(formatEta(50_000)).toBe('about 1 min');
     expect(formatEta(4 * MIN)).toBe('about 4 min');
     expect(formatEta(60 * MIN)).toBe('about 1 h');
     expect(formatEta(80 * MIN)).toBe('about 1 h 20 min');
@@ -72,6 +76,29 @@ describe('moveLabel / sideToMove', () => {
   });
   it('falls back to the UCI string for an illegal move', () => {
     expect(moveLabel(START_FEN, 'e2e5')).toBe('e2e5');
+  });
+});
+
+describe('shortLine', () => {
+  const najdorf = ['e2e4', 'c7c5', 'g1f3', 'd7d6', 'd2d4', 'c5d4', 'f3d4', 'g8f6', 'b1c3', 'a7a6'];
+  it('keeps the first move pair and the last plies', () => {
+    expect(shortLine(START_FEN, najdorf)).toBe('1.e4 c5 … 4.Nxd4 Nf6 5.Nc3 a6');
+    expect(shortLine(START_FEN, najdorf, 2)).toBe('1.e4 c5 … 5.Nc3 a6');
+    expect(shortLine(START_FEN, najdorf, 3)).toBe('1.e4 c5 … 4…Nf6 5.Nc3 a6');
+    expect(shortLine(START_FEN, najdorf, 0)).toBe('1.e4 c5 …');
+  });
+  it('shows short lines in full', () => {
+    expect(shortLine(START_FEN, najdorf.slice(0, 6))).toBe('1.e4 c5 2.Nf3 d6 3.d4 cxd4');
+    expect(shortLine(START_FEN, ['e2e4'])).toBe('1.e4');
+    expect(shortLine(START_FEN, [])).toBe('');
+  });
+  it('numbers a line that starts with Black to move', () => {
+    const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    expect(shortLine(afterE4, ['c7c5', 'g1f3', 'd7d6'])).toBe('1…c5 2.Nf3 d6');
+    expect(shortLine(afterE4, ['c7c5', 'g1f3', 'd7d6', 'd2d4', 'c5d4', 'f3d4', 'g8f6'], 2)).toBe('1…c5 2.Nf3 … 4.Nxd4 Nf6');
+  });
+  it('stops at the first illegal move', () => {
+    expect(shortLine(START_FEN, ['e2e4', 'e2e4', 'g1f3'])).toBe('1.e4');
   });
 });
 

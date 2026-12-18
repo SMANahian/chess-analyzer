@@ -1,7 +1,7 @@
 // "Delete all data": a button that opens a confirmation dialog naming what will be lost, with Cancel
 // first (and focused), a "Download a backup first" action, and the destructive button last. Used by
-// Settings and by the app's crash-recovery screen, so it never relies on the toast host or on the
-// training views (which may be what crashed).
+// Your data (P4 owns the full two-step flow of spec §4.8.4) and by the app's crash-recovery screen, so
+// it never relies on the toast host or on the training views (which may be what crashed).
 import type { JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import * as store from '../../state/store';
@@ -26,8 +26,8 @@ export function deleteSummary(s: DataSummary): string[] {
   return [
     'your accounts and profile',
     s.games > 0 ? `${plural(s.games, 'downloaded game')}` : '',
-    s.leaks > 0 ? `${plural(s.leaks, 'leak')} found by the analysis` : '',
-    s.reviews > 0 ? `your training history (${plural(s.reviews, 'position')} in training)` : 'your training history',
+    s.leaks > 0 ? `${plural(s.leaks, 'recurring mistake')} found by the analysis` : '',
+    s.reviews > 0 ? `your practice history (${plural(s.reviews, 'position')} in practice)` : 'your practice history',
     s.scouts > 0 ? `${plural(s.scouts, 'scouted player')} and their games` : '',
     'your settings',
   ].filter(Boolean);
@@ -42,14 +42,20 @@ function currentSummary(): DataSummary {
   };
 }
 
+/** The default after deleting: reload to `#/?deleted=1`, so every in-memory cache starts fresh. */
+export function reloadAfterDelete(): void {
+  location.hash = '#/?deleted=1';
+  location.reload();
+}
+
 export interface DeleteAllDataProps {
-  /** After the data was deleted (navigate home, or reload). */
-  onDeleted(): void;
-  /** Classes of the opening button, default 'btn btn-outline-danger'. */
+  /** After the data was deleted (default: reloadAfterDelete). */
+  onDeleted?(): void;
+  /** Classes of the opening button, default 'btn danger-outline'. */
   class?: string;
 }
 
-export function DeleteAllData({ onDeleted, class: cls = 'btn btn-outline-danger' }: DeleteAllDataProps): JSX.Element {
+export function DeleteAllData({ onDeleted = reloadAfterDelete, class: cls = 'btn danger-outline' }: DeleteAllDataProps): JSX.Element {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<'backup' | 'delete' | null>(null);
   const [status, setStatus] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null);
@@ -69,7 +75,7 @@ export function DeleteAllData({ onDeleted, class: cls = 'btn btn-outline-danger'
     try {
       const blob = await store.exportData();
       downloadBlob(blob, `chess-analyzer-backup-${isoDate(Date.now())}.json`);
-      setStatus({ tone: 'ok', text: 'Backup downloaded. Keep the file to restore everything later (Settings → Restore backup).' });
+      setStatus({ tone: 'ok', text: 'Backup downloaded. Keep the file to restore everything later (Your data → Restore backup).' });
     } catch (err) {
       const e = friendlyError(err);
       setStatus({ tone: 'error', text: `The backup couldn’t be made: ${e.text}` });
@@ -99,7 +105,7 @@ export function DeleteAllData({ onDeleted, class: cls = 'btn btn-outline-danger'
   return (
     <>
       <button type="button" class={cls} onClick={show} onKeyDown={blockKeyRepeat} aria-haspopup="dialog">
-        <Icon name="trash" size={18} /> Delete all data
+        <Icon name="trash" size={18} /> Delete all data…
       </button>
       <Modal
         open={open}
@@ -110,7 +116,7 @@ export function DeleteAllData({ onDeleted, class: cls = 'btn btn-outline-danger'
             <button type="button" class="btn" autoFocus onClick={close} onKeyDown={blockKeyRepeat} disabled={pending === 'delete'}>
               Cancel
             </button>
-            <button type="button" class="btn btn-danger" onClick={e => void confirm(e)} onKeyDown={blockKeyRepeat} disabled={pending !== null}>
+            <button type="button" class="btn danger" onClick={e => void confirm(e)} onKeyDown={blockKeyRepeat} disabled={pending !== null}>
               <Icon name="trash" size={18} /> {pending === 'delete' ? 'Deleting…' : 'Delete everything'}
             </button>
           </>
@@ -127,12 +133,12 @@ export function DeleteAllData({ onDeleted, class: cls = 'btn btn-outline-danger'
             <strong>It can’t be undone.</strong> Nothing is kept anywhere else, so a backup file is the only way to get it back.
           </p>
           <div>
-            <button type="button" class="btn btn-sm" onClick={() => void backup()} disabled={pending !== null}>
+            <button type="button" class="btn small" onClick={() => void backup()} disabled={pending !== null}>
               <Icon name="download" size={18} /> {pending === 'backup' ? 'Preparing…' : 'Download a backup first'}
             </button>
           </div>
           {status ? (
-            <p class={status.tone === 'error' ? 'field-error' : 'small muted'} role={status.tone === 'error' ? 'alert' : 'status'}>
+            <p class={status.tone === 'error' ? 'error' : 'note'} role={status.tone === 'error' ? 'alert' : 'status'}>
               {status.text}
             </p>
           ) : null}

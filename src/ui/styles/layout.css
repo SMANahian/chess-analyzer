@@ -1,37 +1,29 @@
-/* App shell: sticky header with nav (desktop), bottom tab bar (mobile), centred content column. */
+/* App shell (spec §3): the OpenMoves header with the tool tabs (the session topbar on train routes),
+   banners, the page column and the footer. Ported from OpenMoves src/styles.css:254–295, :660, :675
+   and src/pages/data.css:3–30. */
 .app {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
 
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
-  backdrop-filter: saturate(1.4) blur(10px);
-  -webkit-backdrop-filter: saturate(1.4) blur(10px);
-  border-bottom: 1px solid var(--border);
-}
-.app-header-inner {
+/* ── Header (§3.1) ───────────────────────────────────────────────────── */
+.app-head {
+  container: head / inline-size;
   display: flex;
   align-items: center;
-  gap: var(--s4);
-  max-width: var(--content-max);
-  height: var(--header-h);
-  margin: 0 auto;
-  padding: 0 var(--gutter);
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 1.5rem;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: var(--touch);
-  color: var(--text);
-  font-weight: 700;
-  font-size: 1.0625rem;
+  gap: 0.55rem;
+  color: inherit;
+  font-weight: 750;
+  font-size: 1.15rem;
   letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
@@ -39,229 +31,700 @@
 .brand:hover {
   text-decoration: none;
 }
+/* The brand needs 10.2rem on one line; only very large fonts on small phones (32 px at 320 px) go
+   below that, and then the name wraps instead of widening the page. */
+@container head (max-width: 10.3rem) {
+  .brand {
+    white-space: normal;
+  }
+}
 .brand-mark {
   width: 28px;
   height: 28px;
   border-radius: 7px;
 }
 
-.top-nav {
-  display: none;
-  align-items: center;
-  gap: 2px;
-}
-.top-nav-main {
-  flex: 1;
-}
-.top-nav-end {
-  flex: 0 0 auto;
-  margin-left: auto;
+/* The tool tray never scrolls: tabs don't wrap, so the tray changes shape instead (see the
+   container queries below). */
+.tabs {
   display: flex;
-  align-items: center;
-  gap: 2px;
+  gap: 0.25rem;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-2);
 }
-/* The secondary links live in the "More" sheet on phones. */
-.top-nav.top-nav-end {
-  display: none;
-}
-.nav-link {
-  position: relative;
+.tabs a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 var(--s3);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font-weight: 550;
-  font-size: 0.9375rem;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.35rem 1rem;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.92rem;
   text-decoration: none;
   white-space: nowrap;
 }
-.nav-link:hover {
-  color: var(--text);
-  background: var(--surface-2);
-  text-decoration: none;
-}
-.nav-link[aria-current='page'] {
+.tabs a:hover {
   color: var(--text);
 }
-.nav-link[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  left: var(--s3);
-  right: var(--s3);
-  bottom: -8px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
+.tabs a[aria-current='page'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
-.nav-badge {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-strong);
-  color: var(--accent-contrast);
-  font-size: var(--fs-xs);
+/* Due reviews on the Practice tab. */
+.tab-count {
+  min-width: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--theirs-soft);
+  color: var(--theirs);
+  font-size: 0.72rem;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 1.3rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.header-status {
-  margin-left: auto;
-}
-.header-status + .top-nav-end {
-  margin-left: var(--s2);
-}
-
-.app-main {
-  flex: 1;
-  width: 100%;
-  max-width: var(--content-max);
-  margin: 0 auto;
-  padding: var(--s5) var(--gutter) calc(var(--tabbar-h) + var(--s6) + env(safe-area-inset-bottom));
-}
-.app-main:focus {
-  outline: none;
-}
-
-.app-footer {
-  max-width: var(--content-max);
-  width: 100%;
-  margin: 0 auto;
-  padding: var(--s5) var(--gutter) calc(var(--tabbar-h) + var(--s5) + env(safe-area-inset-bottom));
-  color: var(--text-faint);
-  font-size: var(--fs-sm);
-  display: none;
-}
-
-/* Bottom tab bar (mobile). */
-.tab-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
-  backdrop-filter: saturate(1.4) blur(10px);
-  -webkit-backdrop-filter: saturate(1.4) blur(10px);
-  border-top: 1px solid var(--border);
-}
-.tab-item {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+/* The running job: a quiet chip. */
+.job-pill {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: var(--touch);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.6875rem;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.82rem;
   font-weight: 600;
-  letter-spacing: 0.01em;
   text-decoration: none;
-  cursor: pointer;
+  white-space: nowrap;
 }
-.tab-item:hover {
-  text-decoration: none;
+.job-pill:hover {
   color: var(--text);
+  text-decoration: none;
 }
-.tab-item[aria-current='page'] {
-  color: var(--accent);
+
+.data-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
 }
-.tab-item svg {
+.data-entry:hover,
+.data-entry[aria-current='page'] {
+  color: var(--text);
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
+/* ── Session topbar on train routes (§3.2) ───────────────────────────── */
+.app-head.topbar {
+  gap: 0.6rem 1rem;
+  padding: 0.6rem 1.25rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+@supports (backdrop-filter: blur(10px)) {
+  .app-head.topbar {
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+  }
+}
+@media (min-width: 921px) {
+  .app-head.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+  }
+}
+/* OpenMoves' topbar brand is .brand.small: 1rem text and a 24 px mark (OM:20, Trainer.tsx:172). */
+.app-head.topbar .brand {
+  font-size: 1rem;
+}
+.app-head.topbar .brand-mark {
   width: 24px;
   height: 24px;
 }
-.tab-item .nav-badge {
-  position: absolute;
-  top: 6px;
-  left: calc(50% + 6px);
-  min-width: 18px;
-  height: 18px;
-  line-height: 18px;
-  font-size: 0.6875rem;
+.session-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 1 1 auto;
 }
-
-/* Phones and small tablets: the bottom tab bar. Focused controls stay clear of it. */
-@media (max-width: 799px) {
-  html {
-    scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
+.session-spacer {
+  flex: 1;
+}
+.session-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 1170px) {
+  /* Icon only; the text stays as the link's accessible name. */
+  .topbar .data-entry-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .topbar .data-entry {
+    min-width: 2.4rem;
+    padding-inline: 0.45rem;
+    justify-content: center;
   }
 }
-
-/* The desktop header from 800px (below that its links do not fit next to the brand). */
-@media (min-width: 800px) {
-  .top-nav,
-  .top-nav.top-nav-end {
-    display: flex;
-  }
-  .tab-bar {
+@media (max-width: 1060px) {
+  .topbar .brand-name,
+  .topbar .sound-label {
     display: none;
   }
-  .app-main {
-    padding-top: var(--s6);
-    padding-bottom: var(--s6);
+  .topbar .tabs a {
+    padding-inline: 0.6rem;
   }
-  .app-footer {
-    display: block;
-    padding-bottom: var(--s6);
+  .app-head.topbar,
+  .session-controls {
+    gap: 0.6rem;
+  }
+}
+@media (max-width: 920px) {
+  .app-head.topbar {
+    justify-content: space-between;
+  }
+  .session-controls {
+    flex-basis: 100%;
   }
 }
 
-/* Minimal shell (onboarding): no tabs. */
-.app[data-shell='minimal'] .tab-bar {
-  display: none;
+/* ── Narrow header boxes and phones (§3.1) ───────────────────────────── */
+/* Measured with this CSS at the default font (scripts in the P1 notes; rem, so the thresholds follow
+   the browser font size; the 28 px brand mark and 14 px spinner make larger fonts need slightly less):
+   one row needs 44.36rem (brand 11.12, tray 23.67, Your data 6.57, two 1.5rem gaps), 46.8rem with a
+   "99+" due count. The job pill is 10–11.23rem with its label ("Downloading · 100%" is the widest),
+   2.33rem as a spinner and 5.15rem as a spinner with "100%".
+   Steps for the job pill: the label shows while the whole row fits (≤57.09rem, 59.54rem with the
+   count, so 60rem); then the pill drops its label and the row still fits down to 51.01rem
+   (53.45rem with the count); below that, two rows. */
+@container head (min-width: 51.21rem) and (max-width: 60rem) {
+  .app-head:not(.topbar):not(:has(.tab-count)) > .job-pill :is(.job-pill-label, .job-pill-sep) {
+    display: none;
+  }
 }
-.app[data-shell='minimal'] .app-main {
-  padding-bottom: var(--s6);
+@container head (min-width: 53.61rem) and (max-width: 60rem) {
+  .app-head:not(.topbar):has(.tab-count) > .job-pill :is(.job-pill-label, .job-pill-sep) {
+    display: none;
+  }
 }
-.app[data-shell='minimal'] .app-footer {
-  display: block;
-  padding-bottom: var(--s6);
+/* Two rows (brand, job and Your data; then the tools) whenever one row doesn't fit the header box:
+   every phone, and narrow desktop windows, where Your data would otherwise wrap onto a row of its own. */
+@container head (max-width: 44.6rem) {
+  .app-head:not(.topbar) > .tabs {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .app-head:not(.topbar) > .data-entry {
+    margin-left: auto;
+  }
+}
+@container head (max-width: 47rem) {
+  .app-head:not(.topbar):has(.tab-count) > .tabs {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .app-head:not(.topbar):has(.tab-count) > .data-entry {
+    margin-left: auto;
+  }
+}
+/* On two rows the job sits with Your data at the end of row 1. */
+@container head (max-width: 51.2rem) {
+  .app-head:not(.topbar):has(> .job-pill) > .tabs {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .app-head:not(.topbar):has(> .job-pill) > .job-pill {
+    margin-left: auto;
+  }
+}
+@container head (max-width: 53.6rem) {
+  .app-head:not(.topbar):has(> .job-pill):has(.tab-count) > .tabs {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .app-head:not(.topbar):has(> .job-pill):has(.tab-count) > .job-pill {
+    margin-left: auto;
+  }
+}
+.app-head:not(.topbar) > .job-pill + .data-entry {
+  margin-left: 0;
+}
+/* Row 1 with a job needs 31.92rem with the label (two 1.5rem gaps); below that the label goes (it
+   also goes below 671 px, as the spec asks). Phones use .75rem gaps, so row 1 with a "100%" pill
+   needs 24.04rem; below that Your data shows its icon only (20.17rem), then the pill its spinner
+   only (17.35rem). */
+@container head (max-width: 32rem) {
+  .app-head:not(.topbar) > .job-pill :is(.job-pill-label, .job-pill-sep) {
+    display: none;
+  }
+}
+@container head (max-width: 24.1rem) {
+  .app-head:not(.topbar):has(> .job-pill) > .data-entry .data-entry-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .app-head:not(.topbar):has(> .job-pill) > .data-entry {
+    min-width: 2.4rem;
+    padding-inline: 0.45rem;
+    justify-content: center;
+  }
+}
+@container head (max-width: 20.2rem) {
+  .app-head:not(.topbar) > .job-pill .num {
+    display: none;
+  }
+}
+/* The topbar with a job (one row needs 66.21rem with the small brand and a "Review" chip; the steps
+   below are its own):
+   - wider than 1170 px the pill keeps its label while the box is wider than 78.5rem (78.44rem needed);
+   - at 1061–1170 px, with the Your data icon only, the label stays hidden (it needs 74.26rem, which
+     only the top 20 px of the range have) and the "100%" needs 68.18rem (shown above 68.3rem);
+   - at 921–1060 px the brand and sound texts are gone and the label fits again (55.21rem);
+   - at 671–920 px the controls have their own row, so row 1 fits the label (37.5rem);
+   - on phones row 2 (chip, job, sound, Your data, End session) needs 24.6rem with "100%".
+   A longer chip ("Example · Review" adds 4.5rem) can wrap the session controls to a second row while a
+   job runs; nothing overflows. */
+@media (min-width: 1061px) {
+  @container head (max-width: 78.5rem) {
+    .app-head.topbar > .job-pill :is(.job-pill-label, .job-pill-sep) {
+      display: none;
+    }
+  }
+}
+@media (min-width: 1061px) and (max-width: 1170px) {
+  @container head (max-width: 68.3rem) {
+    .app-head.topbar > .job-pill .num {
+      display: none;
+    }
+  }
+}
+@media (max-width: 670px) {
+  @container head (max-width: 24.7rem) {
+    .app-head.topbar > .job-pill .num {
+      display: none;
+    }
+  }
+}
+@media (max-width: 670px) {
+  .app-head .job-pill-label,
+  .app-head .job-pill-sep {
+    display: none;
+  }
+  .app-head:not(.topbar) {
+    column-gap: 0.75rem;
+  }
+  /* The topbar: tabs on row 1 (no brand); chip, spacer, sound, Your data and End session on row 2. */
+  .app-head.topbar .brand {
+    display: none;
+  }
+  .app-head.topbar .tabs {
+    flex-basis: 100%;
+  }
+  .app-head.topbar .session-controls {
+    display: contents;
+  }
+  .app-head.topbar .session-chip {
+    order: 1;
+  }
+  .app-head.topbar .job-pill {
+    order: 2;
+  }
+  .app-head.topbar .session-spacer {
+    order: 3;
+  }
+  .app-head.topbar .sound-toggle {
+    order: 4;
+  }
+  .app-head.topbar .data-entry {
+    order: 5;
+    margin-left: 0;
+  }
+  .app-head.topbar .end-session {
+    order: 6;
+  }
+}
+@media (max-width: 560px) {
+  /* OpenMoves src/pages/games.css: the inline padding only, so the rows keep their 1rem above and
+     below as in OM:01-practice-empty.m. */
+  .app-head {
+    padding-inline: 0.85rem;
+  }
+  /* OpenMoves' phone topbar padding: keeps the trainer board high and the tray on one row. */
+  .app-head.topbar {
+    padding: 0.5rem 0.75rem;
+  }
+  .tabs a {
+    padding-inline: 0.65rem;
+  }
+}
+@media (max-width: 520px) {
+  .app-head .tabs a {
+    flex: 1 0 auto;
+    min-height: var(--touch);
+  }
+  /* Your data keeps OpenMoves' 2.25rem in the header (OM:01-practice-empty.m); in the topbar it
+     sits among the session buttons and takes their touch height (OM src/pages/data.css). */
+  .app-head .data-entry {
+    padding-inline: 0.5rem;
+  }
+  .app-head.topbar .data-entry {
+    min-height: var(--touch);
+  }
+  .app-head.topbar,
+  .session-controls {
+    gap: 0.35rem;
+  }
+}
+@media (max-width: 370px) {
+  .tabs a {
+    padding-inline: 0.45rem;
+  }
+}
+/* The tray becomes a 2×2 grid when one row might not fit the header box, and one column below 16.5rem.
+   Measured with this CSS (rem, so they follow the browser font size): the one-row tray is 23.67rem
+   with 1rem tab padding, 20.87rem with .65rem (≤560 px) and 19.27rem with .45rem (≤370 px); a "99+"
+   due count on Practice adds 2.44rem. The thresholds cover the count: 23.6rem (tray ≤23.31rem) and
+   22rem at ≤370 px (tray ≤21.71rem). Wider than 560 px the header box is always wider than 26.1rem.
+   Re-measured in P1 with browser font sizes set through Chrome's settings (CDP Page.setFontSizes) at
+   320, 360, 375, 390 and 414 px, without a count and with "6", "42" and "99+": 16 px: one row at 360,
+   390 and 414, 2×2 at 320 and 375 (371–379); 20 px: 2×2; 24 px: 2×2, except one column at 320 with any
+   count and at 360–390 with "99+"; 32 px: one column (2×2 in the topbar at 414 without a count).
+   Nothing scrolls sideways in any of them. */
+@media (min-width: 371px) {
+  @container head (max-width: 23.6rem) {
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+}
+@media (max-width: 370px) {
+  @container head (max-width: 22rem) {
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+}
+/* One column once two equal columns can't hold the widest tab. Two columns need (rem, measured with
+   this CSS; scripts in the P1 notes) 11.79 without a due count, 13.87 with a one-digit count, 14.53
+   with two digits and 15.46 with "99+" where tabs have .65rem padding (371–560 px), and .8rem less at
+   ≤370 px (.45rem padding). Each step adds .4rem for wider system fonts. So the 2×2 grid stays (a header
+   half as tall) at 390 px with a 24 px browser font, and at 320 px with a 20 px one. */
+@media (min-width: 371px) {
+  @container head (max-width: 12.2rem) {
+    .tabs {
+      grid-template-columns: 1fr;
+    }
+  }
+  @container head (max-width: 14.3rem) {
+    .tabs:has(.tab-count[data-size='s']) {
+      grid-template-columns: 1fr;
+    }
+  }
+  @container head (max-width: 14.9rem) {
+    .tabs:has(.tab-count[data-size='m']) {
+      grid-template-columns: 1fr;
+    }
+  }
+  @container head (max-width: 15.9rem) {
+    .tabs:has(.tab-count[data-size='l']) {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+@media (max-width: 370px) {
+  @container head (max-width: 11.4rem) {
+    .tabs {
+      grid-template-columns: 1fr;
+    }
+  }
+  @container head (max-width: 13.5rem) {
+    .tabs:has(.tab-count[data-size='s']) {
+      grid-template-columns: 1fr;
+    }
+  }
+  @container head (max-width: 14.1rem) {
+    .tabs:has(.tab-count[data-size='m']) {
+      grid-template-columns: 1fr;
+    }
+  }
+  @container head (max-width: 15.1rem) {
+    .tabs:has(.tab-count[data-size='l']) {
+      grid-template-columns: 1fr;
+    }
+  }
 }
 
-/* Page scaffolding shared by every page. */
-.page {
-  display: grid;
-  gap: var(--s5);
-  align-content: start;
+/* Forced colors (§8): the tray's fill and the current tab's raised look are gone, so the tray gets an
+   outline (no layout change) and the current place the system highlight. */
+@media (forced-colors: active) {
+  .tabs {
+    outline: 1px solid CanvasText;
+  }
+  .tabs a[aria-current='page'],
+  .data-entry[aria-current='page'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .job-pill,
+  .tab-count {
+    outline: 1px solid CanvasText;
+  }
+  .app-head.topbar {
+    border-bottom-color: CanvasText;
+  }
+  .page-note {
+    outline: 1px solid CanvasText;
+  }
+  .demo-banner,
+  .temporary-banner {
+    border-bottom: 1px solid CanvasText;
+  }
 }
-.page-head {
+
+/* ── Banners (§3.4) ──────────────────────────────────────────────────── */
+.demo-banner {
+  padding: 0.55rem 1rem;
+  background: var(--mine-soft);
+  color: var(--text);
+  font-size: 0.93rem;
+  text-align: center;
+}
+.demo-banner .btn {
+  margin-left: 0.5rem;
+  vertical-align: baseline;
+  /* With very large text on a phone the label wraps instead of widening the page. */
+  white-space: normal;
+}
+.temporary-banner {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--s3) var(--s4);
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.55rem 1rem;
+  background: var(--theirs-soft);
+  color: var(--theirs);
+  font-size: 0.93rem;
+}
+.fatal-body {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 62rem;
+}
+.fatal-actions {
+  display: flex;
   flex-wrap: wrap;
+  gap: 0.5rem;
 }
-.page-head h1 {
-  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+.fatal-close {
+  color: inherit;
 }
-.page-sub {
-  margin-top: 6px;
-  color: var(--text-muted);
-}
-.page-narrow {
+
+/* ── Page column (§3.6) ──────────────────────────────────────────────── */
+.start-main {
+  --page-max: 920px;
+  flex: 1;
   width: 100%;
-  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0 1.25rem 2rem;
+}
+.start-main:focus {
+  outline: none;
+}
+.start-main[data-page='leaks'],
+.start-main[data-page='scout'][data-id] {
+  --page-max: 1380px;
+}
+.start-main[data-page='openings'] {
+  --page-max: 1140px;
+}
+.start-main[data-page='data'],
+.start-main[data-page='about'] {
+  --page-max: 760px;
+}
+/* Page roots fill the column up to the page's width (zero specificity: a page class overrides it).
+   As in OpenMoves, --page-max is the column with its 1.25rem gutters (OM .start-main max-width: 920 px
+   gives 882.5 px of content), so the content is 2.5rem narrower. */
+:where(.start-main > *) {
+  width: 100%;
+  max-width: calc(var(--page-max) - 2.5rem);
   margin-inline: auto;
 }
 
-.loading-shell {
+.hero {
+  padding: 1.25rem 0 0;
+}
+.hero h1,
+.system-card h1 {
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+.hero h1 {
+  margin-bottom: 0.6rem;
+}
+.setup-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  padding-top: 0.75rem;
+}
+.setup-title {
+  flex: 1;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+}
+.setup-title h1 {
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.page-sub {
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+/* A one-off line from the previous page ("Session ended. 3 of 10 positions practiced."). */
+.page-note {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+/* ── System screens (§4.10; OM .loading-card) ────────────────────────── */
+.loading-card {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: flex-start;
+}
+.loading-card h2 {
+  font-size: 1.15rem;
+}
+/* System screens keep OpenMoves' 920 px column, also on the wide tool pages. */
+.system-card {
+  max-width: calc(min(var(--page-max), 920px) - 2.5rem);
+}
+.loading-card .error {
+  margin: 0;
+}
+.loading-card .progress {
+  width: 100%;
+}
+.system-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.loading-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+.page-loading {
   display: grid;
   place-items: center;
-  min-height: 50vh;
-  color: var(--text-muted);
-  gap: var(--s3);
+  min-height: 40vh;
+}
+
+/* ── Footer (§3.3) ───────────────────────────────────────────────────── */
+.footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  padding: 1.25rem;
+  color: var(--faint);
+  font-size: 0.87rem;
+}
+.footer a {
+  color: inherit;
+}
+.footer a[aria-current='page'] {
+  color: var(--text);
+}
+.footer summary {
+  cursor: pointer;
+}
+.footer details[open] {
+  flex-basis: 100%;
+  order: 1;
+  text-align: center;
+}
+.credits-list {
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.5rem;
+}
+.theme-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.theme-choice select {
+  padding: 0.15rem 0.35rem;
+  font-size: 0.85rem;
+}
+
+/* ── Recovery screen (app crash) ─────────────────────────────────────── */
+.recovery-card {
+  display: grid;
+  gap: 0.85rem;
+}
+.recovery-steps {
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1.25em;
+}
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }

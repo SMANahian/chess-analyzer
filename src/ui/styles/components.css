@@ -1,50 +1,11 @@
-/* Shared component styles (src/ui/components). */
-
-/* ── Card ────────────────────────────────────────────────────────────── */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--s5);
-  box-shadow: var(--shadow-1);
-}
-.card-tight {
-  padding: var(--s4);
-}
-.card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s3);
-  margin-bottom: var(--s4);
-  flex-wrap: wrap;
-}
-.card-head h2 {
-  font-size: var(--fs-lg);
-}
-.card-link {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.card-link:hover {
-  text-decoration: underline;
-}
-@media (max-width: 480px) {
-  .card {
-    padding: var(--s4);
-    border-radius: var(--radius);
-  }
-}
+/* Shared component styles (src/ui/components), in the OpenMoves look (spec §5.5). Base primitives
+   (.btn, .chip, .card, messages, form fields) live in base.css; the board in board.css. */
 
 /* ── Spinner ─────────────────────────────────────────────────────────── */
 .spinner {
   display: inline-flex;
-  color: var(--accent);
   flex-shrink: 0;
+  color: var(--accent);
 }
 .spinner svg {
   animation: spin 0.9s linear infinite;
@@ -55,371 +16,406 @@
   }
 }
 
-/* ── Pills (severity) ────────────────────────────────────────────────── */
-.pill {
-  --pill: var(--text-muted);
+/* ── Badges (OM :1048, :2466) ────────────────────────────────────────── */
+.badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 9px 0 7px;
-  border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in srgb, var(--pill) 45%, transparent);
-  background: color-mix(in srgb, var(--pill) 13%, transparent);
-  color: var(--pill);
-  font-size: 0.8125rem;
-  font-weight: 650;
-  line-height: 1;
-  white-space: nowrap;
-}
-.pill-glyph {
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.pill-inaccuracy {
-  --pill: var(--sev-inaccuracy);
-}
-.pill-mistake {
-  --pill: var(--sev-mistake);
-}
-.pill-blunder {
-  --pill: var(--sev-blunder);
-}
-.pill-book {
-  --pill: var(--sev-book);
-}
-.pill-borderline {
-  border-style: dashed;
-}
-.pill-note {
-  font-weight: 500;
-  opacity: 0.9;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
+  gap: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  font-weight: 550;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
+}
+.badge.reason-new {
+  background: var(--mine-soft);
+  color: var(--mine);
+}
+.badge.reason-due,
+.badge.sev-mistake {
+  background: var(--theirs-soft);
+  color: var(--theirs);
+}
+.badge.badge-danger,
+.badge.sev-blunder {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.badge.badge-good {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.badge.badge-outline,
+.badge.sev-borderline {
+  border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+  padding: calc(0.1rem - 1px) calc(0.5rem - 1px);
+  background: transparent;
+  color: var(--muted);
+}
+/* A compact severity glyph for a low-confidence verdict keeps its tone and gets a dashed edge. */
+.badge.is-borderline {
+  border: 1px dashed currentColor;
+  padding: calc(0.1rem - 1px) calc(0.5rem - 1px);
+}
+.badge-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.badge-glyph {
+  font-weight: 800;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ── Eval ────────────────────────────────────────────────────────────── */
-.eval {
+/* ── Evaluations ─────────────────────────────────────────────────────── */
+/* OM's .eval (:1417); ours is .eval-chip so it can't clash with EvalText's .eval-text. */
+.eval-chip {
+  display: inline-block;
+  min-width: 3.6rem;
+  padding: 0.12rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font: 650 0.82rem/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+.eval-chip.pending {
+  color: var(--faint);
+}
+.eval-chip.q-best {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.eval-chip.q-dubious {
+  border-color: transparent;
+  background: var(--theirs-soft);
+  color: var(--theirs);
+}
+.eval-chip.q-bad {
+  border-color: transparent;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.eval-text {
   font-variant-numeric: tabular-nums;
 }
-.eval-who {
-  color: var(--text-muted);
+.eval-who,
+.eval-words {
+  color: var(--muted);
 }
 .eval-after {
   font-weight: 650;
-}
-.eval-words {
-  color: var(--text-muted);
 }
 
 /* ── Empty state ─────────────────────────────────────────────────────── */
 .empty-state {
   display: grid;
   justify-items: center;
+  gap: 0.6rem;
+  padding: 2rem 1rem;
+  border: 2px dashed var(--surface-3);
+  border-radius: var(--radius);
   text-align: center;
-  gap: var(--s3);
-  padding: var(--s7) var(--s5);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
 }
 .empty-icon {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 3.25rem;
+  height: 3.25rem;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent);
 }
-.empty-success .empty-icon {
-  background: var(--good-soft);
-  color: var(--good);
-}
 .empty-title {
-  font-size: var(--fs-lg);
+  font-size: 1.1rem;
 }
 .empty-body {
   max-width: 52ch;
-  color: var(--text-muted);
+  color: var(--muted);
 }
 .empty-actions {
   display: flex;
-  gap: var(--s2);
   flex-wrap: wrap;
   justify-content: center;
-  margin-top: var(--s2);
+  gap: 0.5rem;
+  margin-top: 0.25rem;
 }
 
-/* ── Stats ───────────────────────────────────────────────────────────── */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s3);
+/* ── Skeleton ────────────────────────────────────────────────────────── */
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
 }
-@media (min-width: 900px) {
-  .stat-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.skeleton-round {
+  border-radius: 999px;
 }
-.stat {
+.skeleton-rows {
   display: grid;
   gap: 2px;
-  align-content: start;
-  padding: var(--s4);
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text);
-  text-decoration: none;
 }
-.stat-link:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-2);
-  text-decoration: none;
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 4rem;
+  padding: 0.5rem 0.75rem;
 }
-.stat-label {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  font-weight: 550;
+.skeleton-lines {
+  flex: 1;
+  display: grid;
+  gap: 0.5rem;
 }
-.stat-value {
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+.skeleton-board {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 4px;
 }
-.stat-detail {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-}
-.stat-good .stat-value {
-  color: var(--good);
-}
-.stat-warn .stat-value {
-  color: var(--warn);
-}
-.stat-danger .stat-value {
-  color: var(--danger);
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
 
-/* ── Tabs ────────────────────────────────────────────────────────────── */
-.tabs {
-  display: flex;
-  gap: var(--s1);
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tab {
-  position: relative;
+/* ── Score bar ───────────────────────────────────────────────────────── */
+.score-bar {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: var(--touch);
-  padding: 0 var(--s3);
-  border: 0;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
+  gap: 0.5rem;
 }
-.tab:hover {
-  color: var(--text);
+.score-num {
+  min-width: 3.2ch;
+  font-weight: 700;
+  text-align: right;
 }
-.tab[aria-selected='true'] {
-  color: var(--text);
+.score-track {
+  width: 4rem;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
 }
-.tab[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  left: var(--s2);
-  right: var(--s2);
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
+.score-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--faint);
+}
+.score-good .score-num {
+  color: var(--accent-strong);
+}
+.score-good .score-fill {
   background: var(--accent);
 }
-.tab-count {
-  min-width: 22px;
-  padding: 1px 6px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  font-size: var(--fs-xs);
-  text-align: center;
+.score-bad .score-num {
+  color: var(--danger);
 }
-/* A tablist that still scrolls (very narrow screens) fades out at the edge with more tabs. */
-.tabs.has-more-end {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-}
-.tabs.has-more-start {
-  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-}
-.tabs.has-more-start.has-more-end {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-}
-@media (max-width: 380px) {
-  .tab {
-    gap: 4px;
-    padding: 0 var(--s2);
-  }
-}
-.tab-panel:focus-visible {
-  outline-offset: 4px;
+.score-bad .score-fill {
+  background: var(--danger);
 }
 
-/* ── Modal / sheet ───────────────────────────────────────────────────── */
+/* ── Lines of moves (LineView) ───────────────────────────────────────── */
+.line {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 1px;
+  line-height: 1.8;
+}
+.line-ply {
+  display: inline-flex;
+  align-items: baseline;
+}
+.line-no {
+  margin: 0 1px 0 6px;
+  color: var(--faint);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.line-ply:first-child .line-no {
+  margin-left: 0;
+}
+.line-move {
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.line-move:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.line-move:disabled {
+  cursor: default;
+}
+.line-move[aria-current='step'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ── Game link ───────────────────────────────────────────────────────── */
+.game-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.game-link .icon {
+  opacity: 0.8;
+}
+
+/* ── Dialogs (OM .dialog :2939, .dialog.ask :3020); Modal uses the same look ── */
+.dialog,
 .modal {
-  width: min(560px, calc(100vw - 2 * var(--gutter)));
-  max-height: min(85dvh, 760px);
+  width: min(720px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: 14px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-dialog);
 }
+.dialog::backdrop,
 .modal::backdrop {
-  background: var(--overlay);
+  background: var(--backdrop);
 }
-.modal[open] {
-  animation: modal-in var(--dur) var(--ease);
-}
-@keyframes modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-}
+.dialog-inner,
 .modal-body {
-  display: grid;
-  gap: var(--s4);
-  padding: var(--s4) var(--s5) var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  max-height: calc(100dvh - 2rem);
+  padding: 1.1rem 1.25rem 1.25rem;
 }
+.dialog h2,
+.modal-title {
+  font-size: 1.2rem;
+}
+.dialog-foot,
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.dialog.ask {
+  width: min(480px, calc(100vw - 2rem));
+}
+.dialog.ask h2 {
+  font-size: 1.15rem;
+}
+.ask-body p {
+  color: var(--muted);
+}
+.ask-body p + p {
+  margin-top: 0.5rem;
+}
+.ask-body strong {
+  color: var(--text);
+  word-break: break-word;
+}
+.dialog-head,
 .modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s3);
-  margin-right: calc(-1 * var(--s2));
+  gap: 0.75rem;
 }
-.modal-head:has(.sr-only) {
+/* The ghost ✕ sits flush with the content's right edge. */
+.modal-head {
+  margin-right: -0.4rem;
+}
+/* A visually hidden title leaves only the close button: keep it on the right. */
+.modal-head:has(> .sr-only) {
   justify-content: flex-end;
 }
-.modal-title {
-  font-size: var(--fs-lg);
+.modal-content {
+  display: grid;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow: auto;
 }
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--s2);
-  flex-wrap: wrap;
-}
-@media (max-width: 767px) {
+/* Phones: sheets rise from the bottom and keep their actions visible. */
+@media (max-width: 720px) {
   .modal-sheet {
     width: 100vw;
     max-width: 100vw;
+    max-height: 88dvh;
     margin: auto 0 0;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     border-bottom: 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 14px 14px 0 0;
   }
-  .modal-sheet[open] {
-    animation: sheet-in 220ms var(--ease);
+  .modal-sheet .modal-body {
+    max-height: 88dvh;
+    padding-bottom: 0;
   }
-}
-@keyframes sheet-in {
-  from {
-    transform: translateY(100%);
+  .modal-sheet .modal-actions {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -1.25rem;
+    padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
   }
 }
 
-/* "More" sheet nav list */
-.menu-list {
-  display: grid;
-  gap: 2px;
-  list-style: none;
-}
-.menu-link {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 52px;
-  padding: 0 var(--s3);
-  border-radius: var(--radius);
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-}
-.menu-link:hover,
-.menu-link[aria-current='page'] {
-  background: var(--surface-2);
-  text-decoration: none;
-}
-.menu-link .icon:first-child {
-  color: var(--text-muted);
-}
-.menu-link .menu-chevron {
-  margin-left: auto;
-  color: var(--text-faint);
-}
-.menu-sub {
-  display: block;
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  font-weight: 450;
-}
-
-/* ── Toasts & banners ────────────────────────────────────────────────── */
+/* ── Toasts (spec §3.5) ──────────────────────────────────────────────── */
 .toast-region {
   position: fixed;
   left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--s3));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
   z-index: 40;
   display: grid;
-  gap: var(--s2);
-  width: min(560px, calc(100vw - 2 * var(--gutter)));
+  justify-items: center;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  transform: translateX(-50%);
   pointer-events: none;
 }
-@media (min-width: 800px) {
+@media (min-width: 721px) {
   .toast-region {
-    bottom: var(--s5);
+    left: 1.25rem;
+    bottom: 1.25rem;
+    justify-items: start;
+    transform: none;
   }
-}
-.app[data-shell='minimal'] .toast-region {
-  bottom: var(--s5);
 }
 .toast {
   display: flex;
   align-items: center;
-  gap: var(--s3);
-  padding: var(--s2) var(--s2) var(--s2) var(--s4);
-  min-height: 52px;
-  border-radius: var(--radius);
-  background: var(--surface-3);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-2);
+  gap: 0.6rem;
+  max-width: min(28rem, calc(100vw - 2rem));
+  min-height: 3rem;
+  padding: 0.45rem 0.45rem 0.45rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow), 0 8px 28px rgb(0 0 0 / 0.12);
   color: var(--text);
   pointer-events: auto;
-  animation: toast-in 200ms var(--ease);
+  animation: toast-in 0.2s ease-out;
 }
 @keyframes toast-in {
   from {
@@ -428,108 +424,66 @@
   }
 }
 .toast-icon {
+  flex: none;
   color: var(--accent);
 }
-.toast-success .toast-icon {
-  color: var(--good);
-}
 .toast-error {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
 }
 .toast-error .toast-icon {
   color: var(--danger);
 }
 .toast-text {
   flex: 1;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  padding: var(--s1) 0;
+  min-width: 0;
+  padding: 0.2rem 0;
+  font-size: 0.92rem;
 }
 .toast-action {
-  --btn-bg: transparent;
-  --btn-fg: var(--accent);
-  --btn-border: transparent;
+  color: var(--accent-strong);
 }
 
+/* ── Banner (layout over the .data-notice / .warn / .error-box tones) ── */
 .banner {
-  --tone: var(--accent);
-  --tone-soft: var(--accent-soft);
   display: flex;
-  gap: var(--s3);
   align-items: flex-start;
-  padding: var(--s4);
-  border-radius: var(--radius);
-  background: var(--tone-soft);
-  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
-}
-.banner-warn {
-  --tone: var(--warn);
-  --tone-soft: var(--warn-soft);
-}
-.banner-danger {
-  --tone: var(--danger);
-  --tone-soft: var(--danger-soft);
-}
-.banner-good {
-  --tone: var(--good);
-  --tone-soft: var(--good-soft);
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  font-weight: 400;
 }
 .banner-icon {
-  color: var(--tone);
+  flex: none;
   margin-top: 1px;
 }
 .banner-main {
   flex: 1;
   display: grid;
-  gap: var(--s1);
+  gap: 0.25rem;
   min-width: 0;
 }
 .banner-title {
   font-weight: 650;
 }
 .banner-text {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
+  color: var(--text);
+  font-size: 0.92rem;
 }
 .banner-actions {
   display: flex;
-  gap: var(--s2);
   flex-wrap: wrap;
-  margin-top: var(--s2);
+  gap: 0.5rem;
+  margin-top: 0.35rem;
 }
 .banner-close {
-  margin: calc(-1 * var(--s2)) calc(-1 * var(--s2)) 0 0;
+  margin: -0.35rem -0.4rem 0 0;
+  color: inherit;
 }
 
-/* ── Progress ────────────────────────────────────────────────────────── */
-.progress-card {
-  display: grid;
-  gap: var(--s3);
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
-}
-.progress-head {
-  display: flex;
-  gap: var(--s3);
-  align-items: flex-start;
-}
-.progress-head .spinner {
-  margin-top: 2px;
-}
-.progress-text {
-  flex: 1;
-  min-width: 0;
-}
-.progress-title {
-  font-size: var(--fs-md);
-  font-weight: 650;
-}
-.progress-cancel {
-  margin: -6px -8px 0 0;
-}
+/* ── Progress bars (OM :861) ─────────────────────────────────────────── */
 .progress {
   position: relative;
-  height: 8px;
-  border-radius: var(--radius-pill);
+  height: 6px;
+  border-radius: 999px;
   background: var(--surface-3);
   overflow: hidden;
 }
@@ -537,16 +491,20 @@
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 400ms var(--ease);
+  transition: width 0.25s;
 }
-.progress-indeterminate::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
+.progress.stacked {
+  display: flex;
+}
+.progress.stacked > .progress-fill {
+  border-radius: 0;
+}
+.progress.stacked > .progress-fill.due {
+  background: var(--theirs);
+}
+.progress.indeterminate > .progress-fill {
   width: 35%;
-  border-radius: inherit;
-  background: var(--accent);
-  animation: indeterminate 1.4s var(--ease) infinite;
+  animation: indeterminate 1.4s ease-in-out infinite;
 }
 @keyframes indeterminate {
   from {
@@ -557,133 +515,128 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .progress-indeterminate::after {
+  .progress.indeterminate > .progress-fill {
     width: 100%;
     opacity: 0.35;
+    animation: none;
   }
 }
-.progress-hint {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-}
-.progress-hint .icon {
-  margin-top: 2px;
-}
 
-.job-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.job-pill:hover {
-  text-decoration: none;
-}
-
-/* ── Leak rows (LeakRow) ─────────────────────────────────────────────── */
-.leak-list {
-  list-style: none;
+/* ── Job progress card ───────────────────────────────────────────────── */
+.progress-card {
   display: grid;
-  margin: 0 calc(-1 * var(--s3));
+  gap: 0.75rem;
 }
-.leak-row {
+.progress-head {
   display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 60px;
-  padding: var(--s2) var(--s3);
-  border-radius: var(--radius);
-  color: var(--text);
-  text-decoration: none;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
-.leak-row:hover {
-  background: var(--surface-2);
-  text-decoration: none;
+.progress-head .spinner {
+  margin-top: 0.2rem;
 }
-.leak-list li + li .leak-row {
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-}
-.leak-list li + li .leak-row:hover {
-  border-radius: var(--radius);
-  border-top-color: transparent;
-}
-.leak-main {
+.progress-text {
   flex: 1;
   min-width: 0;
-  display: grid;
-  gap: 2px;
 }
-.leak-title {
-  font-size: var(--fs-md);
+.progress-title {
+  font-size: 1.05rem;
 }
-.leak-title .move {
-  font-size: 1.0625rem;
+.progress-cancel {
+  margin: -0.3rem -0.4rem 0 0;
 }
-.leak-count {
-  color: var(--text-muted);
+/* Compact sits inside another card (Your games, a scouted player's games): an inset tray, not a card. */
+.progress-card.compact {
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  border-color: transparent;
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: none;
 }
-.leak-sub {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.progress-card.compact .progress-title {
+  font-size: 0.95rem;
 }
-.leak-chevron {
-  color: var(--text-faint);
+.job-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  font-size: 0.92rem;
 }
-/* ── Links ───────────────────────────────────────────────────────────── */
-.game-link {
+.job-step {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.4rem;
+  color: var(--muted);
 }
-.game-link .icon {
-  opacity: 0.8;
+.job-step-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  font-size: 0.8rem;
+}
+.job-step.is-done .job-step-mark {
+  color: var(--accent);
+}
+.job-step.is-current {
+  color: var(--text);
+  font-weight: 650;
+}
+.job-step.is-current .job-step-mark {
+  color: var(--mine);
+}
+.job-finished {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.job-finished-text {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.job-finished-title {
+  font-weight: 650;
+}
+.job-finished-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
 }
 
-/* ── Forms: segmented, switch, range, dropzone ───────────────────────── */
+/* ── Segmented (OM :886) ─────────────────────────────────────────────── */
 .segmented {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  min-width: 0;
-  display: grid;
-  gap: 6px;
 }
 .segmented-options {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: calc(var(--radius) + 2px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  justify-self: start;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 9px;
   background: var(--surface-2);
-  border: 1px solid var(--border);
 }
 .segmented-option {
   display: grid;
   align-content: center;
-  justify-items: center;
-  gap: 2px;
-  min-height: 40px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font-weight: 600;
+  gap: 1px;
+  min-height: 2rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 550;
   text-align: center;
   cursor: pointer;
-  transition: background-color var(--dur) var(--ease);
 }
 .segmented-option:hover {
   color: var(--text);
@@ -691,340 +644,611 @@
 .segmented-option.is-checked {
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-1), 0 0 0 1px var(--border-strong);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
 .segmented-option:has(:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 .segmented-hint {
-  font-size: var(--fs-xs);
-  font-weight: 450;
-  color: var(--text-muted);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+/* With hints (Depth): wide, each option shows its hint under the label; narrow (a filters column, a
+   phone), the plain tray with the chosen option's hint under it. */
+.segmented-hints {
+  container-type: inline-size;
+}
+.segmented-hints .segmented-options {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  justify-self: stretch;
 }
 .segmented-hints .segmented-option {
   justify-items: start;
+  padding: 0.5rem 0.75rem;
   text-align: left;
-  padding: 10px 12px;
 }
-@media (max-width: 600px) {
+.segmented-chosen-hint {
+  display: none;
+}
+@container (width < 34rem) {
   .segmented-hints .segmented-options {
-    grid-auto-flow: row;
+    display: flex;
+    justify-self: start;
+  }
+  .segmented-hints .segmented-option {
+    justify-items: center;
+    padding: 0.3rem 0.8rem;
+    text-align: center;
+  }
+  .segmented-hints .segmented-hint {
+    display: none;
+  }
+  .segmented-chosen-hint {
+    display: block;
   }
 }
 .segmented:disabled {
   opacity: 0.6;
 }
+@media (max-width: 520px) {
+  .segmented-option {
+    min-height: var(--touch);
+  }
+}
 
+/* ── Switch (OM :998), toggle rows, ranges, selects ──────────────────── */
+/* input.switch: base.css sizes every checkbox (input[type='checkbox']), so match its specificity. */
 .toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s4);
+  gap: 1rem;
 }
 .toggle-text {
   display: grid;
-  gap: 2px;
+  gap: 0.15rem;
 }
-.switch {
+input.switch {
   appearance: none;
   position: relative;
-  flex-shrink: 0;
-  width: 44px !important;
-  height: 26px !important;
-  border-radius: var(--radius-pill);
+  flex: none;
+  width: 2.15rem;
+  height: 1.25rem;
+  margin: 0;
+  border-radius: 999px;
   background: var(--surface-3);
-  border: 1px solid var(--border-strong);
   cursor: pointer;
-  transition: background-color var(--dur) var(--ease);
+  transition: background 0.15s;
 }
-.switch::after {
+input.switch::after {
   content: '';
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 20px;
-  height: 20px;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border-radius: 50%;
-  background: var(--text);
-  transition: transform var(--dur) var(--ease);
-}
-.switch:checked {
-  background: var(--accent-strong);
-  border-color: transparent;
-}
-.switch:checked::after {
-  transform: translateX(18px);
   background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
 }
-.switch:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+input.switch:checked {
+  background: var(--accent);
 }
-
+input.switch:checked::after {
+  transform: translateX(0.9rem);
+}
+input.switch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+@media (forced-colors: active) {
+  input.switch {
+    border: 1px solid CanvasText;
+  }
+  input.switch:checked {
+    background: Highlight;
+  }
+}
+/* OM .depth: the value in accent on the label's line, the slider under it. */
+.range-field input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 0.25rem 0 0.1rem;
+  cursor: pointer;
+}
 .range-value {
-  font-weight: 650;
-  color: var(--text);
+  min-width: 2.65rem;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: right;
+}
+/* OM .training-option: the label left, the select right (wrapping under it when narrow). */
+.choice-row {
+  display: grid;
+  gap: 0.3rem;
+}
+.choice-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.choice-line select {
+  max-width: 100%;
+  font-size: 0.9rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .choice-line select {
+    min-height: var(--touch);
+  }
+}
+/* Rows inside a group read lighter, as in OM's settings groups (.9rem, 450). */
+:is(.settings-group-body, .settings-advanced-body) :is(.choice-line, .toggle-text, .range-field .row-between) > .field-label {
+  font-size: 0.9rem;
+  font-weight: 450;
 }
 
-.dropzone {
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  transition:
-    border-color var(--dur) var(--ease),
-    background-color var(--dur) var(--ease);
+/* ── Disclosure groups (OM .training-groups :2565) ───────────────────── */
+details.settings-group,
+details.settings-advanced {
+  border-top: 1px solid var(--border);
 }
-.dropzone.is-over {
+details.settings-group > summary,
+details.settings-advanced > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.55rem;
+  padding: 0.5rem 0.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+details.settings-group > summary::-webkit-details-marker,
+details.settings-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+details.settings-group > summary::after,
+details.settings-advanced > summary::after {
+  content: '';
+  width: 0.42rem;
+  height: 0.42rem;
+  margin: 0 0.35rem 0.2rem;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+details.settings-group > summary:hover,
+details.settings-group[open] > summary,
+details.settings-advanced > summary:hover,
+details.settings-advanced[open] > summary {
+  color: var(--accent);
+}
+details.settings-group[open] > summary::after,
+details.settings-advanced[open] > summary::after {
+  margin-top: 0.35rem;
+  transform: rotate(225deg);
+}
+.settings-group-body,
+.settings-advanced-body {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0.2rem 0 0.9rem;
+}
+/* ▸ Analysis settings: OM's outer .training-groups disclosure (a rule above, the native triangle,
+   muted until open). */
+details.analysis-settings {
+  border-top: 1px solid var(--border);
+}
+details.analysis-settings > summary {
+  padding-top: 0.65rem;
+  color: var(--muted);
+  font-size: 0.93rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+details.analysis-settings > summary:hover,
+details.analysis-settings[open] > summary {
+  color: var(--accent-strong);
+}
+details.analysis-settings[open] > summary {
+  padding-bottom: 0.6rem;
+}
+@media (max-width: 520px) {
+  details.analysis-settings > summary {
+    min-height: var(--touch);
+    padding-bottom: 0.5rem;
+  }
+}
+.analysis-settings-body {
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 0.25rem;
+}
+.reanalyze {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+/* The status line is a live region from the start; it takes no room until it has something to say. */
+.reanalyze-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ── Drop zone (OM :521) ─────────────────────────────────────────────── */
+.dropzone {
+  border: 2px dashed var(--surface-3);
+  border-radius: 10px;
+  color: var(--muted);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.dropzone.is-over,
+.dropzone:has(.dropzone-button:hover:not(:disabled)) {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 .dropzone-button {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
   width: 100%;
-  padding: var(--s5) var(--s4);
+  padding: 1.75rem 1rem;
   border: 0;
   border-radius: inherit;
   background: none;
-  color: var(--text);
-  font: inherit;
+  color: inherit;
   text-align: center;
   cursor: pointer;
-}
-.dropzone-button:hover {
-  background: var(--surface-2);
 }
 .dropzone-button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
-.dropzone-icon {
-  color: var(--text-muted);
-  margin-bottom: 2px;
-}
 .dropzone-title {
-  font-weight: 600;
-}
-.dropzone-hint {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-}
-
-/* ── Move input ──────────────────────────────────────────────────────── */
-.move-input {
-  display: grid;
-  gap: 6px;
-}
-.move-input-row {
-  display: flex;
-  gap: var(--s2);
-}
-.move-input-row .input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* ── Board ───────────────────────────────────────────────────────────── */
-.board {
-  position: relative;
-  width: 100%;
-  container-type: inline-size;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.board-ground {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  touch-action: none;
-}
-.board .cg-wrap {
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  box-shadow: var(--shadow-1);
-}
-.board .cg-wrap .cg-shapes {
-  opacity: 0.85;
-}
-/* Coordinates inside the board edges (Lichess style), scaled to the board. */
-.board .cg-wrap coords {
-  font-family: var(--font);
-  font-weight: 700;
-  font-size: clamp(8px, 2.6cqi, 13px);
-  opacity: 1;
-  user-select: none;
-}
-.board .cg-wrap coords.ranks {
-  left: auto;
-  right: 3px;
-  top: 2px;
-  width: auto;
-  height: 100%;
-  align-items: flex-end;
-}
-.board .cg-wrap coords.ranks coord {
-  flex: 1 1 0;
-  transform: none;
-}
-.board .cg-wrap coords.files {
-  left: 4px;
-  bottom: 2px;
-  width: 100%;
-  height: auto;
-  text-align: left;
-  text-transform: none;
-  align-items: flex-end;
-}
-.board .cg-wrap coords.files coord {
-  flex: 1 1 0;
-}
-.board .cg-wrap square.last-move {
-  background-color: rgb(155 199 0 / 0.38);
-}
-
-.board-skip {
-  position: absolute;
-  inset: 0;
-  z-index: 15;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.board-skip-hit {
-  position: absolute;
-  inset: 0;
-}
-.board-skip-chip {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: var(--radius-pill);
-  background: rgb(20 19 17 / 0.82);
-  color: #fff;
-  font: inherit;
-  font-size: var(--fs-sm);
+  color: var(--text);
   font-weight: 650;
 }
-.board-skip:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+.dropzone-hint {
+  font-size: 0.88rem;
 }
 
-/* Promotion picker (over the board; pieces from chessground's piece CSS). */
-.promo.cg-wrap {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  width: auto;
-  height: auto;
-  background: rgb(10 10 10 / 0.5);
-  border-radius: var(--radius-sm);
+/* ── PGN import (PgnImport) ──────────────────────────────────────────── */
+.pgn-import {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  border-radius: 10px;
+  outline: 2px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 0.15s;
 }
-.promo-choice {
-  position: absolute;
-  width: 12.5%;
-  height: 12.5%;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, #e8e6e3 25%, #b0aca4 100%);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
-  cursor: pointer;
-  transition:
-    border-radius var(--dur) var(--ease),
-    background var(--dur) var(--ease);
+.pgn-import.is-over {
+  outline-color: var(--accent);
+  background: var(--accent-soft);
 }
-.promo-choice:hover,
-.promo-choice:focus-visible {
-  border-radius: 8%;
-  background: radial-gradient(circle, #fff 25%, #f0a64d 100%);
-}
-.promo-choice:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: -3px;
-}
-.promo.cg-wrap piece {
-  position: absolute;
-  inset: 8%;
-  width: 84%;
-  height: 84%;
-  pointer-events: none;
-}
-
-/* Legend under boards: "Best move · Your move" */
-.board-legend {
-  display: flex;
-  gap: var(--s4);
-  flex-wrap: wrap;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-.legend-item {
+.pgn-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.5rem;
+  color: var(--muted);
 }
-.legend-swatch {
-  width: 18px;
-  height: 4px;
-  border-radius: 2px;
-  background: currentColor;
-}
-.legend-best {
-  color: var(--move-best);
-}
-.legend-habit {
-  color: var(--move-habit);
-}
-.legend-item span:last-child {
-  color: var(--text-muted);
-}
-
-/* Fatal / crash panel */
-.fatal {
+.name-picker {
   display: grid;
-  gap: var(--s3);
-  margin-bottom: var(--s5);
+  gap: 0.9rem;
+  width: 100%;
 }
-.fatal pre {
+.name-picker fieldset {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
   margin: 0;
-  max-height: 160px;
-  overflow: auto;
-  padding: var(--s3);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  font-size: var(--fs-xs);
-  white-space: pre-wrap;
-  word-break: break-word;
+  padding: 0;
+  border: 0;
+}
+.name-picker legend {
+  margin-bottom: 0.3rem;
+  padding: 0;
+  font-weight: 650;
+}
+.name-option {
+  align-items: baseline;
+}
+.name-option-text {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.name-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+.name-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }
 
-/* ── Delete all data (dialog) and the crash-recovery screen ─────────── */
+/* ── Other ways to start (OM .alt-sources.import-choices :545) ───────── */
+/* Equal buttons in accent text: Connect's [Upload a PGN file] (PgnImport's own button) and
+   [Restore a backup]. */
+.import-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  font-size: 0.92rem;
+}
+.import-choices > * {
+  flex: 1 1 10rem;
+}
+.import-choices > .pgn-import {
+  justify-items: stretch;
+}
+/* The name picker replaces the row (spec §4.1): it takes the full width and the other choices step
+   aside until a file is imported or "Choose another file" brings the buttons back. */
+.import-choices > .pgn-import.is-picking {
+  flex-basis: 100%;
+  justify-items: start;
+}
+.import-choices:has(> .pgn-import.is-picking) > :not(.pgn-import) {
+  display: none;
+}
+.import-choices > .btn,
+.import-choices > .pgn-import > .btn {
+  color: var(--accent-strong);
+}
+.import-choices > .btn[aria-expanded='true'],
+.import-choices > .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ── Game rows (OM .game-rows / .game-row :2232–2262) ────────────────── */
+.game-rows {
+  max-height: min(42dvh, 24rem);
+  overflow: auto;
+  border-block: 1px solid var(--border);
+}
+.game-row {
+  width: 100%;
+  padding: 0.7rem 0.35rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.94rem;
+  text-align: left;
+}
+.game-row + .game-row {
+  border-top: 1px solid var(--border);
+}
+.game-row strong {
+  color: var(--accent-strong);
+}
+button.game-row {
+  cursor: pointer;
+  outline-offset: -2px;
+}
+button.game-row:hover {
+  background: var(--surface-2);
+}
+button.game-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+@media (max-width: 520px) {
+  button.game-row {
+    min-height: var(--touch);
+  }
+}
+@media (forced-colors: active) {
+  button.game-row[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* ── Learn / Quiz (OM src/practice/gameQuiz.css .game-mode) ─────────── */
+/* Radios in a tray: <div class="game-mode" role="radiogroup"><label><input type="radio"> Learn</label>…</div> */
+.game-mode {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 0.4rem;
+  padding: 0.2rem;
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+}
+.game-mode label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.45rem;
+  color: var(--muted);
+  font-weight: 550;
+  cursor: pointer;
+}
+.game-mode input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.game-mode label:has(:checked) {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--accent-strong);
+}
+.game-mode label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+
+/* ── Move input (OM MoveEntry, .analysis-move :1947) ─────────────────── */
+.move-input {
+  display: grid;
+  gap: 0.35rem;
+}
+.move-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.45rem;
+}
+.move-input .input {
+  background: var(--surface-2);
+}
+/* The legal-move suggestions (datalist) still open while typing or on ↓; Chrome's arrow is not in the OM look. */
+.move-input .input::-webkit-calendar-picker-indicator {
+  display: none !important; /* without !important Chrome keeps its arrow */
+}
+.move-input.compact .move-input-row:not(:has(.btn)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ── More menu (OM .repertoire-menu :393) ────────────────────────────── */
+.more-menu {
+  position: relative;
+}
+.more-trigger {
+  justify-content: center;
+  width: 2.8rem;
+  height: 2.6rem;
+  padding: 0;
+}
+.more-menu [role='menu'] {
+  position: absolute;
+  top: calc(100% + 0.2rem);
+  right: 0;
+  z-index: 5;
+  min-width: 10rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.45rem 0.8rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.menu-item:is(:hover, :focus) {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+.menu-item.danger-text {
+  color: var(--danger);
+}
+.menu-separator {
+  height: 1px;
+  margin: 0.3rem 0.2rem;
+  background: var(--border);
+}
+
+/* ── Keyboard shortcuts (ShortcutsDialog, Help) ──────────────────────── */
+.shortcuts-dialog {
+  display: grid;
+  gap: 1rem;
+}
+.shortcut-table {
+  display: grid;
+  gap: 1rem;
+}
+.shortcut-group h2,
+.shortcut-group h3 {
+  margin-bottom: 0.35rem;
+  font-size: 0.95rem;
+}
+.shortcut-group dl {
+  display: grid;
+  margin: 0;
+}
+.shortcut-row {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.92rem;
+}
+.shortcut-row dd {
+  margin: 0;
+}
+.shortcut-row.is-off dt {
+  opacity: 0.55;
+}
+.shortcut-keys {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* ── Backups: restore preview, delete all data ───────────────────────── */
+.restore-preview {
+  display: grid;
+  gap: 0.5rem;
+}
+.restore-preview ul,
 .delete-all-list {
   display: grid;
   gap: 2px;
-  margin: 0;
-  padding-left: 1.25em;
+  padding-left: 1.2rem;
+  list-style: disc;
+  overflow-wrap: anywhere;
 }
-.recovery-steps {
+
+/* ── Dev gallery (#/dev, development builds only) ────────────────────── */
+.dev-gallery {
   display: grid;
-  gap: var(--s2);
-  margin: 0;
-  padding-left: 1.25em;
+  gap: 1rem;
 }
-.recovery-actions {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2);
+.dev-gallery > section {
+  display: grid;
+  gap: 0.75rem;
 }
-.recovery pre {
-  overflow-x: auto;
-  white-space: pre-wrap;
+.dev-board {
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.dev-board-col {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+@media (max-width: 720px) {
+  .dev-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

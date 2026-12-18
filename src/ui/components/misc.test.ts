@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveTheme, isThemePref } from '../theme';
 import { friendlyError } from './errors';
-import { nextVisitState } from './visits';
 
 describe('resolveTheme', () => {
   it('follows the system only for "system"', () => {
@@ -14,20 +13,6 @@ describe('resolveTheme', () => {
     expect(isThemePref('dark')).toBe(true);
     expect(isThemePref('blue')).toBe(false);
     expect(isThemePref(null)).toBe(false);
-  });
-});
-
-describe('nextVisitState', () => {
-  const H = 60 * 60 * 1000;
-  it('starts with no previous visit', () => {
-    expect(nextVisitState(undefined, 1000)).toEqual({ previous: 0, current: 1000 });
-  });
-  it('keeps the comparison point during one session', () => {
-    const s = { previous: 10, current: 100 * H };
-    expect(nextVisitState(s, 100 * H + 2 * H)).toBe(s);
-  });
-  it('moves the comparison point on a new visit', () => {
-    expect(nextVisitState({ previous: 10, current: 100 * H }, 120 * H)).toEqual({ previous: 100 * H, current: 120 * H });
   });
 });
 
@@ -56,9 +41,9 @@ describe('friendlyError', () => {
   });
 });
 
-describe('About: licences shipped with the build', () => {
+describe('siteInfo: licences shipped with the build', () => {
   it('links relative to the app base, so they resolve under any sub-path', async () => {
-    const { ENGINE_LICENSE, SHIPPED_LICENSES, shippedUrl } = await import('../pages/About');
+    const { ENGINE_LICENSE, SHIPPED_LICENSES, shippedUrl } = await import('./siteInfo');
     expect(shippedUrl(SHIPPED_LICENSES, './')).toBe('./THIRD-PARTY-LICENSES.md');
     expect(shippedUrl(ENGINE_LICENSE, '/chess-analyzer/')).toBe('/chess-analyzer/engine/COPYING.txt');
     expect(shippedUrl(ENGINE_LICENSE, '/chess-analyzer')).toBe('/chess-analyzer/engine/COPYING.txt');

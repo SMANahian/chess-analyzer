@@ -7,7 +7,7 @@ export type ResolvedTheme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'ca:theme';
 /** Browser chrome colour per theme (matches --bg in styles/tokens.css). */
-export const THEME_COLORS: Readonly<Record<ResolvedTheme, string>> = { dark: '#161512', light: '#f6f5f2' };
+export const THEME_COLORS: Readonly<Record<ResolvedTheme, string>> = { dark: '#161512', light: '#f5f4f0' };
 
 /** Dark unless the preference or the system says light. */
 export function resolveTheme(pref: ThemePref, systemPrefersLight: boolean): ResolvedTheme {
