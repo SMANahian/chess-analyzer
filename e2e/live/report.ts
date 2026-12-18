@@ -130,11 +130,41 @@ export interface LiveSummary {
 
 const RATE_LIMITED = /\b429\b|rate.?limit|slow down|too many/i;
 
-/** CORS or network failures, unknown accounts and unparseable bodies fail; rate limits and 5xx only warn. */
+/**
+ * The page could not read the response because Cloudflare challenged the headless browser (its User-Agent),
+ * while a plain client got a 2xx with an Access-Control-Allow-Origin header: the site screens this runner,
+ * and its API and CORS work. Chess.com does this to GitHub-hosted runners.
+ */
+export function challengedByCloudflare(p: ProbeResult): boolean {
+  const asBrowser = p.outside?.find(o => o.sentAs === 'browser UA');
+  const asTool = p.outside?.find(o => o.sentAs === 'tool UA');
+  return (
+    !p.readable &&
+    asBrowser !== undefined &&
+    asBrowser.cfMitigated !== null &&
+    asTool !== undefined &&
+    asTool.status !== null &&
+    asTool.status >= 200 &&
+    asTool.status < 300 &&
+    asTool.allowOrigin !== null
+  );
+}
+
+/**
+ * CORS or network failures, unknown accounts and unparseable bodies fail; rate limits, 5xx and a Cloudflare
+ * challenge of the headless browser (see challengedByCloudflare) only warn.
+ */
 export function probeProblems(probes: readonly ProbeResult[]): Problems {
   const out: Problems = { failures: [], warnings: [] };
   for (const p of probes) {
-    if (!p.readable) {
+    if (challengedByCloudflare(p)) {
+      const asBrowser = p.outside!.find(o => o.sentAs === 'browser UA')!;
+      const asTool = p.outside!.find(o => o.sentAs === 'tool UA')!;
+      out.warnings.push(
+        `${p.name}: Cloudflare challenged this runner's headless browser (HTTP ${asBrowser.status ?? '–'}, cf-mitigated ${asBrowser.cfMitigated}); ` +
+          `a plain client gets HTTP ${asTool.status} with Access-Control-Allow-Origin ${asTool.allowOrigin}, so the API and CORS work (not an app error)`,
+      );
+    } else if (!p.readable) {
       const why = p.status === null ? 'network error' : `HTTP ${p.status}, Access-Control-Allow-Origin ${p.allowOrigin ?? 'missing'}`;
       const net = p.netError ? ` [${p.netError}]` : '';
       const outside = p.outside?.length ? `. Outside the browser: ${p.outside.map(outsideText).join('; ')}` : '';

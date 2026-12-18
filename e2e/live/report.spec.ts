@@ -95,6 +95,28 @@ test.describe('probeProblems', () => {
     expect(failure).toContain('Outside the browser: browser UA: HTTP 403, Allow-Origin missing, cf-mitigated challenge; tool UA: no response (TimeoutError)');
   });
 
+  test('a Cloudflare challenge of the headless browser only warns when a plain client gets the API with CORS', () => {
+    const challenged: ServerProbe = { sentAs: 'browser UA', status: 403, allowOrigin: null, contentType: 'text/html', cfMitigated: 'challenge', server: 'cloudflare', excerpt: 'Just a moment...' };
+    const plain: ServerProbe = { sentAs: 'tool UA', status: 200, allowOrigin: '*', contentType: 'application/json', cfMitigated: null, server: 'cloudflare', excerpt: null };
+    const blocked = { readable: false, ok: false, status: null, error: 'TypeError: Failed to fetch' };
+    const ok = probeProblems([probe({ name: 'Chess.com player', ...blocked, outside: [challenged, plain] })]);
+    expect(ok.failures).toEqual([]);
+    expect(ok.warnings).toEqual([
+      "Chess.com player: Cloudflare challenged this runner's headless browser (HTTP 403, cf-mitigated challenge); a plain client gets HTTP 200 with Access-Control-Allow-Origin *, so the API and CORS work (not an app error)",
+    ]);
+    // Anything short of that stays a failure: no challenge marker, a plain client refused too, or no CORS header for it.
+    const failing = [
+      [{ ...challenged, cfMitigated: null }, plain],
+      [challenged, { ...plain, status: 403 }],
+      [challenged, { ...plain, allowOrigin: null }],
+      [challenged],
+    ];
+    for (const outside of failing) {
+      expect(probeProblems([probe({ ...blocked, outside })]).failures).toHaveLength(1);
+    }
+    expect(probeProblems([probe({ ...blocked })]).failures).toHaveLength(1);
+  });
+
   test('rate limits and server errors only warn; unknown accounts and bad JSON fail', () => {
     const result = probeProblems([
       probe({ name: 'a', status: 429, ok: false }),
