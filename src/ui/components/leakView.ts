@@ -17,7 +17,7 @@ import {
   type ViewMistake,
 } from '../../core/types';
 import { scoreForColor } from '../../core/winrate';
-import { ELLIPSIS, colorName, evalWords, isoDate, moveLabel, sideToMove, speedName } from './format';
+import { ELLIPSIS, colorName, evalWords, localDate, moveLabel, sideToMove, speedName } from './format';
 import type { Cursor } from './LineView';
 import { SEVERITY_GLYPH } from './SeverityPill';
 
@@ -81,12 +81,12 @@ export function outcomeBadge(m: Pick<Mistake, 'lastOutcome' | 'fixedStreak'>): B
 /**
  * The status shown on a row of the Mastered / My repertoire / Snoozed bucket: "Mastered 2026-12-03",
  * "My repertoire" ("Ignored" for an older status set without that reason), "Until 2027-01-16". Dates
- * are ISO, like "Last played 2026-09-30" next to them.
+ * are the local day as YYYY-MM-DD, like "Last played 2026-09-30" next to them.
  */
 export function statusBadge(m: Pick<Mistake, 'snoozedUntil' | 'ignoreReason' | 'updatedAt'>, tab: Exclude<LeakTab, 'active'>): Badge {
-  if (tab === 'snoozed') return { tone: 'neutral', text: `Until ${isoDate(m.snoozedUntil ?? 0)}` };
+  if (tab === 'snoozed') return { tone: 'neutral', text: `Until ${localDate(m.snoozedUntil ?? 0)}` };
   if (tab === 'ignored') return { tone: 'neutral', text: m.ignoreReason === 'other' ? 'Ignored' : 'My repertoire' };
-  return { tone: 'good', text: `Mastered ${isoDate(m.updatedAt)}` };
+  return { tone: 'good', text: `Mastered ${localDate(m.updatedAt)}` };
 }
 
 /** How the game stands from the user's side, as a clause: "you are clearly worse", "the game is about equal". */

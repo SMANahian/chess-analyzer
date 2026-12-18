@@ -12,7 +12,7 @@ import {
   type ViewFilters,
   type ViewMistake,
 } from '../../core/types';
-import { colorName, formatCount, formatPercent, isoDate, moveLabel, plural, relativeTime, shortLine } from '../components/format';
+import { colorName, formatCount, formatPercent, localDate, moveLabel, plural, relativeTime, shortLine } from '../components/format';
 import { groupByParent, habitLabel, lineText, punishmentOf, statusBadge, tabList, viewOfMistake, type LeakTab } from '../components/leakView';
 import type { NextTargetKind } from '../components/NextButton';
 import { SEVERITY_WORD } from '../components/SeverityPill';
@@ -139,7 +139,7 @@ export function rowLine2(row: RankRow, tab: LeakTab): Line2Part[] {
   const { m, parent } = row;
   const parts: Line2Part[] = [];
   if (parent) parts.push({ text: `after ${habitLabel(parent)}` });
-  parts.push({ text: `Last played ${isoDate(m.lastPlayedAt)}` });
+  parts.push({ text: `Last played ${localDate(m.lastPlayedAt)}` });
   if (tab !== 'active') parts.push({ text: statusBadge(m, tab).text, tone: tab === 'mastered' ? 'good' : 'neutral' });
   else if (m.lastOutcome === 'fixed') parts.push({ text: 'Fixed ✓', tone: 'good' });
   return parts;
@@ -266,7 +266,7 @@ export const EMPTY_BUCKET: Readonly<Record<Exclude<LeakTab, 'active'>, string>> 
 export function statusBanner(m: Pick<Mistake, 'status' | 'ignoreReason' | 'snoozedUntil' | 'dormant'>, now: number): string | null {
   if (m.status === 'mastered') return 'Mastered';
   if (m.status === 'ignored') return m.ignoreReason === 'other' ? 'Ignored' : 'My repertoire';
-  if (m.snoozedUntil !== undefined && m.snoozedUntil > now) return `Snoozed until ${isoDate(m.snoozedUntil)}`;
+  if (m.snoozedUntil !== undefined && m.snoozedUntil > now) return `Snoozed until ${localDate(m.snoozedUntil)}`;
   if (m.dormant) return 'No longer flagged';
   return null;
 }

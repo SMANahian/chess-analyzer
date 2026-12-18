@@ -39,6 +39,18 @@ import { moveLabel } from './format';
 const NOW = Date.UTC(2026, 9, 8, 12);
 const DAY = 86_400_000;
 
+/** Runs `fn` with the process in time zone `tz` (Node applies a change of TZ at once). */
+function inZone(tz: string, fn: () => void): void {
+  const before = process.env.TZ;
+  process.env.TZ = tz;
+  try {
+    fn();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
+
 /** Two Knights: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 — Black to move; habit 5…Nxd5?, best 5…Na5. */
 const PATH = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'f3g5', 'd7d5', 'e4d5'];
 const FEN = PATH.reduce((fen, uci) => playUci(fen, uci)!, START_FEN);
@@ -132,11 +144,22 @@ describe('copy', () => {
     for (const t of texts) expect(t.toLowerCase()).not.toContain('leak');
   });
   it('badges the status of a mistake in the other buckets, with ISO dates like “Last played” beside it', () => {
-    expect(statusBadge(mistake({ updatedAt: Date.UTC(2026, 11, 3, 12) }), 'mastered')).toEqual({ tone: 'good', text: 'Mastered 2026-12-03' });
+    expect(statusBadge(mistake({ updatedAt: new Date(2026, 11, 3, 12).getTime() }), 'mastered')).toEqual({ tone: 'good', text: 'Mastered 2026-12-03' });
     expect(statusBadge(mistake({ status: 'ignored', ignoreReason: 'repertoire' }), 'ignored')).toEqual({ tone: 'neutral', text: 'My repertoire' });
     expect(statusBadge(mistake({ status: 'ignored' }), 'ignored').text).toBe('My repertoire');
     expect(statusBadge(mistake({ status: 'ignored', ignoreReason: 'other' }), 'ignored').text).toBe('Ignored');
-    expect(statusBadge(mistake({ snoozedUntil: Date.UTC(2027, 0, 16, 12) }), 'snoozed')).toEqual({ tone: 'neutral', text: 'Until 2027-01-16' });
+    expect(statusBadge(mistake({ snoozedUntil: new Date(2027, 0, 16, 12).getTime() }), 'snoozed')).toEqual({ tone: 'neutral', text: 'Until 2027-01-16' });
+  });
+  it('dates the status by the local day, the day the store counts in', () => {
+    // Mastered, or snoozed for 30 days, at 20:30 on Dec 18 in New York (already Dec 19 in UTC) and at
+    // 07:00 on Dec 18 in Tokyo (still Dec 17 in UTC): the snooze ends on Jan 17, local time.
+    for (const [zone, hour, minute] of [['America/New_York', 20, 30], ['Asia/Tokyo', 7, 0]] as const) {
+      inZone(zone, () => {
+        const at = new Date(2026, 11, 18, hour, minute).getTime();
+        expect(statusBadge(mistake({ updatedAt: at }), 'mastered').text).toBe('Mastered 2026-12-18');
+        expect(statusBadge(mistake({ snoozedUntil: at + 30 * DAY }), 'snoozed').text).toBe('Until 2027-01-17');
+      });
+    }
   });
   it('badges the last real-game outcome', () => {
     expect(outcomeBadge(mistake())).toEqual({ tone: 'warn', text: 'Still playing it' });

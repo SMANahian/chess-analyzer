@@ -14,6 +14,7 @@ import { changeStatus, type StatusAction } from '../components/leakActions';
 import { tabOf, type LeakTab } from '../components/leakView';
 import { useLineCursor } from '../components/LineView';
 import { nextTargetKind } from '../components/NextButton';
+import { JobSurfaceShown } from '../components/notices';
 import { useBoardSound } from '../sound';
 import { BoardColumn } from './BoardColumn';
 import { boardModelOf, type BoardModel, type Subject } from './boardModel';
@@ -298,7 +299,8 @@ export function MistakeWorkspace(props: MistakeWorkspaceProps): JSX.Element {
           hidden={filtersHidden}
           tabIndex={-1}
         >
-          {filters}
+          {/* Hidden, its job card shows nothing: the notice it would stand for stays a toast. */}
+          <JobSurfaceShown.Provider value={!filtersHidden}>{filters}</JobSurfaceShown.Provider>
         </aside>
       ) : null}
       <div class="review-main">

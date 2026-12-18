@@ -1,10 +1,11 @@
 // Job-notice deduplication. Every mounted ProgressCard registers the state it shows; the
 // toast host drops a job notice only when a card of the same profile already shows that exact state.
 import { signal, type ReadonlySignal } from '@preact/signals';
-import { useLayoutEffect } from 'preact/hooks';
+import { createContext } from 'preact';
+import { useContext, useLayoutEffect } from 'preact/hooks';
 import type { Notice } from '../../state/store';
 
-/** What one mounted ProgressCard shows: its finishedState key, or 'other-tab'. */
+/** What one mounted ProgressCard shows: its finishedState key, 'other-tab' or PAUSE_KEY. */
 export interface JobSurface {
   profileId: string;
   key: string;
@@ -25,15 +26,23 @@ export function registerJobSurface(surface: JobSurface): () => void {
 }
 
 /**
- * Keeps `key` registered for `profileId` while the component shows it (null or no profile: nothing).
- * A layout effect: the surface registers in the same commit that renders it, so a toast the store raises
- * in the same tick (other-tab, a failed update) is dropped before it is painted or announced.
+ * False under a part of the page that stays mounted while hidden (the filters column after Hide
+ * filters): a card there shows nothing, so it registers nothing and the notice still shows as a toast.
+ */
+export const JobSurfaceShown = createContext(true);
+
+/**
+ * Keeps `key` registered for `profileId` while the component shows it (null, no profile or hidden
+ * under JobSurfaceShown: nothing). A layout effect: the surface registers in the same commit that
+ * renders it, so a toast the store raises in the same tick (other-tab, a failed update) is dropped
+ * before it is painted or announced.
  */
 export function useJobSurface(profileId: string | undefined, key: string | null): void {
+  const shown = useContext(JobSurfaceShown);
   useLayoutEffect(() => {
-    if (profileId === undefined || key === null) return;
+    if (!shown || profileId === undefined || key === null) return;
     return registerJobSurface({ profileId, key });
-  }, [profileId, key]);
+  }, [shown, profileId, key]);
 }
 
 /**

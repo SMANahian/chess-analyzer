@@ -5,7 +5,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { filterOccurrences } from '../../core/filters';
 import type { Mistake, Occurrence, StoredGame, ViewFilters } from '../../core/types';
-import { formatPercent, gameUrl, isoDate, moveLabel, parseGameKey, plural, speedName } from '../components/format';
+import { formatPercent, gameUrl, localDate, moveLabel, parseGameKey, plural, speedName } from '../components/format';
 import { GameLink } from '../components/GameLink';
 import { scoreSplit, type ScorePart } from '../components/leakView';
 
@@ -63,7 +63,7 @@ export function GamesCard({ scout, m, filters, games }: GamesCardProps): JSX.Ele
             return (
               <li key={o.g}>
                 <span class="game-when">
-                  {isoDate(o.t)} · {speedName(o.s)}
+                  {localDate(o.t)} · {speedName(o.s)}
                   {game ? ` · vs ${game.opponent}` : ''} · <span class="game-result">{RESULT[o.o]}</span>
                 </span>
                 <span class="game-played">

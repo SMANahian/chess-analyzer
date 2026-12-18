@@ -80,7 +80,7 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
 | `MoveInput.tsx` | `MoveInput({ …, compact? })` (Play stays enabled; empty submit focuses the field) | P1 | frozen |
 | `NextButton.tsx` | `NextButton(props)`, `nextKeyDecision(d)`, `nextTargetKind`, `keyAllowedFor`, `guardHeldKey` | P1 | frozen |
 | `Notice.tsx` | `NoticeHost({ children? })`, `Banner(props)`, `ToastView(props)`, `UpdatePrompt()` (the shell renders it inside `NoticeHost`) | P1 | frozen |
-| `notices.ts` | `jobSurfaces`, `registerJobSurface`, `useJobSurface`, `noticeCoveredBy` | P1 | frozen |
+| `notices.ts` | `jobSurfaces`, `registerJobSurface`, `useJobSurface`, `noticeCoveredBy`, `JobSurfaceShown` (false under a mounted but hidden part of the page: its cards register nothing) | P1 | frozen |
 | `PgnImport.tsx` | `PgnImport({ id, title?, headingLevel?, class?, onImported? })`, `requestPgnImport`, `PGN_ACCEPT`, `isPgnFile` (drops accept only what the picker offers) | P1 | frozen |
 | `Progress.tsx` | `ProgressBar({ value, max, label, class? })`, `LearnBar({ upToDate, due, total })` | P1 | frozen |
 | `ProgressCard.tsx` | `ProgressCard({ showFinished?, profileId?, compact?, firstRun? })`, `JobStatusPill`, `JobAnnouncer`, `jobView` (`JobView` gained optional `paused`, `retry`), `otherTabJobShown` (a card shows another tab’s job only for that job’s profile) | P1 | frozen |

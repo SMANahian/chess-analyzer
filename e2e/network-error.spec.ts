@@ -2,7 +2,7 @@
 // offers the PGN upload instead of creating a profile without games. When only the game export fails,
 // the overview says so once (never "no mistakes", and no second copy as a toast) and leads to the PGN
 // upload in Mistakes › Your games. With a second account that works, the error still shows as a toast.
-// A rate limit on the export shows as the job card's pause, once.
+// A rate limit on the export shows as the job card's pause, once (a toast while that card is hidden).
 import { chooseFile, dbAll, expect, onboard, seenElements, test, waitForAnalysis, watchElements } from './support/app';
 import { fixturePath, manifest } from './support/fixtures';
 
@@ -97,5 +97,24 @@ test.describe('Lichess game export rate-limited', () => {
     await expect(page.locator('.toast')).toHaveCount(0);
     expect(await seenElements(page, '.toast')).toEqual([]);
     await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('with the Mistakes filters hidden, the card there shows nothing, so the pause shows as a toast', async ({ page }) => {
+    await onboard(page, { lichess: manifest.lichess.hero });
+    await expect(page.locator('.progress-card .progress-title')).toHaveText('Lichess asked us to pause', { timeout: 30_000 });
+    await page.goto('/#/leaks');
+    await page.getByRole('button', { name: 'Hide filters' }).click();
+    // Nothing is synced yet, so opening the app again syncs again: the pause comes back with the column hidden.
+    await page.reload();
+    const column = page.locator('#review-filters');
+    await expect(column.locator('.progress-title')).toHaveText('Lichess asked us to pause', { timeout: 30_000 });
+    await expect(column).toBeHidden();
+    // That card is not on screen, so it does not stand in for the notice (which stays until dismissed).
+    const toast = page.locator('.toast').filter({ hasText: 'Lichess asked us to slow down' });
+    await expect(toast).toBeVisible();
+    // Shown again, the column's card says it, and the toast goes (as on the overview).
+    await page.getByRole('button', { name: 'Show filters' }).click();
+    await expect(column.locator('.progress-title')).toBeVisible();
+    await expect(toast).toHaveCount(0);
   });
 });

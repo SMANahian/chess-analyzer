@@ -759,6 +759,8 @@ notice as a duplicate:
 - a partial analysis (`analysisProgress` of that profile ends `done` with an `error`): `` `d${startedAt}` ``;
 - another tab busy: `'other-tab'`.
 
+The UI drops such a notice only while that card is on screen: a card in the hidden filters column (Hide
+filters) registers nothing, so the notice still shows as a toast.
 A sync that ends `done` with some accounts failing, or fails with two or more errors, gets no `dedupeKey`.
 Other notices (PGN import summary, backup restored, deep links, account checks, other errors) have no topic.
 A file import while another tab holds the job lock is not dropped: it rejects with "Busy in another tab; try

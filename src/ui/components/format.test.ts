@@ -7,6 +7,8 @@ import {
   formatEta,
   formatPercent,
   gameUrl,
+  isoDate,
+  localDate,
   moveLabel,
   parseGameKey,
   plural,
@@ -137,6 +139,37 @@ describe('game links', () => {
       'https://www.chess.com/game/daily/9',
     );
     expect(gameUrl({ platform: 'pgn', sourceId: '0123456789abcdef' })).toBeUndefined();
+  });
+});
+
+/** Runs `fn` with the process in time zone `tz` (Node applies a change of TZ at once). */
+function inZone(tz: string, fn: () => void): void {
+  const before = process.env.TZ;
+  process.env.TZ = tz;
+  try {
+    fn();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
+
+describe('dates', () => {
+  it('shows the local day, where file names keep the UTC one', () => {
+    // 20:30 on Dec 18 in New York is Dec 19 in UTC; 07:00 on Dec 18 in Tokyo is still Dec 17 in UTC.
+    const evening = Date.UTC(2026, 11, 19, 1, 30);
+    const morning = Date.UTC(2026, 11, 17, 22);
+    inZone('America/New_York', () => {
+      expect(new Date(evening).getHours()).toBe(20);
+      expect(localDate(evening)).toBe('2026-12-18');
+      expect(isoDate(evening)).toBe('2026-12-19');
+    });
+    inZone('Asia/Tokyo', () => {
+      expect(new Date(morning).getHours()).toBe(7);
+      expect(localDate(morning)).toBe('2026-12-18');
+      expect(isoDate(morning)).toBe('2026-12-17');
+    });
+    inZone('UTC', () => expect(localDate(Date.UTC(2027, 0, 5, 9))).toBe('2027-01-05'));
   });
 });
 

@@ -5,7 +5,7 @@
 import { Fragment, type ComponentChildren, type JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ViewFilters } from '../../core/types';
-import { formatCount, isoDate } from '../components/format';
+import { formatCount, localDate } from '../components/format';
 import { habitLabel, type LeakTab } from '../components/leakView';
 import { SEVERITY_WORD } from '../components/SeverityPill';
 import { SkeletonRows } from '../components/Skeleton';
@@ -146,7 +146,7 @@ export function RankingList(props: RankingListProps): JSX.Element | null {
                     </span>
                     <span class="row-strip-meta">
                       <span class="sr-only">{say.stripDate}</span>
-                      {isoDate(r.m.lastPlayedAt)}
+                      {localDate(r.m.lastPlayedAt)}
                     </span>
                   </span>
                   <span class="row-count">
