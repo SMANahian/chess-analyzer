@@ -4,8 +4,8 @@ import { START_FEN, playUci } from '../../core/chess';
 import { DEFAULT_FILTERS, type Mistake, type Occurrence, type ViewFilters } from '../../core/types';
 import {
   clearedFilters,
+  filterChipList,
   filterChips,
-  frequencyText,
   groupByParent,
   groupFamilies,
   lastMoveLabel,
@@ -15,8 +15,6 @@ import {
   punishmentText,
   standingText,
   habitLabel,
-  headlineOf,
-  headlineText,
   inOpening,
   lichessAnalysisUrl,
   lineMoves,
@@ -27,8 +25,10 @@ import {
   outcomeBadge,
   parseLeakTab,
   scoreSplit,
+  scoutBoardLabel,
   sinceForMonths,
   sinceNeedsReanchor,
+  statusBadge,
   tabList,
   tabOf,
   toggleSpeed,
@@ -120,18 +120,29 @@ describe('copy', () => {
     expect(habitLabel(mistake())).toBe('5…Nxd5?');
     expect(habitLabel(mistake({ severity: 'blunder' }))).toBe('5…Nxd5??');
   });
-  it('builds the plain-words headline', () => {
-    const h = headlineOf(mistake(), 7, 9);
-    expect(headlineText(h)).toBe('You play 5…Nxd5 here 7 of 9 times. It costs about 10% winning chances (≈1.1 pawns). Better: 5…Na5.');
+  it('never says "leak" in what it shows', () => {
+    const m = mistake();
+    const texts = [
+      leakBoardLabel(m, null),
+      leakBoardLabel(m, { line: 'path', index: 3 }),
+      statusBadge(m, 'mastered').text,
+      statusBadge({ ...m, ignoreReason: 'repertoire' }, 'ignored').text,
+      statusBadge({ ...m, snoozedUntil: NOW + DAY }, 'snoozed').text,
+    ];
+    for (const t of texts) expect(t.toLowerCase()).not.toContain('leak');
   });
-  it('says "every time" when the habit is all you play, and "<1%" for tiny losses', () => {
-    expect(frequencyText({ k: 3, n: 3 })).toBe('every time you get here (3 games)');
-    expect(headlineOf(mistake({ winLoss: 0.3 }), 1, 2).lossPct).toBe('<1');
+  it('badges the status of a mistake in the other buckets', () => {
+    expect(statusBadge(mistake({ updatedAt: Date.UTC(2026, 11, 3, 12) }), 'mastered')).toEqual({ tone: 'good', text: 'Mastered Dec 3, 2026' });
+    expect(statusBadge(mistake({ status: 'ignored', ignoreReason: 'repertoire' }), 'ignored')).toEqual({ tone: 'neutral', text: 'My repertoire' });
+    expect(statusBadge(mistake({ status: 'ignored' }), 'ignored').text).toBe('My repertoire');
+    expect(statusBadge(mistake({ status: 'ignored', ignoreReason: 'other' }), 'ignored').text).toBe('Ignored');
+    expect(statusBadge(mistake({ snoozedUntil: Date.UTC(2027, 0, 16, 12) }), 'snoozed')).toEqual({ tone: 'neutral', text: 'Until Jan 16, 2027' });
   });
   it('badges the last real-game outcome', () => {
     expect(outcomeBadge(mistake())).toEqual({ tone: 'warn', text: 'Still playing it' });
-    expect(outcomeBadge(mistake({ lastOutcome: 'fixed', fixedStreak: 1 }))?.text).toBe('Fixed in your last game');
-    expect(outcomeBadge(mistake({ lastOutcome: 'fixed', fixedStreak: 3 }))?.text).toBe('Fixed in your last 3 games');
+    expect(outcomeBadge(mistake({ lastOutcome: 'fixed', fixedStreak: 1 }))?.text).toBe('Fixed last game');
+    expect(outcomeBadge(mistake({ lastOutcome: 'fixed', fixedStreak: 3 }))?.text).toBe('Fixed last 3 games');
+    expect(outcomeBadge(mistake({ lastOutcome: 'other-bad' }))).toEqual({ tone: 'neutral', text: 'Not fixed' });
     expect(outcomeBadge(mistake({ lastOutcome: 'unknown' }))).toBeNull();
   });
   it('links to the Lichess analysis board with underscores, from Black when asked', () => {
@@ -213,6 +224,16 @@ describe('filter summary', () => {
   it('ignores excluded speeds that never occur', () => {
     expect(filterChips({ ...DEFAULT_FILTERS, speeds: ['bullet', 'blitz', 'rapid'] }, present, NOW)).toEqual([]);
   });
+  it('pairs each chip with the patch that removes just that filter', () => {
+    const filters: ViewFilters = { ...DEFAULT_FILTERS, color: 'white', ratedOnly: true, opening: 'Sicilian Defense' };
+    const chips = filterChipList(filters, ['blitz', 'rapid'], NOW);
+    expect(chips.map(c => [c.label, c.clear])).toEqual([
+      ['White only', { color: 'both' }],
+      ['Rated only', { ratedOnly: false }],
+      ['Sicilian Defense', { opening: null }],
+    ]);
+    expect(filterChips(filters, ['blitz', 'rapid'], NOW)).toEqual(chips.map(c => c.label));
+  });
   it('clears everything except search and sort', () => {
     const cleared = clearedFilters({ ...DEFAULT_FILTERS, color: 'white', query: 'nxe4', sort: 'recent', speeds: ['blitz'] });
     expect(cleared).toEqual({ ...DEFAULT_FILTERS, query: 'nxe4', sort: 'recent' });
@@ -226,7 +247,7 @@ describe('filter summary', () => {
 });
 
 describe('openings', () => {
-  it('groups opening names into families, most leaks first', () => {
+  it('groups opening names into families, most mistakes first', () => {
     expect(openingFamily('Sicilian Defense: Najdorf Variation')).toBe('Sicilian Defense');
     expect(openingFamily('Benko Gambit')).toBe('Benko Gambit');
     const ms = [
@@ -339,26 +360,34 @@ describe('explanations judged against the best line (demo data)', () => {
     });
     expect(punishmentText('3.Ng5', punishmentOf(hang))).toBe('3.Ng5 loses a piece after 3…Qxg5.');
   });
-
-  it('gives the engine’s own pawn drop in the headline', () => {
-    const m = byShort('60dbd1b946'); // −2.25 → −7.23
-    expect(headlineOf(m, m.count, m.positionCount).pawns).toBe('≈5.0 pawns');
-  });
 });
 
 describe('board text for screen readers', () => {
   const m = mistake();
-  it('describes the leak position with its arrows only at the root', () => {
+  it('describes the mistake position with both arrows, by meaning and color, only at the root', () => {
     expect(leakBoardLabel(m, null)).toBe(
-      'Position after 5.exd5. Black to move. Orange arrow: your usual 5…Nxd5. Blue arrow: the best move, 5…Na5.',
+      'Position after 5.exd5. Black to move. Blue dashed arrow: your move 5…Nxd5; green arrow: the better move 5…Na5.',
     );
   });
   it('follows the cursor along the path and the lines, without the arrows', () => {
     expect(leakBoardLabel(m, { line: 'path', index: -1 })).toBe('Starting position. White to move.');
-    expect(leakBoardLabel(m, { line: 'path', index: 2 })).toBe('Position after 2.Nf3, on the way to the leak. Black to move.');
-    expect(leakBoardLabel(m, { line: 'best', index: 1 })).toBe('Position after 6.Bb5+ in the best line. Black to move.');
+    expect(leakBoardLabel(m, { line: 'path', index: 2 })).toBe('Position after 2.Nf3, on the way to the mistake. Black to move.');
+    expect(leakBoardLabel(m, { line: 'best', index: 1 })).toBe('Position after 6.Bb5+ in the better line. Black to move.');
     expect(leakBoardLabel(m, { line: 'played', index: 0 })).toBe('Position after 5…Nxd5 in the line after your 5…Nxd5. White to move.');
     expect(leakBoardLabel(m, { line: 'played', index: 1 })).not.toContain('arrow');
+    expect(leakBoardLabel(m, { line: 'alt:h7h6', index: 0 })).toBe('Position after 5…h6, also fine. White to move.');
+  });
+  it('describes the scouted board from the punishing side', () => {
+    // Their habit 5…Nxd5 is punished by 6.Nxf7 (made up for the test).
+    const after = playUci(FEN, 'f6d5')!;
+    const scouted = mistake({ refutation: { fen: after, posKey: 'k2', bestMove: 'g5f7', bestLine: ['g5f7', 'e8f7'], score: { cp: 150 }, acceptable: ['g5f7', 'd2d4'], depth: 14 } });
+    expect(scoutBoardLabel(scouted, null)).toBe('Position after 5…Nxd5, their usual move. White to move. Green arrow: punish with 6.Nxf7.');
+    expect(scoutBoardLabel(scouted, { line: 'best', index: 1 })).toBe('Position after 6…Kxf7 in the punishment line. White to move.');
+    expect(scoutBoardLabel(scouted, { line: 'path', index: 9 })).toBe('Position after 5…Nxd5, on the way to the mistake. White to move.');
+    expect(scoutBoardLabel(scouted, { line: 'alt:d2d4', index: 0 })).toBe('Position after 6.d4, also good. Black to move.');
+    expect(scoutBoardLabel(mistake(), null)).toBe(
+      'Position after 5.exd5. Black to move. Amber dashed arrow: their move 5…Nxd5. Punishment not computed yet.',
+    );
   });
   it('lists the moves leading to a training position', () => {
     expect(movesSoFar(['e2e4', 'c7c5', 'g1f3'])).toBe('Moves so far: 1.e4 c5 2.Nf3.');

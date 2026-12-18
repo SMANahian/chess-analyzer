@@ -1,46 +1,14 @@
-// "Delete all data": a button that opens a confirmation dialog naming what will be lost, with Cancel
-// first (and focused), a "Download a backup first" action, and the destructive button last. Used by
-// Your data (P4 owns the full two-step flow of spec §4.8.4) and by the app's crash-recovery screen, so
-// it never relies on the toast host or on the training views (which may be what crashed).
+// "Delete all data…" (spec §4.8.4, ported from OpenMoves' DeleteDialog): step 1 lists what is saved
+// with Cancel focused, step 2 asks to type "delete". Used by Your data and by the crash-recovery
+// screen, so it relies on neither the toast host nor the training views.
 import type { JSX } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useReducer, useRef, useState } from 'preact/hooks';
 import * as store from '../../state/store';
-import { blockKeyRepeat, isDeliberateClick } from './buttons';
-import { friendlyError } from './errors';
-import { isoDate, plural } from './format';
-import { downloadBlob } from './hooks';
-import { Icon } from './Icon';
-import { Modal } from './Modal';
-import { safeRead } from './safe';
-
-export interface DataSummary {
-  games: number;
-  leaks: number;
-  /** Positions with a training history. */
-  reviews: number;
-  scouts: number;
-}
-
-/** What "Delete all data" removes, as list items (counts that are 0 are left out). */
-export function deleteSummary(s: DataSummary): string[] {
-  return [
-    'your accounts and profile',
-    s.games > 0 ? `${plural(s.games, 'downloaded game')}` : '',
-    s.leaks > 0 ? `${plural(s.leaks, 'recurring mistake')} found by the analysis` : '',
-    s.reviews > 0 ? `your practice history (${plural(s.reviews, 'position')} in practice)` : 'your practice history',
-    s.scouts > 0 ? `${plural(s.scouts, 'scouted player')} and their games` : '',
-    'your settings',
-  ].filter(Boolean);
-}
-
-function currentSummary(): DataSummary {
-  return {
-    games: safeRead(() => store.games.value.length, 0),
-    leaks: safeRead(() => store.mistakes.value.length, 0),
-    reviews: safeRead(() => store.reviews.value.size, 0),
-    scouts: safeRead(() => store.scoutProfiles.value.length, 0),
-  };
-}
+import { BackupControl } from '../data/BackupControl';
+import { DataDialog } from '../data/DataDialog';
+import { canDelete, deleteReducer, deleteTitle, INITIAL_DELETE } from '../data/deleteSteps';
+import { deleteContents } from '../data/inventory';
+import { blockKeyRepeat } from './buttons';
 
 /** The default after deleting: reload to `#/?deleted=1`, so every in-memory cache starts fresh. */
 export function reloadAfterDelete(): void {
@@ -57,93 +25,137 @@ export interface DeleteAllDataProps {
 
 export function DeleteAllData({ onDeleted = reloadAfterDelete, class: cls = 'btn danger-outline' }: DeleteAllDataProps): JSX.Element {
   const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState<'backup' | 'delete' | null>(null);
-  const [status, setStatus] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null);
-  const openedAt = useRef(0);
+  return (
+    <>
+      <button type="button" class={cls} aria-haspopup="dialog" onClick={() => setOpen(true)} onKeyDown={blockKeyRepeat}>
+        Delete all data…
+      </button>
+      {open ? <DeleteDialog onDeleted={onDeleted} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
 
-  const show = (): void => {
-    openedAt.current = Date.now();
-    setStatus(null);
-    setOpen(true);
-  };
-  const close = (): void => {
-    if (pending !== 'delete') setOpen(false);
-  };
-  const backup = async (): Promise<void> => {
-    setPending('backup');
-    setStatus(null);
-    try {
-      const blob = await store.exportData();
-      downloadBlob(blob, `chess-analyzer-backup-${isoDate(Date.now())}.json`);
-      setStatus({ tone: 'ok', text: 'Backup downloaded. Keep the file to restore everything later (Your data → Restore backup).' });
-    } catch (err) {
-      const e = friendlyError(err);
-      setStatus({ tone: 'error', text: `The backup couldn’t be made: ${e.text}` });
-    } finally {
-      setPending(null);
-    }
-  };
-  const confirm = async (e: MouseEvent): Promise<void> => {
-    // The second click of a double-click on "Delete all data" (or a held-down Enter) must not land here.
-    if (pending || !isDeliberateClick(openedAt.current, Date.now(), e.detail)) return;
-    setPending('delete');
-    setStatus(null);
+function DeleteDialog({ onDeleted, onClose }: { onDeleted(): void; onClose(): void }): JSX.Element {
+  const [state, dispatch] = useReducer(deleteReducer, INITIAL_DELETE);
+  const [contents, setContents] = useState<readonly string[] | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
+  const describeId = useId();
+  const inputId = useId();
+  const formId = useId();
+  const { step } = state;
+  const busy = step === 'deleting';
+
+  useEffect(() => {
+    let live = true;
+    store.dataInventory().then(
+      inv => live && setContents(deleteContents(inv.profiles)),
+      () => live && setContents(deleteContents(null)),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (step === 'warn') cancel.current?.focus();
+    else if (step === 'confirm') input.current?.focus();
+    else if (step === 'failed') submit.current?.focus();
+  }, [step]);
+
+  const remove = async (): Promise<void> => {
+    if (!canDelete(state)) return;
+    dispatch({ type: 'submit' });
     try {
       await store.clearData();
     } catch (err) {
-      const f = friendlyError(err);
-      setStatus({ tone: 'error', text: `Nothing was deleted: ${f.text}` });
-      setPending(null);
+      console.error('Deleting all data failed', err);
+      dispatch({ type: 'failed' });
       return;
     }
-    setPending(null);
-    setOpen(false);
     onDeleted();
+    // The default reloads the page: keep "Deleting…" up until it goes.
+    if (onDeleted !== reloadAfterDelete) onClose();
   };
 
-  const items = open ? deleteSummary(currentSummary()) : [];
-  return (
-    <>
-      <button type="button" class={cls} onClick={show} onKeyDown={blockKeyRepeat} aria-haspopup="dialog">
-        <Icon name="trash" size={18} /> Delete all data…
-      </button>
-      <Modal
-        open={open}
-        onClose={close}
-        title="Delete all data?"
-        actions={
-          <>
-            <button type="button" class="btn" autoFocus onClick={close} onKeyDown={blockKeyRepeat} disabled={pending === 'delete'}>
-              Cancel
-            </button>
-            <button type="button" class="btn danger" onClick={e => void confirm(e)} onKeyDown={blockKeyRepeat} disabled={pending !== null}>
-              <Icon name="trash" size={18} /> {pending === 'delete' ? 'Deleting…' : 'Delete everything'}
-            </button>
-          </>
-        }
-      >
-        <div class="stack-sm delete-all">
-          <p>This permanently removes from this browser:</p>
-          <ul class="delete-all-list">
-            {items.map(t => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-          <p>
-            <strong>It can’t be undone.</strong> Nothing is kept anywhere else, so a backup file is the only way to get it back.
+  if (step === 'warn') {
+    return (
+      <DataDialog title={deleteTitle(step)} describedBy={describeId} busy={false} onClose={onClose} focus={cancel}>
+        <div class="ask-body">
+          <p id={describeId}>
+            <strong>This can’t be undone.</strong>
           </p>
-          <div>
-            <button type="button" class="btn small" onClick={() => void backup()} disabled={pending !== null}>
-              <Icon name="download" size={18} /> {pending === 'backup' ? 'Preparing…' : 'Download a backup first'}
-            </button>
-          </div>
-          {status ? (
-            <p class={status.tone === 'error' ? 'error' : 'note'} role={status.tone === 'error' ? 'alert' : 'status'}>
-              {status.text}
-            </p>
+          {contents ? (
+            <ul class="delete-all-list">
+              {contents.map(t => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
           ) : null}
+          {store.otherTabBusy.value ? <p class="warn">Close other Chess Analyzer tabs first.</p> : null}
+          <BackupControl label="Back up first" />
         </div>
-      </Modal>
-    </>
+        <footer class="dialog-foot">
+          <button ref={cancel} type="button" class="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" class="btn danger-outline" onClick={() => dispatch({ type: 'continue' })} onKeyDown={blockKeyRepeat}>
+            Continue
+          </button>
+        </footer>
+      </DataDialog>
+    );
+  }
+
+  return (
+    <DataDialog title={deleteTitle(step)} busy={busy} onClose={onClose} focus={input}>
+      <form
+        id={formId}
+        class="ask-body data-confirm"
+        onSubmit={e => {
+          e.preventDefault();
+          void remove();
+        }}
+      >
+        <label for={inputId}>
+          Type <strong>delete</strong> to confirm
+        </label>
+        <input
+          ref={input}
+          id={inputId}
+          class="input"
+          type="text"
+          value={state.typed}
+          disabled={busy}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellcheck={false}
+          onInput={e => dispatch({ type: 'type', text: e.currentTarget.value })}
+        />
+        {busy ? (
+          <p class="muted" role="status">
+            Deleting…
+          </p>
+        ) : null}
+        {step === 'failed' ? (
+          <p class="error" role="alert">
+            Couldn’t delete your data.
+          </p>
+        ) : null}
+      </form>
+      <footer class="dialog-foot">
+        <button type="button" class="btn ghost" disabled={busy} onClick={() => dispatch({ type: 'back' })}>
+          Back
+        </button>
+        <button type="button" class="btn" disabled={busy} onClick={onClose}>
+          Cancel
+        </button>
+        <button ref={submit} type="submit" form={formId} class="btn danger" disabled={!canDelete(state)} onKeyDown={blockKeyRepeat}>
+          {step === 'failed' ? 'Try again' : 'Delete all data'}
+        </button>
+      </footer>
+    </DataDialog>
   );
 }

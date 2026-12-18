@@ -1,6 +1,7 @@
 // ▸ Analysis settings (moved from the old Settings page): Depth and Games kept per account on Connect
 // (compact); everything, including Advanced and Re-analyze now, in Mistakes › Your games (spec §4.5.3).
-// Every control saves at once through store.updateSettings and works without a profile.
+// Every control saves at once through store.updateSettings and works without a profile. Hints are
+// screen-reader descriptions only (forms.tsx shows none).
 import type { JSX } from 'preact';
 import { useId, useState } from 'preact/hooks';
 import * as store from '../../state/store';
@@ -12,9 +13,9 @@ import { runAction } from './hooks';
 import { Icon } from './Icon';
 
 export const PRESETS: readonly SegmentedOption<AnalysisPreset>[] = [
-  { value: 'quick', label: 'Quick', hint: 'Fastest. Fine on phones; may miss subtle slips.' },
-  { value: 'standard', label: 'Standard', hint: 'Recommended. Reliable verdicts in a few minutes.' },
-  { value: 'thorough', label: 'Thorough', hint: 'Deeper checks. Best on a laptop; takes longer.' },
+  { value: 'quick', label: 'Quick' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'thorough', label: 'Thorough' },
 ];
 const GAMES_PER_ACCOUNT: readonly ChoiceOption<number>[] = [300, 1000, 3000, 10000].map(n => ({ value: n, label: `${formatCount(n)} games` }));
 const CONFIRM_DEPTHS: readonly ChoiceOption<number>[] = [0, 8, 10, 12, 14, 16, 18, 20, 22].map(d => ({
@@ -45,7 +46,7 @@ export function AnalysisSettings({ compact = false, open = false }: AnalysisSett
           label="Games kept per account"
           value={s.gamesPerAccount}
           options={GAMES_PER_ACCOUNT}
-          hint="Your most recent standard games. The first update starts with the newest 300 so results come quickly."
+          hint="Your most recent standard games."
           onChange={gamesPerAccount => save({ gamesPerAccount })}
         />
         {compact ? null : <FullSettings s={s} />}
@@ -60,7 +61,7 @@ function FullSettings({ s }: { s: Settings }): JSX.Element {
     <>
       <Toggle
         label="Update games automatically"
-        hint="When you open the app and the last update is older than 6 hours."
+        hint="On opening the app, when the last update is over 6 hours old."
         checked={s.autoSync}
         onChange={autoSync => save({ autoSync })}
       />
@@ -74,14 +75,14 @@ function FullSettings({ s }: { s: Settings }): JSX.Element {
             step={2}
             value={s.openingPlies}
             format={v => `first ${Math.round(v / 2)} moves`}
-            hint="Each side’s first moves. More moves find later mistakes but take longer."
+            hint="More moves find later mistakes but take longer."
             onChange={openingPlies => save({ openingPlies })}
           />
           <Choice<number>
             label="Confirm depth"
             value={s.depthOverride}
             options={CONFIRM_DEPTHS}
-            hint="The depth used to confirm a suspected mistake (Standard uses 14). Each extra level takes about 1.5 times as long."
+            hint="The depth that confirms a suspected mistake."
             onChange={depthOverride => save({ depthOverride })}
           />
           <RangeField
@@ -90,7 +91,7 @@ function FullSettings({ s }: { s: Settings }): JSX.Element {
             max={workers}
             value={Math.min(s.engineWorkers, workers)}
             format={v => (v === 0 ? 'Automatic' : `${v} ${v === 1 ? 'worker' : 'workers'}`)}
-            hint="Parallel Stockfish copies (about 70 MB of memory each). Automatic uses fewer on phones."
+            hint="Parallel Stockfish copies, about 70 MB of memory each."
             onChange={engineWorkers => save({ engineWorkers })}
           />
         </div>
@@ -129,7 +130,7 @@ function ReanalyzeNow(): JSX.Element | null {
       <button type="button" class="btn positive" disabled={busy || pending} aria-describedby={hintId} onClick={() => void run()}>
         <Icon name="refresh" size={18} /> Re-analyze now
       </button>
-      <p class="note" id={hintId}>
+      <p class="sr-only" id={hintId}>
         Applies new settings to the games you already have.
       </p>
       <p class="note reanalyze-status" role="status">

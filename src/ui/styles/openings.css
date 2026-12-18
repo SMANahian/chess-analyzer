@@ -1,0 +1,337 @@
+/* Openings (#/openings): the explorer (board left, OpenMoves' Explore lines look, OM:08c), your
+   openings by name, book choices. Lists are OpenMoves .game-row rows; no tables. */
+.openings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.openings-page > .setup-head > .segmented {
+  flex: none;
+}
+
+/* ── Explorer ───────────────────────────────────────────────────────── */
+.openings-grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, min(calc(100dvh - 14rem), 34rem)) minmax(18rem, 1fr);
+  gap: 1rem 1.25rem;
+  align-items: start;
+}
+.openings-board {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.explorer-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.explorer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.explorer > h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.55rem;
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+.explorer-eco {
+  color: var(--faint);
+  font-size: 0.85rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+/* The path reads like OM:08c: the current move bold and green, no pill. */
+.explorer-path .line-move[aria-current='step'] {
+  background: none;
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+.explorer-count {
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+.explorer-moves-title {
+  margin-top: 0.35rem;
+  font-size: 0.95rem;
+}
+.next-moves {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--border);
+}
+.move-row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  padding-block: 0.45rem;
+}
+.move-btn {
+  justify-content: flex-start;
+  font-weight: 650;
+}
+.move-stats {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.move-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  justify-self: end;
+}
+.move-review {
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.explorer-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+/* ── Your openings ──────────────────────────────────────────────────── */
+.families {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.family-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--border);
+}
+.family-row + .family-row {
+  border-top: 1px solid var(--border);
+}
+.family-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 5.5rem minmax(0, 1.6fr) 7rem;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.6rem 0.35rem;
+  font-size: 0.94rem;
+}
+.family-toggle,
+.family-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.family-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.family-toggle::before {
+  content: '';
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.12s;
+}
+.family-toggle[aria-expanded='true']::before {
+  transform: rotate(45deg);
+}
+.family-toggle:hover {
+  color: var(--accent);
+}
+/* Rows without variations line up with the toggles' text. */
+.family-line > .family-name {
+  padding-left: 0.85rem;
+}
+.family-eco {
+  color: var(--faint);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.family-stats {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.family-mistakes {
+  justify-self: end;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.variation-rows {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+}
+.variation-row {
+  padding-block: 0.35rem;
+}
+.variation-row > .family-name {
+  padding-left: 1.7rem;
+  font-weight: 450;
+}
+.families-more {
+  align-self: flex-start;
+}
+.families-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+/* ── Book choices ───────────────────────────────────────────────────── */
+.book-choices > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.book-choices > summary::-webkit-details-marker,
+.book-repertoire > summary::-webkit-details-marker {
+  display: none;
+}
+.book-choices > summary::after {
+  content: '';
+  width: 0.42rem;
+  height: 0.42rem;
+  margin: 0 0.35rem 0.2rem;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.book-choices[open] > summary::after {
+  margin-top: 0.35rem;
+  transform: rotate(225deg);
+}
+.book-choices > summary:hover,
+.book-choices[open] > summary {
+  color: var(--accent);
+}
+.book-body {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.book-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--border);
+}
+.book-row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+.book-name,
+.book-count {
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.book-repertoire > summary {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.book-repertoire > summary::before {
+  content: '▸ ';
+}
+.book-repertoire[open] > summary::before {
+  content: '▾ ';
+}
+.book-repertoire > .book-rows {
+  margin-top: 0.5rem;
+}
+
+/* ── Narrow screens: one column (side switch, board, explorer, openings, book choices) ── */
+@media (max-width: 760px) {
+  .openings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Name, ECO and the mistakes link on the first line; the numbers under them. */
+  .family-line {
+    grid-template-columns: minmax(0, 1fr) 5.5rem 7rem;
+    grid-template-areas:
+      'name eco link'
+      'stats stats stats';
+    gap: 0.15rem 0.6rem;
+  }
+  .family-toggle,
+  .family-name {
+    grid-area: name;
+  }
+  .family-eco {
+    grid-area: eco;
+  }
+  .family-mistakes {
+    grid-area: link;
+  }
+  .family-stats {
+    grid-area: stats;
+    padding-left: 0.85rem;
+  }
+  .variation-row > .family-stats {
+    padding-left: 1.7rem;
+  }
+}
+@media (max-width: 520px) {
+  .family-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name link'
+      'stats stats';
+  }
+  .family-eco {
+    display: none;
+  }
+  .move-row {
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    column-gap: 0.6rem;
+  }
+  .move-stats {
+    font-size: 0.85rem;
+  }
+  .move-flag {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .book-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .book-name {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .book-count {
+    justify-self: end;
+  }
+  .book-row > .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

@@ -1,0 +1,191 @@
+// Mistakes (spec §4.5, §9.2) on the example report: Learn's arrows and lines on the board, the keys,
+// Quiz (unscored: it never writes reviews), the filter chips, the status buckets, the filters column
+// and `?games=settings` on wide screens and in the phone sheet.
+import { moveLabel } from '../src/ui/components/format';
+import { boardArrows, clickMove, dbReviews, expect, test } from './support/app';
+import { infoTitle, mistakeBoard, openMistakes, otherMove, positionCount, shownMistake } from './support/mistakes/example';
+
+const arrowOf = (uci: string, brush: string): { from: string; to: string; brush: string } => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), brush });
+const toMove = (color: 'white' | 'black'): string => `${color === 'white' ? 'White' : 'Black'} to move`;
+
+test.describe('mistakes', () => {
+  test('Learn: the arrows, your usual move, another move', async ({ page }) => {
+    await openMistakes(page);
+    const m = await shownMistake(page);
+    const board = mistakeBoard(page);
+    await expect.poll(() => boardArrows(board)).toEqual(expect.arrayContaining([arrowOf(m.move, 'habit'), arrowOf(m.bestMove, 'best')]));
+    const arrows = await boardArrows(board);
+    await expect(infoTitle(page)).toHaveText(toMove(m.color));
+    await expect(page.locator('.mistake-info')).toContainText(moveLabel(m.fen, m.move));
+
+    // Your usual move plays its line on the board; the arrows go until you are back at the position.
+    await clickMove(page, board, m.move);
+    await expect(infoTitle(page)).toHaveText(`You play · ${moveLabel(m.fen, m.move)}`);
+    await expect.poll(() => boardArrows(board)).toEqual([]);
+    await page.getByRole('button', { name: 'Back to the position' }).click();
+    await expect(infoTitle(page)).toHaveText(toMove(m.color));
+    await expect.poll(() => boardArrows(board)).toEqual(arrows);
+
+    // A move none of the lines starts with.
+    const other = otherMove(m);
+    await clickMove(page, board, other);
+    await expect(page.locator('.info-title')).toContainText(`${moveLabel(m.fen, other)} isn’t one of these lines.`);
+  });
+
+  test('keys: → ← and J K step through the mistakes, F flips the board', async ({ page }) => {
+    await openMistakes(page);
+    await expect(page.getByRole('navigation', { name: 'Mistake navigation' })).toContainText(/Mistake 1 of \d+/);
+    await page.locator('h1').click();
+    await page.keyboard.press('ArrowRight');
+    await expect(positionCount(page)).toHaveText(/^Mistake 2 of \d+$/);
+    await page.keyboard.press('ArrowLeft');
+    await expect(positionCount(page)).toHaveText(/^Mistake 1 of \d+$/);
+    await page.keyboard.press('j');
+    await expect(positionCount(page)).toHaveText(/^Mistake 2 of \d+$/);
+    await page.keyboard.press('k');
+    await expect(positionCount(page)).toHaveText(/^Mistake 1 of \d+$/);
+
+    const wrap = mistakeBoard(page).locator('.cg-wrap');
+    const black = /orientation-black/.test((await wrap.getAttribute('class')) ?? '');
+    await page.keyboard.press('f');
+    if (black) await expect(wrap).not.toHaveClass(/orientation-black/);
+    else await expect(wrap).toHaveClass(/orientation-black/);
+    await page.keyboard.press('f');
+    if (black) await expect(wrap).toHaveClass(/orientation-black/);
+    else await expect(wrap).not.toHaveClass(/orientation-black/);
+  });
+
+  test('Quiz is unscored: the best move, Next, your usual move and Try again', async ({ page }) => {
+    await openMistakes(page);
+    const reviews = await dbReviews(page);
+    const board = mistakeBoard(page);
+    await page.getByRole('radio', { name: 'Quiz' }).check();
+    const quiz = page.locator('.quiz-card');
+    await expect(quiz.locator('.badge')).toHaveText(/^unscored$/i);
+    await expect.poll(() => boardArrows(board)).toEqual([]);
+
+    const first = await shownMistake(page);
+    await clickMove(page, board, first.bestMove);
+    await expect(page.locator('#quiz-title')).toHaveText(`Correct · ${moveLabel(first.fen, first.bestMove)}`);
+    await page.getByRole('button', { name: 'Next mistake' }).click();
+    await expect(positionCount(page)).toHaveText(/^Mistake 2 of \d+$/);
+
+    const second = await shownMistake(page);
+    expect(second.id).not.toBe(first.id);
+    await clickMove(page, board, second.move);
+    await expect(page.locator('#quiz-title')).toHaveText(`Incorrect · ${moveLabel(second.fen, second.move)}`);
+    await expect(quiz).toContainText('Your usual move.');
+    // The better move first, in bold, as OpenMoves writes its quiz answers.
+    await expect(quiz.locator('.quiz-text strong').first()).toHaveText(moveLabel(second.fen, second.bestMove));
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('#quiz-title')).toHaveText(toMove(second.color));
+
+    expect(await dbReviews(page)).toEqual(reviews);
+  });
+
+  test('filter chips: one ✕ per filter and Clear', async ({ page }) => {
+    await openMistakes(page);
+    const filters = page.locator('.filters-card');
+    const chips = filters.getByRole('list', { name: 'Active filters' });
+    await expect(chips).toHaveCount(0);
+    const total = Number(/of (\d+)/.exec((await positionCount(page).textContent()) ?? '')?.[1]);
+
+    await filters.locator('label.segmented-option').filter({ hasText: /^White$/ }).click();
+    await expect(chips.getByRole('listitem')).toHaveText(['White only']);
+    await expect(positionCount(page)).not.toHaveText(new RegExp(`of ${total}$`));
+    await filters.getByRole('button', { name: 'Remove filter: White only' }).click();
+    await expect(chips).toHaveCount(0);
+    await expect(positionCount(page)).toHaveText(new RegExp(`of ${total}$`));
+
+    await filters.locator('label.segmented-option').filter({ hasText: /^Black$/ }).click();
+    await filters.locator('summary').filter({ hasText: 'More filters' }).click();
+    await filters.getByRole('switch', { name: 'Rated games only' }).check();
+    await expect(chips.getByRole('listitem')).toHaveText(['Black only', 'Rated only']);
+    await expect(filters.locator('summary')).toHaveText('More filters · 1 active');
+    await filters.getByRole('button', { name: 'Clear all 2 filters' }).click();
+    await expect(chips).toHaveCount(0);
+    await expect(positionCount(page)).toHaveText(new RegExp(`of ${total}$`));
+  });
+
+  test('Mark mastered moves a mistake to Mastered; Restore brings it back', async ({ page }) => {
+    await openMistakes(page);
+    const m = await shownMistake(page);
+    const show = page.getByRole('combobox', { name: 'Show', exact: true });
+    await expect(show.locator('option:checked')).toHaveText(/^Active \(\d+\)$/);
+    const mastered = async (): Promise<number> => Number(/\((\d+)\)/.exec((await show.locator('option', { hasText: /^Mastered/ }).textContent()) ?? '')?.[1]);
+    const before = await mastered();
+
+    await page.locator('.mistake-info').getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Mark mastered' }).click();
+    await expect(page.locator('.toast')).toContainText(/marked as mastered\./i);
+    await expect(page.locator('.review-workspace')).not.toHaveAttribute('data-short-id', m.shortId);
+    await expect.poll(mastered).toBe(before + 1);
+
+    await show.selectOption({ label: `Mastered (${before + 1})` });
+    await page.locator(`.ranking-row[data-short-id="${m.shortId}"]`).click();
+    await expect(page.locator('.review-workspace')).toHaveAttribute('data-short-id', m.shortId);
+    await expect(page.locator('.mistake-info .status-banner')).toContainText('Mastered');
+    await page.locator('.mistake-info').getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(page.locator('.toast')).toContainText(/active again\./i);
+    await expect.poll(mastered).toBe(before);
+  });
+});
+
+test.describe('mistakes at 1440 × 900', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('the board is at least 540 px beside the filters; Hide filters is remembered for the tab', async ({ page }) => {
+    await openMistakes(page);
+    const column = page.locator('#review-filters');
+    await expect(column).toBeVisible();
+    const box = await mistakeBoard(page).boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(540);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+
+    await page.getByRole('button', { name: 'Hide filters' }).click();
+    await expect(column).toBeHidden();
+    expect(await page.evaluate(() => sessionStorage.getItem('ca:filtersHidden'))).not.toBeNull();
+    await page.reload();
+    await expect(mistakeBoard(page).locator('cg-board')).toBeVisible();
+    await expect(page.locator('#review-filters')).toBeHidden();
+    await page.getByRole('button', { name: 'Show filters' }).click();
+    await expect(page.locator('#review-filters')).toBeVisible();
+  });
+
+  test('?games=settings opens Analysis settings in Your games', async ({ page }) => {
+    await openMistakes(page);
+    await page.goto('/#/leaks?games=settings');
+    const settings = page.locator('#review-filters details.analysis-settings');
+    await expect(settings).toHaveAttribute('open', '');
+    await expect(settings).toBeInViewport();
+  });
+});
+
+test.describe('mistakes on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('Games & filters opens the sheet; Show N mistakes closes it', async ({ page }) => {
+    await openMistakes(page);
+    const board = await mistakeBoard(page).boundingBox();
+    expect(board?.width ?? 0).toBeGreaterThanOrEqual(300);
+    expect(Math.abs((board?.width ?? 0) - (board?.height ?? 0))).toBeLessThan(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    await page.getByRole('button', { name: 'Games & filters' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Games and filters' });
+    await expect(sheet).toBeVisible();
+    const done = sheet.getByRole('button', { name: /^Show \d+ mistakes$/ });
+    await expect(done).toBeInViewport();
+    await done.click();
+    await expect(sheet).toBeHidden();
+  });
+
+  test('?games=settings opens the sheet at Analysis settings', async ({ page }) => {
+    await openMistakes(page);
+    await page.goto('/#/leaks?games=settings');
+    const sheet = page.getByRole('dialog', { name: 'Games and filters' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('details.analysis-settings')).toHaveAttribute('open', '');
+    await expect(sheet.locator('details.analysis-settings')).toBeInViewport();
+  });
+});

@@ -1,0 +1,848 @@
+/* Mistakes workspace (spec §4.5), shared by the Scout report (§4.7). Ported from OpenMoves
+   src/pages/games.css, src/practice/gameQuiz.css and src/styles.css:1780–2262 (.departure-board,
+   .position-nav, .position-ranking, .departure-groups) under our class names:
+   .review-workspace > aside#review-filters + .review-main > .mistake-board-grid (nav, diagram, info,
+   ranking) and the lower cards.
+   Rules are scoped with :where(.mistakes-page, .scout-page), which adds no specificity: the class names
+   are generic and this sheet stays loaded after you leave the page. */
+
+.mistakes-page {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.mistakes-page > .setup-head {
+  padding-top: 0.75rem;
+}
+:where(.mistakes-page, .scout-page) .setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+:where(.mistakes-page, .scout-page) .filters-toggle .filters-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Workspace grid (OM games.css) ───────────────────────────────────── */
+:where(.mistakes-page, .scout-page) .review-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+:where(.mistakes-page, .scout-page) .review-workspace[data-filters] {
+  grid-template-columns: clamp(19.5rem, 24vw, 22rem) minmax(0, 1fr);
+}
+:where(.mistakes-page, .scout-page) .review-filters:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+:where(.mistakes-page, .scout-page) .review-filters:focus {
+  outline: none;
+}
+:where(.mistakes-page, .scout-page) .review-filters .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.85rem;
+  overflow-wrap: anywhere;
+}
+:where(.mistakes-page, .scout-page) .review-filters p {
+  margin: 0;
+}
+:where(.mistakes-page, .scout-page) .review-main {
+  min-width: 0;
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+/* Filters hidden: ranking | nav + board | info, centred in 1120 px (OM .departure-board). */
+:where(.mistakes-page, .scout-page) .mistake-board-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(22rem, min(42vw, 100dvh - 18rem, 36rem)) minmax(0, 1fr);
+  grid-template-areas:
+    'ranking nav info'
+    'ranking diagram info';
+  grid-template-rows: auto 1fr;
+  gap: 0.7rem 1rem;
+  align-items: start;
+}
+:where(.mistakes-page, .scout-page) .mistake-board-grid > * {
+  min-width: 0;
+}
+:where(.mistakes-page, .scout-page) .position-nav {
+  grid-area: nav;
+}
+:where(.mistakes-page, .scout-page) .mistake-diagram {
+  grid-area: diagram;
+}
+:where(.mistakes-page, .scout-page) .mistake-side {
+  grid-area: info;
+}
+:where(.mistakes-page, .scout-page) .ranking {
+  grid-area: ranking;
+}
+:where(.mistakes-page, .scout-page) .review-workspace:not([data-filters]) .ranking {
+  position: sticky;
+  top: calc(var(--topbar-h) + 0.75rem);
+}
+
+@media (min-width: 801px) {
+  :where(.mistakes-page, .scout-page) .review-workspace:not([data-filters]) {
+    width: min(100%, 1120px);
+    margin-inline: auto;
+  }
+  /* Filters shown: the board column first, then info over the ranking (OM games.css:183). */
+  :where(.mistakes-page, .scout-page) .review-workspace[data-filters] .mistake-board-grid {
+    grid-template-columns: minmax(0, min(60%, 100dvh - 14rem, 38rem)) minmax(17rem, 1fr);
+    grid-template-areas:
+      'nav info'
+      'diagram info'
+      'diagram ranking';
+    grid-template-rows: auto auto 1fr;
+  }
+  :where(.mistakes-page, .scout-page) .review-workspace[data-filters] .ranking-rows {
+    max-height: clamp(10rem, 31dvh, 21rem);
+  }
+  /* Quiz: the board with its nav and the card beside it, centred (OM gameQuiz.css). */
+  :where(.mistakes-page, .scout-page) .review-workspace[data-mode='quiz'] .mistake-board-grid {
+    grid-template-columns: minmax(0, min(55%, max(20rem, 100dvh - 17rem))) minmax(17rem, 22rem);
+    grid-template-areas:
+      'nav info'
+      'diagram info';
+    grid-template-rows: auto 1fr;
+    justify-content: center;
+  }
+}
+@media (min-width: 801px) and (max-width: 1080px) {
+  :where(.mistakes-page, .scout-page) .review-workspace[data-filters] .mistake-board-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  :where(.mistakes-page, .scout-page) .review-workspace[data-filters] :is(.position-nav, .mistake-diagram) {
+    align-self: center;
+    width: min(100%, max(20rem, 100dvh - 14rem), 36rem);
+  }
+}
+
+/* ── Position nav (OM styles.css:1828) ───────────────────────────────── */
+:where(.mistakes-page, .scout-page) .position-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+:where(.mistakes-page, .scout-page) .position-nav .position-count {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+}
+:where(.mistakes-page, .scout-page) .position-nav .btn[aria-disabled='true'] {
+  opacity: 1;
+  color: var(--faint);
+  cursor: default;
+  background: transparent;
+  border-color: transparent;
+  transform: none;
+}
+
+/* ── Board column ────────────────────────────────────────────────────── */
+:where(.mistakes-page, .scout-page) .mistake-diagram {
+  display: grid;
+  gap: 0.6rem;
+}
+:where(.mistakes-page, .scout-page) .mistake-board {
+  position: relative;
+}
+:where(.mistakes-page, .scout-page) .board-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  pointer-events: none;
+}
+:where(.mistakes-page, .scout-page) .board-status p {
+  max-width: 22rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+:where(.mistakes-page, .scout-page) .mistake-path {
+  flex: 1 1 16rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+:where(.mistakes-page, .scout-page) .board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+}
+:where(.mistakes-page, .scout-page) .board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+:where(.mistakes-page, .scout-page) .board-toolbar .btn.icon {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.3rem;
+}
+:where(.mistakes-page, .scout-page) .board-toolbar .btn.back-to-position {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+/* ── Side column: info card (OM .departure-info) and quiz card ───────── */
+:where(.mistakes-page, .scout-page) .mistake-side {
+  display: grid;
+  gap: 0.7rem;
+  align-content: start;
+}
+:where(.mistakes-page, .scout-page) .mistake-info,
+:where(.mistakes-page, .scout-page) .quiz-card,
+:where(.mistakes-page, .scout-page) .ranking,
+:where(.mistakes-page, .scout-page) .mistake-games {
+  padding: 1rem;
+}
+:where(.mistakes-page, .scout-page) .mistake-info {
+  display: grid;
+  gap: 0.75rem;
+}
+:where(.mistakes-page, .scout-page) .mistake-info h2,
+:where(.mistakes-page, .scout-page) .quiz-card h2 {
+  font-size: 1.05rem;
+  scroll-margin-top: calc(var(--topbar-h) + 1rem);
+}
+:where(.mistakes-page, .scout-page) .mistake-info h2:focus,
+:where(.mistakes-page, .scout-page) .quiz-card h2:focus {
+  outline: none;
+}
+:where(.mistakes-page, .scout-page) .info-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+}
+:where(.mistakes-page, .scout-page) .info-badges .games-link {
+  margin-left: auto;
+  color: var(--accent-strong);
+  font-weight: 550;
+  white-space: nowrap;
+}
+:where(.mistakes-page, .scout-page) .outcome {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+:where(.mistakes-page, .scout-page) .outcome-good {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+:where(.mistakes-page, .scout-page) .info-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+:where(.mistakes-page, .scout-page) .learn-wrong {
+  color: var(--danger);
+  font-size: 0.93rem;
+}
+:where(.mistakes-page, .scout-page) .info-moves {
+  display: grid;
+  gap: 0.35rem;
+}
+:where(.mistakes-page, .scout-page) .info-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+:where(.mistakes-page, .scout-page) .info-label {
+  min-width: 5.2rem;
+  color: var(--muted);
+}
+:where(.mistakes-page, .scout-page) .info-row .move {
+  font-size: 1.05rem;
+}
+:where(.mistakes-page, .scout-page) .info-row .times {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+:where(.mistakes-page, .scout-page) .info-row .eval-chip {
+  margin-left: auto;
+}
+:where(.mistakes-page, .scout-page) .info-alt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+:where(.mistakes-page, .scout-page) .info-alt .eval-chip {
+  margin-left: 0;
+}
+:where(.mistakes-page, .scout-page) .info-line {
+  margin: -0.15rem 0 0.25rem;
+  padding-left: 0.1rem;
+  font-size: 0.93rem;
+}
+:where(.mistakes-page, .scout-page) .info-line .line {
+  line-height: 1.7;
+}
+:where(.mistakes-page, .scout-page) .info-line .line-move {
+  font-weight: 500;
+}
+:where(.mistakes-page, .scout-page) .info-facts {
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+:where(.mistakes-page, .scout-page) .info-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+:where(.mistakes-page, .scout-page) .info-actions > .btn {
+  flex: 1;
+}
+:where(.mistakes-page, .scout-page) .info-actions .practice {
+  color: var(--accent-strong);
+}
+:where(.mistakes-page, .scout-page) .status-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin: -0.25rem -0.25rem 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+:where(.mistakes-page, .scout-page) .status-banner.is-good {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* Quiz card (OM gameQuiz.css): 17–22rem beside the board. */
+:where(.mistakes-page, .scout-page) .quiz-card {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+:where(.mistakes-page, .scout-page) .quiz-card .quiz-correct {
+  color: var(--accent-strong);
+}
+:where(.mistakes-page, .scout-page) .quiz-card .quiz-wrong {
+  color: var(--danger);
+}
+:where(.mistakes-page, .scout-page) .quiz-card .quiz-playable {
+  color: var(--theirs);
+}
+:where(.mistakes-page, .scout-page) .quiz-card .quiz-text {
+  margin: 0;
+}
+
+/* ── Ranking (OM .position-ranking, .departure-groups) ───────────────── */
+:where(.mistakes-page, .scout-page) .ranking {
+  display: grid;
+  gap: 0.55rem;
+}
+:where(.mistakes-page, .scout-page) .ranking-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+:where(.mistakes-page, .scout-page) .ranking-head h2 {
+  font-size: 1.05rem;
+}
+:where(.mistakes-page, .scout-page) .live-label {
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+:where(.mistakes-page, .scout-page) .ranking .choice-row {
+  margin: 0;
+}
+:where(.mistakes-page, .scout-page) .ranking .choice-line {
+  justify-content: flex-start;
+  gap: 0.6rem;
+}
+:where(.mistakes-page, .scout-page) .ranking-rows {
+  position: relative;
+  max-height: clamp(12rem, 45dvh, 30rem);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-block: 1px solid var(--border);
+  overscroll-behavior: contain;
+}
+:where(.mistakes-page, .scout-page) .ranking-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+:where(.mistakes-page, .scout-page) .ranking-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.45rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.55rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.94rem;
+  text-align: left;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+:where(.mistakes-page, .scout-page) .ranking-row:hover {
+  background: var(--surface-2);
+}
+:where(.mistakes-page, .scout-page) .ranking-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+:where(.mistakes-page, .scout-page) .ranking-row:focus-visible {
+  outline: 2px solid var(--focus);
+}
+:where(.mistakes-page, .scout-page) .ranking-row[data-depth='1'] {
+  padding-left: 1.4rem;
+}
+:where(.mistakes-page, .scout-page) .ranking-row[data-depth='2'],
+:where(.mistakes-page, .scout-page) .ranking-row[data-depth='3'] {
+  padding-left: 2.2rem;
+}
+:where(.mistakes-page, .scout-page) .row-index {
+  align-self: start;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+:where(.mistakes-page, .scout-page) .row-main {
+  display: grid;
+  min-width: 0;
+}
+:where(.mistakes-page, .scout-page) .row-line1 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+:where(.mistakes-page, .scout-page) .row-habit {
+  font-weight: 650;
+  white-space: nowrap;
+}
+:where(.mistakes-page, .scout-page) .row-context {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:where(.mistakes-page, .scout-page) .row-line2 {
+  color: var(--faint);
+  font-size: 0.85rem;
+}
+:where(.mistakes-page, .scout-page) .row-line2 > span {
+  white-space: nowrap;
+}
+:where(.mistakes-page, .scout-page) .row-line2 .tone-good {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+:where(.mistakes-page, .scout-page) .row-count {
+  color: var(--accent-strong);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+:where(.mistakes-page, .scout-page) .row-sev,
+:where(.mistakes-page, .scout-page) .row-strip-meta {
+  display: none;
+}
+:where(.mistakes-page, .scout-page) .ranking-more {
+  justify-self: start;
+}
+:where(.mistakes-page, .scout-page) .ranking-empty {
+  padding: 0.75rem 0;
+  color: var(--muted);
+}
+:where(.mistakes-page, .scout-page) .ranking .skeleton-row {
+  min-height: 3rem;
+}
+
+/* ── Lower cards ─────────────────────────────────────────────────────── */
+:where(.mistakes-page, .scout-page) .card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.5rem;
+}
+:where(.mistakes-page, .scout-page) .card-head h2 {
+  font-size: 1.05rem;
+}
+:where(.mistakes-page, .scout-page) .card-head p {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+:where(.mistakes-page, .scout-page) .mistake-games {
+  scroll-margin-top: calc(var(--topbar-h) + 1rem);
+}
+:where(.mistakes-page, .scout-page) .mistake-games:focus {
+  outline: none;
+}
+:where(.mistakes-page, .scout-page) .games-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+:where(.mistakes-page, .scout-page) .games-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0.35rem;
+  font-size: 0.94rem;
+}
+:where(.mistakes-page, .scout-page) .games-list > li + li {
+  border-top: 1px solid var(--border);
+}
+:where(.mistakes-page, .scout-page) .game-when {
+  min-width: 0;
+}
+:where(.mistakes-page, .scout-page) .game-result {
+  font-weight: 600;
+}
+:where(.mistakes-page, .scout-page) .game-played {
+  margin-left: auto;
+  color: var(--muted);
+}
+:where(.mistakes-page, .scout-page) .game-played .move {
+  color: var(--text);
+}
+:where(.mistakes-page, .scout-page) .game-played .move-habit {
+  color: var(--move-habit);
+}
+:where(.mistakes-page, .scout-page) .game-played .move-theirs {
+  color: var(--move-theirs);
+}
+:where(.mistakes-page, .scout-page) .games-list .game-link {
+  color: var(--accent-strong);
+  font-weight: 550;
+  white-space: nowrap;
+}
+:where(.mistakes-page, .scout-page) .games-more {
+  margin-top: 0.5rem;
+}
+
+/* ── Your games and Filters cards ────────────────────────────────────── */
+:where(.mistakes-page, .scout-page) .card-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+:where(.mistakes-page, .scout-page) .card-title-row h2 {
+  font-size: 1.05rem;
+}
+:where(.mistakes-page, .scout-page) .card-title-row .count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+:where(.mistakes-page, .scout-page) .account-field {
+  display: grid;
+  gap: 0.25rem;
+}
+:where(.mistakes-page, .scout-page) .account-field .input {
+  font-size: 16px;
+}
+:where(.mistakes-page, .scout-page) .account-status {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+:where(.mistakes-page, .scout-page) .your-games-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+:where(.mistakes-page, .scout-page) .your-games .pgn-import h3 {
+  font-size: 0.95rem;
+}
+:where(.mistakes-page, .scout-page) .inline-status {
+  color: var(--accent-strong);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+:where(.mistakes-page, .scout-page) .filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.mistakes-page, .scout-page) .filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.25rem 0.1rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+:where(.mistakes-page, .scout-page) .filter-chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+:where(.mistakes-page, .scout-page) .filter-chip button:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:where(.mistakes-page, .scout-page) .filters-card .search-field .input {
+  font-size: 16px;
+}
+:where(.mistakes-page, .scout-page) .filters-card .segmented {
+  min-width: 0;
+}
+:where(.mistakes-page, .scout-page) .filters-card details.more-filters > summary {
+  padding-block: 0.35rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+:where(.mistakes-page, .scout-page) .more-filters-body {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.4rem;
+}
+:where(.mistakes-page, .scout-page) .speed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+:where(.mistakes-page, .scout-page) .your-games-accounts {
+  display: flex;
+  flex-direction: column;
+}
+:where(.mistakes-page, .scout-page) .your-games-accounts > * + * {
+  margin-top: 0.55rem;
+}
+:where(.mistakes-page, .scout-page) .your-games-accounts > .inline-status:empty {
+  margin-top: 0;
+}
+:where(.mistakes-page, .scout-page) .search-field {
+  position: relative;
+  display: block;
+}
+:where(.mistakes-page, .scout-page) .search-field .search-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.65rem;
+  color: var(--faint);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+:where(.mistakes-page, .scout-page) .search-field .input {
+  width: 100%;
+  padding-left: 2.1rem;
+}
+
+/* ── Phone sheet: Games and filters (OM games.css drawer) ────────────── */
+/* Inside the sheet the column's cards are plain sections: whitespace, no boxes in a box. */
+:where(.mistakes-page, .scout-page) .games-filters-sheet {
+  display: grid;
+  gap: 1.5rem;
+}
+:where(.mistakes-page, .scout-page) .games-filters-sheet .card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* ── States ──────────────────────────────────────────────────────────── */
+:where(.mistakes-page, .scout-page) .mistakes-empty {
+  display: grid;
+  gap: 0.6rem;
+}
+:where(.mistakes-page, .scout-page) .mistakes-empty p {
+  font-weight: 600;
+}
+:where(.mistakes-page, .scout-page) .mistakes-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ── Phones (800 px and narrower; OM games.css:223, styles.css:2022) ─── */
+@media (max-width: 800px) {
+  .mistakes-page {
+    gap: 0.65rem;
+  }
+  .mistakes-page .setup-title h1 {
+    font-size: 1.3rem;
+  }
+  .mistakes-page > .setup-head {
+    gap: 0.5rem;
+    padding-top: 0.4rem;
+  }
+  .mistakes-page .setup-title {
+    flex-basis: 100%;
+  }
+  .mistakes-page .setup-actions {
+    flex: 1;
+    justify-content: space-between;
+  }
+  :where(.mistakes-page, .scout-page) .review-workspace[data-filters] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :where(.mistakes-page, .scout-page) .mistake-board-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+  :where(.mistakes-page, .scout-page) .review-workspace .ranking {
+    position: static;
+    order: 1;
+    padding: 0.6rem 0.75rem;
+  }
+  :where(.mistakes-page, .scout-page) .review-workspace .mistake-diagram,
+  :where(.mistakes-page, .scout-page) .review-workspace .position-nav {
+    align-self: center;
+    width: min(100%, max(16rem, 100dvh - 16rem), 29rem);
+  }
+  :where(.mistakes-page, .scout-page) .review-workspace[data-mode='quiz'] .mistake-diagram {
+    width: min(100%, max(15rem, 100dvh - 20rem), 29rem);
+  }
+  :where(.mistakes-page, .scout-page) .position-nav .btn {
+    padding-inline: 0.55rem;
+  }
+  :where(.mistakes-page, .scout-page) .mistake-info,
+  :where(.mistakes-page, .scout-page) .quiz-card,
+  :where(.mistakes-page, .scout-page) .mistake-games {
+    padding: 0.85rem;
+  }
+  /* The ranking as a sideways strip of cards (OM :2068). */
+  :where(.mistakes-page, .scout-page) .ranking-rows {
+    display: flex;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    border-block: 1px solid var(--border);
+  }
+  :where(.mistakes-page, .scout-page) .ranking-rows > li {
+    flex: none;
+    max-width: 78%;
+    scroll-snap-align: start;
+  }
+  :where(.mistakes-page, .scout-page) .ranking-rows > li + li {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+  :where(.mistakes-page, .scout-page) .ranking-row {
+    height: 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    row-gap: 0.05rem;
+    padding-block: 0.45rem;
+  }
+  :where(.mistakes-page, .scout-page) .ranking-row[data-depth] {
+    padding-left: 0.55rem;
+  }
+  :where(.mistakes-page, .scout-page) .row-context,
+  :where(.mistakes-page, .scout-page) .row-line2,
+  :where(.mistakes-page, .scout-page) .ranking-row > .row-count {
+    display: none;
+  }
+  :where(.mistakes-page, .scout-page) .row-sev,
+  :where(.mistakes-page, .scout-page) .row-strip-meta {
+    display: block;
+  }
+  :where(.mistakes-page, .scout-page) .row-sev {
+    color: var(--accent-strong);
+    font-weight: 650;
+    font-size: 0.88rem;
+  }
+  :where(.mistakes-page, .scout-page) .row-strip-meta {
+    color: var(--faint);
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+  :where(.mistakes-page, .scout-page) .row-habit {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :where(.mistakes-page, .scout-page) .games-list > li {
+    display: grid;
+    justify-content: stretch;
+  }
+  :where(.mistakes-page, .scout-page) .game-played {
+    margin-left: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(.mistakes-page, .scout-page) .ranking-row[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

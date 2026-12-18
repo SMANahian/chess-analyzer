@@ -151,5 +151,5 @@ export async function copyText(text: string): Promise<void> {
   ta.select();
   const ok = document.execCommand('copy');
   ta.remove();
-  if (!ok) throw new Error('Copy failed: your browser blocked clipboard access.');
+  if (!ok) throw new Error('Clipboard access is blocked.');
 }

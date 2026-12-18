@@ -31,7 +31,7 @@ describe('jobView', () => {
 
   it('shows download progress with a Lichess ETA', () => {
     const v = jobView(sync({ account: { platform: 'lichess', username: 'hero' }, fetched: 100, expected: 300, added: 90 }), null, NOW);
-    expect(v?.title).toBe('Downloading your games from Lichess (hero)');
+    expect(v?.title).toBe('Downloading your Lichess games');
     expect(v?.detail).toBe('100 of 300 games · 90 new');
     expect(v?.fraction).toBeCloseTo(1 / 3);
     expect(v?.eta).toBe('about 10 s'); // 200 games at 20/s
@@ -40,29 +40,31 @@ describe('jobView', () => {
 
   it('says “their games” for a scouted player', () => {
     const s = sync({ profileId: 'rival', account: { platform: 'chesscom', username: 'Rival' }, fetched: 40 });
-    expect(jobView(s, null, NOW, { selfId: 'p' })?.title).toBe('Downloading their games from Chess.com (Rival)');
-    expect(jobView(s, null, NOW, { selfId: 'rival' })?.title).toBe('Downloading your games from Chess.com (Rival)');
+    expect(jobView(s, null, NOW, { selfId: 'p' })?.title).toBe('Downloading their Chess.com games');
+    expect(jobView(s, null, NOW, { selfId: 'rival' })?.title).toBe('Downloading your Chess.com games');
   });
 
-  it('counts down a rate-limit pause', () => {
-    const v = jobView(sync({ phase: 'cooldown', cooldownUntil: NOW + 45_000, account: { platform: 'lichess', username: 'x' } }), null, NOW);
+  it('counts down a rate-limit pause (nothing resumes by itself, so it says when to try again)', () => {
+    const paused = sync({ phase: 'cooldown', cooldownUntil: NOW + 45_000, account: { platform: 'lichess', username: 'x' } });
+    const v = jobView(paused, null, NOW);
     expect(v?.title).toBe('Lichess asked us to pause');
-    expect(v?.detail).toContain('45 s');
+    expect(v?.detail).toBe('Try again in 45 s');
     expect(v?.fraction).toBeNull();
+    expect(jobView(paused, null, NOW + 50_000)?.detail).toBe('Try again now');
   });
 
-  it('shows analysis progress by weight, with the mistakes found, the order note and ETA', () => {
+  it('shows analysis progress by weight, with the mistakes found and ETA, and no explanatory note', () => {
     const v = jobView(null, analysis({ etaMs: 4 * 60_000 }), NOW, { selfId: 'p', leaksShown: 3 });
-    expect(v?.detail).toBe('60% done · 3 mistakes found so far');
-    expect(v?.note).toBe('The positions you reach most often are checked first (41 of 310).');
+    expect(v?.detail).toBe('60% · 3 mistakes found');
+    expect(v?.note).toBeUndefined();
     expect(v?.fraction).toBeCloseTo(0.6);
     expect(v?.eta).toBe('about 4 min');
   });
 
   it('counts findings, not listed mistakes, for a scouted player', () => {
     const v = jobView(null, analysis({ profileId: 'rival' }), NOW, { selfId: 'p', leaksShown: 3 });
-    expect(v?.detail).toBe('60% done · 3 findings so far');
-    expect(v?.note).toBe('The positions they reach most often are checked first (41 of 310).');
+    expect(v?.detail).toBe('60% · 3 findings');
+    expect(v?.note).toBeUndefined();
   });
 
   it('has an indeterminate preparing phase', () => {

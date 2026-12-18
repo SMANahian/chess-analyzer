@@ -415,7 +415,7 @@ export async function analyzeProfile(profileId: string, deps: AnalysisDeps): Pro
     progress.set({
       phase: 'done',
       etaMs: 0,
-      ...(failed > 0 ? { error: `${failed} position${failed === 1 ? '' : 's'} could not be evaluated.` } : {}),
+      ...(failed > 0 ? { error: `${failed} position${failed === 1 ? '' : 's'} couldn’t be checked.` } : {}),
     });
     return { mistakes: produced.size, positions: candidates.length, complete: failed === 0 };
   } catch (err) {

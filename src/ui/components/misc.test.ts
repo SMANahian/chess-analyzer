@@ -31,6 +31,9 @@ describe('friendlyError', () => {
   it('suggests a PGN upload for network, CORS and rate limits', () => {
     expect(friendlyError(sourceError('network')).suggestPgn).toBe(true);
     expect(friendlyError(sourceError('rate-limited')).title).toContain('Lichess asked us to slow down');
+    // One sentence that says what to do (text policy); the network one keeps the PGN way around it.
+    expect(friendlyError(sourceError('rate-limited')).text).toBe('Wait a minute and try again.');
+    expect(friendlyError(sourceError('network')).text).toBe('Check your connection or ad-blocker, or upload a PGN file instead.');
     expect(friendlyError(new TypeError('Failed to fetch')).kind).toBe('network');
   });
 

@@ -9,8 +9,8 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
 - Each page file **default-exports** a component taking `{ route }` (`PageProps` from `../router`).
   `app.tsx` finds it with `import.meta.glob`: `practice/PracticePage.tsx` is eager; `practice/SessionPage.tsx`,
   `mistakes/MistakesPage.tsx`, `scout/ScoutPage.tsx`, `openings/OpeningsPage.tsx`, `data/DataPage.tsx` and
-  `help/HelpPage.tsx` are lazy. A missing file shows “Coming soon” in development and “This page isn’t
-  available yet” in production, so no edit to `app.tsx` is needed when a page lands.
+  `help/HelpPage.tsx` are lazy. A missing file shows “Coming soon” in development and “Not available yet”
+  in production, so no edit to `app.tsx` is needed when a page lands.
 - The shell already handles: boot (“Opening your data…”), “Connect your games first” for `leaks`, `openings`
   and own-profile `train`, the page error boundary, focus and scroll on navigation (`focusesMain` decides;
   `replace` navigations included, so a page that only rewrites its query keeps focus and scroll),
@@ -32,6 +32,11 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
   `.muted .faint .small .num .nowrap .move .move-best .move-habit .move-theirs .row .row-between .stack*`.
 - A package never styles another package’s classes; page CSS files are imported by their page modules.
 - Store actions may throw or reject: use `runAction(fn, { success? })` or `useAction()` from `hooks.ts`.
+- Text policy in the shared components: a `hint` (`Field`, `Segmented` options, `Toggle`, `RangeField`,
+  `Choice`, `DropZone`) is never shown; it is the control’s screen-reader description only. `Banner`,
+  `EmptyState` and `ToastView` draw no icon (`icon` and `tone` are accepted and ignored). `ProgressCard`
+  shows a title, one data line (“120 of 300 games · about 6 s left”), the bar and Cancel; `firstRun` is
+  accepted but adds nothing. `statusToastText` is one sentence (“2…c4?? marked as mastered.”).
 
 ## Modules
 

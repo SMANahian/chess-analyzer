@@ -677,7 +677,7 @@ export function refresh(profileId?: string): Promise<void>;  // sync then analys
 export function analyze(profileId?: string): Promise<void>;
 export function scanPgn(file: Blob): Promise<{ name: string; games: number }[]>;   // "Which of these is you?"
 export function importPgn(file: Blob, opts: { aliases?: string[]; asColor?: Color; profileId?: string }): Promise<void>; // resolves once stored; analysis runs in the background
-// importPgn into the example (a `demo` profile) throws "The example report can’t take your games. Analyze your own games first."
+// importPgn into the example (a `demo` profile) throws "The example report can’t take your games."
 export function cancelJobs(): void;
 export function setMistakeStatus(id: string, status: MistakeStatus, opts?: { reason?: 'repertoire' | 'other'; snoozeDays?: number }): Promise<void>;
 export function updateSettings(patch: Partial<Settings>): Promise<void>;
@@ -695,15 +695,14 @@ export function loadScout(profileId: string): Promise<{ profile: Profile; mistak
 export function exportData(): Promise<Blob>;              // v3 backup JSON; records lastBackupAt
 export function exportMistakesPgn(): Promise<Blob>;       // the visible mistakes as PGN
 /** Reads and checks a backup once (refused while a job runs here or in another tab; not JSON → "This file is not a
- *  Chess Analyzer backup (it is not valid JSON)."; then parseBackup's checks) without writing anything. restore()
+ *  Chess Analyzer backup."; then parseBackup's checks) without writing anything. restore()
  *  writes the parsed data, after checking the jobs again (currentJob, queued jobs, isJobLockHeld(), then this tab's
  *  jobs once more, since one may have been queued while the lock was queried: it throws if one started meanwhile;
  *  a held lock counts as another tab's only when this tab runs no job), sets syncProgress and analysisProgress to
  *  null (how the earlier jobs ended was about the replaced data; kept if a job was queued meanwhile), reloads,
  *  marks the own profile for analysis at the next update when a legacy v2 backup merged games into it, and sets
  *  the notice "Backup restored: N mistakes, N games.". Errors: "Wait for the current download or analysis to
- *  finish (or cancel it) before restoring a backup." (this tab) or "Another tab is downloading or analyzing; wait
- *  for it to finish (or close it) before restoring a backup.". */
+ *  finish." (this tab) or "Busy in another tab; wait for it to finish or close it.". */
 export function previewBackup(file: Blob): Promise<{ preview: BackupPreview; restore(): Promise<{ mistakes: number; games: number }> }>;
 export function importData(file: Blob): Promise<void>;    // previewBackup, then restore(): replace-mode restore (legacy v2 merges)
 export function positionEval(posKey: string): Promise<PositionEval | undefined>;   // this engine build's cached eval (eval chips); undefined if never analyzed here
@@ -726,8 +725,8 @@ export function deepLinkAccounts(hash: string, search?: string): Account[];   //
 ```
 
 **Job notices.** `topic: 'job'` and `profileId` go on the notices about a profile's download or analysis:
-per-account sync errors (rate limits included), partial analyses ("1 position could not be evaluated. The next
-update tries them again.") and "Another tab is already analyzing; this page will update when it finishes.".
+per-account sync errors (rate limits included), partial analyses ("1 position couldn’t be checked.") and
+"Analyzing in another tab.".
 `dedupeKey` is set only when a ProgressCard of that profile renders the same state, so the UI may drop the
 notice as a duplicate:
 - a sync where every account failed and there was exactly one error, so `syncProgress` ends `error`: `` `s${error}` ``
@@ -738,8 +737,8 @@ notice as a duplicate:
 A sync that ends `done` with some accounts failing, fails with two or more errors, or ends `cooldown` (its only
 account was rate-limited: the card shows "… asked us to pause", not a finished state) gets no `dedupeKey`.
 Other notices (PGN import summary, backup restored, deep links, account checks, other errors) have no topic.
-A file import while another tab holds the job lock is not dropped: it rejects with "Another tab is downloading
-or analyzing right now; try again when it has finished."
+A file import while another tab holds the job lock is not dropped: it rejects with "Busy in another tab; try
+again when it finishes."
 
 ### Browser storage keys
 Per-browser preferences and state live in Web Storage under `ca:` keys (every access is guarded: blocked

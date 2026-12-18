@@ -51,10 +51,10 @@ describe('finishedState: what Retry / Resume restarts', () => {
   });
 
   it('an analysis that finished with positions it could not check says so, with its own dismiss key', () => {
-    const a = analysis({ profileId: 'scout-4', phase: 'done', error: '3 positions could not be evaluated.' });
+    const a = analysis({ profileId: 'scout-4', phase: 'done', error: '3 positions couldn’t be checked.' });
     const f = finishedState(null, a);
     expect(f).toMatchObject({ tone: 'info', key: `d${a.startedAt}`, retry: { kind: 'analyze', profileId: 'scout-4' } });
-    expect(f?.text).toBe('3 positions could not be evaluated. The next update tries them again.');
+    expect(f?.text).toBe('3 positions couldn’t be checked.');
   });
 
   it('is null after a clean finish', () => {
@@ -66,7 +66,7 @@ describe('jobView copy', () => {
   it('titles a PGN import as such, with its progress from the file', () => {
     const v = jobView(sync({ fetched: 120, added: 100, message: 'Reading the PGN file (45%)' }), null, NOW);
     expect(v?.title).toBe('Reading your PGN file');
-    expect(v?.detail).toBe('120 games read · 100 new');
+    expect(v?.detail).toBe('120 games · 100 new');
     expect(v?.fraction).toBeCloseTo(0.45);
   });
 
@@ -85,29 +85,36 @@ describe('jobView copy', () => {
     expect(v?.eta).toBe('about 5 s'); // 120 games at 20/s
   });
 
-  it('keeps an informative message (the Chess.com month)', () => {
+  it('keeps an informative message (the Chess.com month), without the site the title already names', () => {
     expect(syncMessageDetail('Chess.com: 2024/05')).toBe('Chess.com: 2024/05');
     expect(syncMessageDetail('Lichess: downloading games (about 12 s left)')).toBe('');
     expect(syncMessageDetail(undefined)).toBe('');
+    const v = jobView(sync({ account: { platform: 'chesscom', username: 'x' }, fetched: 30, expected: 50, message: 'Chess.com: 2024/05' }), null, NOW);
+    expect(v?.title).toBe('Downloading your Chess.com games');
+    expect(v?.detail).toBe('30 of 50 games · May 2024');
+  });
+
+  it('counts the games of a first download without a redundant “new” count', () => {
+    const v = jobView(sync({ account: { platform: 'lichess', username: 'hero' }, fetched: 120, expected: 300, added: 120 }), null, NOW);
+    expect(v?.detail).toBe('120 of 300 games');
   });
 
   it('counts the mistakes the list shows for the own profile, and findings for anyone else', () => {
-    expect(jobView(null, analysis({}), NOW, { selfId: 'self', leaksShown: 36 })?.detail).toBe('60% done · 36 mistakes found so far');
-    expect(jobView(null, analysis({ profileId: 'scout' }), NOW, { selfId: 'self', leaksShown: 36 })?.detail).toBe('60% done · 41 findings so far');
-    expect(jobView(null, analysis({ weightDone: 920 }), NOW, { selfId: 'self', leaksShown: 1 })?.detail).toBe('92% done · 1 mistake found so far');
+    expect(jobView(null, analysis({}), NOW, { selfId: 'self', leaksShown: 36 })?.detail).toBe('60% · 36 mistakes found');
+    expect(jobView(null, analysis({ profileId: 'scout' }), NOW, { selfId: 'self', leaksShown: 36 })?.detail).toBe('60% · 41 findings');
+    expect(jobView(null, analysis({ weightDone: 920 }), NOW, { selfId: 'self', leaksShown: 1 })?.detail).toBe('92% · 1 mistake found');
   });
 
-  it('notes that the positions reached most often are checked first', () => {
-    expect(jobView(null, analysis({}), NOW, { selfId: 'self' })?.note).toBe('The positions you reach most often are checked first (41 of 310).');
-    expect(jobView(null, analysis({ profileId: 'scout' }), NOW, { selfId: 'self' })?.note).toBe(
-      'The positions they reach most often are checked first (41 of 310).',
-    );
+  it('adds no explanatory note under the counts (text policy)', () => {
+    expect(jobView(null, analysis({}), NOW, { selfId: 'self' })?.note).toBeUndefined();
+    expect(jobView(null, analysis({ profileId: 'scout' }), NOW, { selfId: 'self' })?.note).toBeUndefined();
     expect(jobView(sync({ fetched: 3 }), null, NOW)?.note).toBeUndefined();
   });
 
-  it('keeps the titles', () => {
-    expect(jobView(null, analysis({ phase: 'preparing' }), NOW)?.title).toBe('Finding the positions you reach again and again');
-    expect(jobView(null, analysis({}), NOW)?.title).toBe('Checking your positions with Stockfish');
+  it('keeps the titles short', () => {
+    expect(jobView(null, analysis({ phase: 'preparing' }), NOW)?.title).toBe('Finding recurring positions');
+    expect(jobView(null, analysis({ phase: 'preparing' }), NOW)?.detail).toBe('300 games');
+    expect(jobView(null, analysis({}), NOW)?.title).toBe('Checking with Stockfish');
   });
 });
 
@@ -135,10 +142,10 @@ describe('nextAnnouncement (the only live region for jobs)', () => {
   const view = (title: string, fraction: number | null): Pick<JobView, 'title' | 'fraction'> => ({ title, fraction });
 
   it('announces a new phase at once', () => {
-    const a = nextAnnouncement(null, view('Checking your positions with Stockfish', 0.01), NOW);
-    expect(a?.text).toBe('Checking your positions with Stockfish.');
-    const b = nextAnnouncement(a, view('Finding the positions you reach again and again', null), NOW + 1000);
-    expect(b?.text).toBe('Finding the positions you reach again and again.');
+    const a = nextAnnouncement(null, view('Checking with Stockfish', 0.01), NOW);
+    expect(a?.text).toBe('Checking with Stockfish.');
+    const b = nextAnnouncement(a, view('Finding recurring positions', null), NOW + 1000);
+    expect(b?.text).toBe('Finding recurring positions.');
   });
 
   it('stays quiet for counter and ETA changes inside a phase', () => {
@@ -156,9 +163,9 @@ describe('nextAnnouncement (the only live region for jobs)', () => {
     let last: Announcement | null = null;
     let count = 0;
     const phases: [string, number][] = [
-      ['Downloading your games from Lichess (hero)', 10],
-      ['Finding the positions you reach again and again', 3],
-      ['Checking your positions with Stockfish', 90],
+      ['Downloading your Lichess games', 10],
+      ['Finding recurring positions', 3],
+      ['Checking with Stockfish', 90],
     ];
     let t = NOW;
     for (const [title, seconds] of phases) {

@@ -47,7 +47,7 @@ export function ShortcutTable({ headingLevel = 3 }: { headingLevel?: 2 | 3 }): J
                 </dt>
                 <dd>
                   {row.action}
-                  {row.single && !on ? <span class="muted"> (turned off)</span> : null}
+                  {row.single && !on ? <span class="muted"> (off)</span> : null}
                 </dd>
               </div>
             ))}

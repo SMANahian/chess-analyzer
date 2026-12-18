@@ -37,8 +37,7 @@ export const CREDITS: readonly Credit[] = [
   { lead: 'Chess logic by', name: 'chessops', href: 'https://github.com/niklasf/chessops', license: 'GPL-3.0+' },
   { lead: 'Pieces:', name: 'cburnett', license: 'GPL-2.0+' },
   { lead: 'Opening names:', name: 'lichess-org/chess-openings', href: 'https://github.com/lichess-org/chess-openings', license: 'CC0' },
-  { lead: 'Board sounds: synthesized with a generator adapted from', name: 'OpenMoves', href: OPENMOVES_URL },
-  { lead: 'Design and some CSS adapted from', name: 'OpenMoves', href: OPENMOVES_URL, after: ' by the same author' },
+  { lead: 'Design, some CSS and the board-sound generator adapted from', name: 'OpenMoves', href: OPENMOVES_URL, after: ' by the same author' },
 ];
 
 export const NOT_AFFILIATED = 'Not affiliated with Lichess or Chess.com.';

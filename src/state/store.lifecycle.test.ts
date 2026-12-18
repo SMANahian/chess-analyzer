@@ -85,9 +85,9 @@ describe('analysis that did not finish', () => {
   it('an analysis with positions the engine failed on runs again at the next refresh', async () => {
     pool.failOn.add(keyOf(AFTER_BC4));
     await setupHero();
-    expect(store.analysisProgress.value).toMatchObject({ phase: 'done', error: expect.stringMatching(/could not be evaluated/) });
+    expect(store.analysisProgress.value).toMatchObject({ phase: 'done', error: expect.stringMatching(/couldn’t be checked/) });
     // Not silent: a notice, and the failing position in the diagnostics.
-    expect(store.notice.value).toMatchObject({ kind: 'error', text: '1 position could not be evaluated. The next update tries them again.' });
+    expect(store.notice.value).toMatchObject({ kind: 'error', text: '1 position couldn’t be checked.' });
     expect(((await store.diagnostics()).lastErrors as { context: string }[]).some(e => e.context.startsWith('analysis '))).toBe(true);
     expect(moves()).toEqual([]);
     pool.failOn.clear();

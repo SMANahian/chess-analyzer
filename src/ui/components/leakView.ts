@@ -1,6 +1,7 @@
-// Pure view-model helpers for the Leaks, Openings and Scout pages: tabs, plain-language headline,
+// Pure view-model helpers for the Mistakes, Openings and Scout pages: buckets,
 // "fixed / still playing it" badges, dependency grouping, per-mistake view counts under the filters,
 // date-range options, filter summaries and line formatting. No DOM, no clock (callers pass `now`).
+// (The export names keep the old "leak" wording; the copy they return never says "leak".)
 import { START_FEN, playUci, replay, sanOf } from '../../core/chess';
 import { impactOf } from '../../core/classify';
 import { explainMistake } from '../../core/explain';
@@ -16,7 +17,7 @@ import {
   type ViewMistake,
 } from '../../core/types';
 import { scoreForColor } from '../../core/winrate';
-import { ELLIPSIS, colorName, describePawnDrop, evalWords, moveLabel, shortDate, sideToMove, speedName } from './format';
+import { ELLIPSIS, colorName, evalWords, moveLabel, shortDate, sideToMove, speedName } from './format';
 import type { Cursor } from './LineView';
 import { SEVERITY_GLYPH } from './SeverityPill';
 
@@ -58,44 +59,6 @@ export function habitLabel(m: Pick<Mistake, 'fen' | 'move' | 'severity'>): strin
   return `${moveLabel(m.fen, m.move)}${SEVERITY_GLYPH[m.severity]}`;
 }
 
-export interface Headline {
-  habit: string;
-  best: string;
-  /** Games with the habit move, games reaching the position (under the filters). */
-  k: number;
-  n: number;
-  /** Rounded win-% points lost, as shown ('12'), or '<1'. */
-  lossPct: string;
-  /** The engine's drop from the best move to the habit: '≈1.1 pawns' (see describePawnDrop). */
-  pawns: string;
-}
-
-export function headlineOf(m: Pick<Mistake, 'fen' | 'move' | 'bestMove' | 'winLoss' | 'scoreBest' | 'scorePlayed'>, k: number, n: number): Headline {
-  const pct = Math.round(m.winLoss);
-  return {
-    habit: moveLabel(m.fen, m.move),
-    best: moveLabel(m.fen, m.bestMove),
-    k,
-    n,
-    lossPct: pct < 1 ? '<1' : String(pct),
-    pawns: describePawnDrop(m.scoreBest, m.scorePlayed),
-  };
-}
-
-/** "You play 6…Nxe4 here 7 of 9 times." (or "every time (3 games)") — the frequency clause. */
-export function frequencyText(h: Pick<Headline, 'k' | 'n'>): string {
-  if (h.n > 0 && h.k >= h.n) return `every time you get here (${h.n} ${h.n === 1 ? 'game' : 'games'})`;
-  return `here ${h.k} of ${h.n} times`;
-}
-
-/** The whole headline as one sentence (for screen readers, copy and tests). */
-export function headlineText(h: Headline): string {
-  return (
-    `You play ${h.habit} ${frequencyText(h)}. ` +
-    `It costs about ${h.lossPct}% winning chances (${h.pawns}). Better: ${h.best}.`
-  );
-}
-
 export interface Badge {
   tone: 'good' | 'warn' | 'neutral';
   text: string;
@@ -105,20 +68,23 @@ export interface Badge {
 export function outcomeBadge(m: Pick<Mistake, 'lastOutcome' | 'fixedStreak'>): Badge | null {
   switch (m.lastOutcome) {
     case 'fixed':
-      return { tone: 'good', text: m.fixedStreak > 1 ? `Fixed in your last ${m.fixedStreak} games` : 'Fixed in your last game' };
+      return { tone: 'good', text: m.fixedStreak > 1 ? `Fixed last ${m.fixedStreak} games` : 'Fixed last game' };
     case 'habit':
       return { tone: 'warn', text: 'Still playing it' };
     case 'other-bad':
-      return { tone: 'neutral', text: 'A different slip last time' };
+      return { tone: 'neutral', text: 'Not fixed' };
     default:
       return null;
   }
 }
 
-/** The status shown on a row of the Mastered / Ignored / Snoozed tab. */
+/**
+ * The status shown on a row of the Mastered / My repertoire / Snoozed bucket: "Mastered Dec 3",
+ * "My repertoire" ("Ignored" for an older status set without that reason), "Until Jan 16".
+ */
 export function statusBadge(m: Pick<Mistake, 'snoozedUntil' | 'ignoreReason' | 'updatedAt'>, tab: Exclude<LeakTab, 'active'>): Badge {
   if (tab === 'snoozed') return { tone: 'neutral', text: `Until ${shortDate(m.snoozedUntil ?? 0)}` };
-  if (tab === 'ignored') return { tone: 'neutral', text: m.ignoreReason === 'repertoire' ? 'Your repertoire' : 'Ignored' };
+  if (tab === 'ignored') return { tone: 'neutral', text: m.ignoreReason === 'other' ? 'Ignored' : 'My repertoire' };
   return { tone: 'good', text: `Mastered ${shortDate(m.updatedAt)}` };
 }
 
@@ -188,32 +154,65 @@ export function lastMoveLabel(path: readonly string[]): string | undefined {
   return last && steps.length === path.length ? moveLabel(last.fen, last.uci) : undefined;
 }
 
+const toMove = (fen: string): string => `${colorName(sideToMove(fen))} to move.`;
+
+/** Cursor lines named `alt:<uci>` hold one "also fine" move from the root (the Learn board plays them). */
+export const ALT_LINE_PREFIX = 'alt:';
+
+/** "Position after 2.Nf3, on the way to the mistake. Black to move." for a cursor on the path; undefined otherwise. */
+function pathLabel(path: readonly string[], index: number): string | undefined {
+  if (index < 0) return 'Starting position. White to move.';
+  const steps = replay(path, index + 1, true);
+  const last = steps[index];
+  const after = last ? playUci(last.fen, last.uci) : undefined;
+  return last && after ? `Position after ${moveLabel(last.fen, last.uci)}, on the way to the mistake. ${toMove(after)}` : undefined;
+}
+
+/** "Position after 6.Bb5+ in the better line. Black to move." for a cursor in a line from `rootFen`. */
+function lineLabel(rootFen: string, ucis: readonly string[], index: number, where: string): string | undefined {
+  const frames = lineMoves(rootFen, ucis.slice(0, index + 1));
+  const frame = frames[index];
+  if (!frame) return undefined;
+  const before = index === 0 ? rootFen : frames[index - 1]!.fenAfter;
+  return `Position after ${moveLabel(before, frame.uci)}${where}. ${toMove(frame.fenAfter)}`;
+}
+
 /**
- * The leak board's accessible name for the position it shows (the cursor of useLineCursor): the move
- * that led to it, who is to move, and — only at the leak position, where they are drawn — the arrows.
+ * The Mistakes board's accessible name for the position it shows (the cursor of useLineCursor): the move
+ * that led to it, who is to move, and — only at the mistake position, where they are drawn — both arrows
+ * by meaning and color: "Blue dashed arrow: your move 6…Nxe4; green arrow: the better move 6…e5."
  */
 export function leakBoardLabel(m: Pick<Mistake, 'fen' | 'path' | 'move' | 'bestMove' | 'bestLine' | 'playedLine'>, cursor: Cursor): string {
-  const toMove = (fen: string): string => `${colorName(sideToMove(fen))} to move.`;
-  if (cursor?.line === 'path') {
-    if (cursor.index < 0) return 'Starting position. White to move.';
-    const steps = replay(m.path, cursor.index + 1, true);
-    const last = steps[cursor.index];
-    const after = last ? playUci(last.fen, last.uci) : undefined;
-    if (last && after) return `Position after ${moveLabel(last.fen, last.uci)}, on the way to the leak. ${toMove(after)}`;
-  } else if (cursor) {
-    const habit = moveLabel(m.fen, m.move);
-    const frames = lineMoves(m.fen, (cursor.line === 'best' ? m.bestLine : m.playedLine).slice(0, cursor.index + 1));
-    const frame = frames[cursor.index];
-    if (frame) {
-      const before = cursor.index === 0 ? m.fen : frames[cursor.index - 1]!.fenAfter;
-      const where = cursor.line === 'best' ? 'in the best line' : `in the line after your ${habit}`;
-      return `Position after ${moveLabel(before, frame.uci)} ${where}. ${toMove(frame.fenAfter)}`;
-    }
-  }
+  let text: string | undefined;
+  if (cursor?.line === 'path') text = pathLabel(m.path, cursor.index);
+  else if (cursor?.line.startsWith(ALT_LINE_PREFIX)) text = lineLabel(m.fen, [cursor.line.slice(ALT_LINE_PREFIX.length)], cursor.index, ', also fine');
+  else if (cursor?.line === 'best') text = lineLabel(m.fen, m.bestLine, cursor.index, ' in the better line');
+  else if (cursor) text = lineLabel(m.fen, m.playedLine, cursor.index, ` in the line after your ${moveLabel(m.fen, m.move)}`);
   return (
+    text ??
     `Position after ${lastMoveLabel(m.path) ?? 'the start'}. ${toMove(m.fen)} ` +
-    `Orange arrow: your usual ${moveLabel(m.fen, m.move)}. Blue arrow: the best move, ${moveLabel(m.fen, m.bestMove)}.`
+      `Blue dashed arrow: your move ${moveLabel(m.fen, m.move)}; green arrow: the better move ${moveLabel(m.fen, m.bestMove)}.`
   );
+}
+
+/**
+ * The Scout board's accessible name. With a refutation the board shows the position after their habit
+ * (path = the mistake's path plus their move) with a green arrow for the punishment; without one, the
+ * position before their move with an amber dashed arrow for it.
+ */
+export function scoutBoardLabel(m: Pick<Mistake, 'fen' | 'path' | 'move' | 'refutation'>, cursor: Cursor): string {
+  const r = m.refutation;
+  const path = r ? [...m.path, m.move] : m.path;
+  let text: string | undefined;
+  if (cursor?.line === 'path') text = pathLabel(path, cursor.index);
+  else if (r && cursor?.line.startsWith(ALT_LINE_PREFIX)) text = lineLabel(r.fen, [cursor.line.slice(ALT_LINE_PREFIX.length)], cursor.index, ', also good');
+  else if (r && cursor) text = lineLabel(r.fen, r.bestLine, cursor.index, ' in the punishment line');
+  if (text) return text;
+  const their = moveLabel(m.fen, m.move);
+  if (!r) {
+    return `Position after ${lastMoveLabel(m.path) ?? 'the start'}. ${toMove(m.fen)} Amber dashed arrow: their move ${their}. Punishment not computed yet.`;
+  }
+  return `Position after ${their}, their usual move. ${toMove(r.fen)} Green arrow: punish with ${moveLabel(r.fen, r.bestMove)}.`;
 }
 
 /** "Moves so far: 1.e4 c5 2.Nf3" — the moves leading to a training position, as text for screen readers. */
@@ -345,22 +344,36 @@ function speedsShown(f: ViewFilters, present: readonly Speed[]): Speed[] {
   return present.filter(s => f.speeds.includes(s));
 }
 
+/** One active filter: its chip label and the patch that clears just that filter (the chip's ✕). */
+export interface FilterChip {
+  key: 'color' | 'speeds' | 'ratedOnly' | 'since' | 'minGames' | 'minSeverity' | 'showLowConfidence' | 'showBook' | 'opening';
+  label: string;
+  clear: Partial<ViewFilters>;
+}
+
+/** Active (non-default) filters, each with the patch that removes it; search and sort are not counted. */
+export function filterChipList(f: ViewFilters, present: readonly Speed[], now: number): FilterChip[] {
+  const chips: FilterChip[] = [];
+  if (f.color !== 'both') chips.push({ key: 'color', label: `${colorName(f.color)} only`, clear: { color: 'both' } });
+  const shown = speedsShown(f, present);
+  if (shown.length < present.length) {
+    chips.push({ key: 'speeds', label: shown.length === 0 ? 'No time controls' : shown.map(speedName).join(', '), clear: { speeds: [...ALL_SPEEDS] } });
+  }
+  if (f.ratedOnly) chips.push({ key: 'ratedOnly', label: 'Rated only', clear: { ratedOnly: false } });
+  const months = monthsOfSince(f.since, now);
+  if (months > 0) chips.push({ key: 'since', label: `Last ${months} months`, clear: { since: 0 } });
+  if (f.minGames !== DEFAULT_FILTERS.minGames) chips.push({ key: 'minGames', label: `In ≥ ${f.minGames} games`, clear: { minGames: DEFAULT_FILTERS.minGames } });
+  if (f.minSeverity === 'mistake') chips.push({ key: 'minSeverity', label: 'Mistakes and blunders', clear: { minSeverity: DEFAULT_FILTERS.minSeverity } });
+  if (f.minSeverity === 'blunder') chips.push({ key: 'minSeverity', label: 'Blunders only', clear: { minSeverity: DEFAULT_FILTERS.minSeverity } });
+  if (f.showLowConfidence) chips.push({ key: 'showLowConfidence', label: 'Incl. borderline', clear: { showLowConfidence: false } });
+  if (f.showBook) chips.push({ key: 'showBook', label: 'Incl. book choices', clear: { showBook: false } });
+  if (f.opening) chips.push({ key: 'opening', label: f.opening, clear: { opening: null } });
+  return chips;
+}
+
 /** Active (non-default) filters as short labels; search and sort are not counted. */
 export function filterChips(f: ViewFilters, present: readonly Speed[], now: number): string[] {
-  const chips: string[] = [];
-  if (f.color !== 'both') chips.push(`${colorName(f.color)} only`);
-  const shown = speedsShown(f, present);
-  if (shown.length < present.length) chips.push(shown.length === 0 ? 'No time controls' : shown.map(speedName).join(', '));
-  if (f.ratedOnly) chips.push('Rated only');
-  const months = monthsOfSince(f.since, now);
-  if (months > 0) chips.push(`Last ${months} months`);
-  if (f.minGames !== DEFAULT_FILTERS.minGames) chips.push(`In ≥ ${f.minGames} games`);
-  if (f.minSeverity === 'mistake') chips.push('Mistakes and blunders');
-  if (f.minSeverity === 'blunder') chips.push('Blunders only');
-  if (f.showLowConfidence) chips.push('Incl. borderline');
-  if (f.showBook) chips.push('Incl. book choices');
-  if (f.opening) chips.push(f.opening);
-  return chips;
+  return filterChipList(f, present, now).map(c => c.label);
 }
 
 /** The filters with everything but search and sort back at the defaults. */
@@ -383,7 +396,7 @@ export function openingFamily(name: string): string {
   return (colon >= 0 ? name.slice(0, colon) : name).trim();
 }
 
-/** Opening families among the mistakes, most leaks first (for the opening filter). */
+/** Opening families among the mistakes, most mistakes first (for the opening filter). */
 export function openingOptions(ms: readonly Mistake[]): { value: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const m of ms) {

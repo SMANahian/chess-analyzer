@@ -60,7 +60,7 @@ export function PgnImport({ id, title, headingLevel = 2, class: cls, onImported 
     try {
       const names = await store.scanPgn(file);
       if (names.length === 0) {
-        setError(`No games found in “${file.name}”. Is it a PGN file?`);
+        setError(`No games found in “${file.name}”: choose a PGN file.`);
         setState({ step: 'idle' });
         return;
       }
@@ -200,7 +200,7 @@ function NamePicker({
         ))}
       </fieldset>
       <fieldset>
-        <legend>Or: every game in this file is mine, playing…</legend>
+        <legend>Or: I played every game as</legend>
         <div class="name-colors">
           {(['white', 'black'] as const).map(c => (
             <label key={c} class="check">

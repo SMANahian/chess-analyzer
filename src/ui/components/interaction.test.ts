@@ -103,11 +103,11 @@ describe('mistake lists', () => {
     expect(shallowEqual({ m, k: 1 }, { m: {}, k: 1 })).toBe(false);
     expect(shallowEqual<{ m: object; k: number; tab?: string }>({ m, k: 1 }, { m, k: 1, tab: 'mastered' })).toBe(false);
   });
-  it('names both mistakes after a status change', () => {
-    expect(statusToastText('mastered', '2…c4??', '3…Qa5?')).toBe('Marked as mastered. 2…c4?? moved to Mastered. Now showing 3…Qa5?.');
-    expect(statusToastText('restore', '2…c4??')).toBe('Back in your active mistakes. 2…c4?? moved to Active.');
-    expect(statusToastText('repertoire', '5.Bc4')).toBe('Marked as your repertoire. 5.Bc4 moved to My repertoire.');
-    expect(statusToastText('snooze', '2…c4??')).toBe('Snoozed for 30 days. 2…c4?? moved to Snoozed.');
+  it('names the mistake that moved after a status change, in one short sentence', () => {
+    expect(statusToastText('mastered', '2…c4??', '3…Qa5?')).toBe('2…c4?? marked as mastered.');
+    expect(statusToastText('restore', '2…c4??')).toBe('2…c4?? is active again.');
+    expect(statusToastText('repertoire', '5.Bc4')).toBe('5.Bc4 marked as your repertoire.');
+    expect(statusToastText('snooze', '2…c4??')).toBe('2…c4?? snoozed for 30 days.');
   });
 });
 

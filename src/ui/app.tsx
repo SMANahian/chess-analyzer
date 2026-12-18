@@ -97,7 +97,7 @@ function LazyPage({ file, route: r }: { file: string; route: Route }): JSX.Eleme
   if (failed) {
     return (
       <SystemCard title="This page didn’t load" actions={<ReloadButton />}>
-        You may be offline, or a new version was published. Reload to try again.
+        Check your connection, then reload.
       </SystemCard>
     );
   }
@@ -114,11 +114,7 @@ function MissingPage({ file }: { file: string }): JSX.Element {
       </SystemCard>
     );
   }
-  return (
-    <SystemCard title="This page isn’t available yet" actions={practice ? null : <GoToPractice />}>
-      This part of Chess Analyzer is still being built.
-    </SystemCard>
-  );
+  return <SystemCard title="Not available yet" actions={practice ? null : <GoToPractice />} />;
 }
 
 function PageLoading(): JSX.Element {
@@ -204,18 +200,12 @@ function NeedsProfile(): JSX.Element {
           Get started
         </a>
       }
-    >
-      Enter a Lichess or Chess.com username, or upload a PGN, and this page fills in.
-    </SystemCard>
+    />
   );
 }
 
 function NotFound(): JSX.Element {
-  return (
-    <SystemCard title="Page not found" actions={<GoToPractice />}>
-      This link doesn’t lead anywhere in Chess Analyzer.
-    </SystemCard>
-  );
+  return <SystemCard title="Page not found" actions={<GoToPractice />} />;
 }
 
 function BootSplash(): JSX.Element {
@@ -229,22 +219,20 @@ function BootSplash(): JSX.Element {
       <p class="loading-line" role="status">
         <Spinner label="" size={18} /> Opening your data…
       </p>
-      {slow ? (
-        <p class="muted">This is taking longer than usual. If Chess Analyzer is open in another tab, close it and reload this one.</p>
-      ) : null}
+      {slow ? <p class="muted">Close other Chess Analyzer tabs, then reload.</p> : null}
     </section>
   );
 }
 
-function ReloadButton(): JSX.Element {
+function ReloadButton({ small = false }: { small?: boolean }): JSX.Element {
   return (
-    <button type="button" class="btn" onClick={() => location.reload()}>
-      <Icon name="refresh" size={18} /> Reload
+    <button type="button" class={small ? 'btn small' : 'btn'} onClick={() => location.reload()}>
+      <Icon name="refresh" size={small ? 16 : 18} /> Reload
     </button>
   );
 }
 
-/** The storage-failure banner (spec §3.4), full width under the header; dismissible. */
+/** The storage-failure banner (spec §3.4), full width under the header: one sentence and actions; dismissible. */
 function FatalPanel(): JSX.Element | null {
   const [hidden, setHidden] = useState(false);
   if (bootState.value !== 'failed' || hidden) return null;
@@ -253,13 +241,11 @@ function FatalPanel(): JSX.Element | null {
     <div class="temporary-banner fatal" role="alert">
       <div class="fatal-body">
         <p>
-          <strong>Chess Analyzer couldn’t open its storage.</strong> Your browser may be blocking site storage (private browsing,
-          strict privacy settings) or be too old. You can look around, but nothing will be saved. Try a normal window or another
-          browser. If that doesn’t help, copy the diagnostics into a GitHub issue.
+          <strong>Nothing can be saved in this browser:</strong> try a normal window or another browser.
         </p>
         <div class="fatal-actions">
-          <ReloadButton />
-          <CopyButton text={() => collectDiagnostics(err)} label="Copy diagnostics" class="btn" />
+          <ReloadButton small />
+          <CopyButton text={() => collectDiagnostics(err)} label="Copy diagnostics" class="btn small" />
         </div>
         <details class="small">
           <summary>Technical details</summary>
@@ -298,7 +284,7 @@ class PageBoundary extends Component<{ children: ComponentChildren; resetKey: st
     if (!error) return this.props.children;
     return (
       <SystemCard
-        title="Something broke on this page"
+        title="Something went wrong"
         actions={
           <>
             <GoToPractice />
@@ -307,8 +293,7 @@ class PageBoundary extends Component<{ children: ComponentChildren; resetKey: st
           </>
         }
       >
-        Your data is safe. Reloading usually fixes it; if not, please report it with the diagnostics. If it keeps happening,{' '}
-        <a href={href('data')}>Your data</a> lets you download a backup or start again.
+        Your data is safe.
       </SystemCard>
     );
   }
@@ -450,7 +435,7 @@ function DemoBanner({ demo }: { demo: Profile }): JSX.Element {
   return (
     <div class="demo-banner">
       <p>
-        <strong>You’re looking at an example report.</strong> A made-up player’s games. Explore freely.{' '}
+        <strong>You’re looking at an example report.</strong>{' '}
         <button type="button" class="btn small" disabled={pending} onClick={() => void run(leave)}>
           Analyze my own games
         </button>
@@ -589,35 +574,27 @@ export function RecoveryScreen({ error }: { error: unknown }): JSX.Element {
     <div class="app">
       <main id="main" class="start-main recovery" data-page="recovery" tabIndex={-1}>
         <div class="hero">
-          <h1>Chess Analyzer ran into a problem</h1>
-          <p class="page-sub">Something in the data stored in this browser stopped the app from showing. Nothing has been deleted.</p>
+          <h1>Something went wrong</h1>
+          <p class="page-sub">Nothing has been deleted.</p>
         </div>
-        <section class="card recovery-card" aria-labelledby="recovery-steps">
-          <h2 id="recovery-steps">What you can do</h2>
-          <ol class="recovery-steps">
-            <li>Reload the page. That fixes most one-off problems.</li>
-            <li>If this screen comes back, create a backup: it keeps your practice history and helps with a bug report.</li>
-            <li>Then delete all data and start again (a backup made after the problem started may bring it back when restored).</li>
-          </ol>
+        <div class="recovery-card">
+          <p>If reloading doesn’t help, create a backup, then delete all data.</p>
           <div class="recovery-actions">
             <ReloadButton />
             <BackupButton />
             <DeleteAllData />
           </div>
-          <p class="note">
-            Please report the problem on{' '}
+          <p class="recovery-report note">
             <a href={ISSUES_URL} target="_blank" rel="noopener noreferrer">
-              GitHub
-              <span class="sr-only"> (opens in a new tab)</span>
-            </a>{' '}
-            with the diagnostics (they contain no games).{' '}
+              Report on GitHub ↗<span class="sr-only"> (opens in a new tab)</span>
+            </a>
             <CopyButton text={() => collectDiagnostics(error)} label="Copy diagnostics" />
           </p>
           <details class="small">
             <summary>Technical details</summary>
             <pre>{errorText(error)}</pre>
           </details>
-        </section>
+        </div>
       </main>
     </div>
   );
@@ -633,7 +610,7 @@ function BackupButton(): JSX.Element {
       downloadBlob(blob, `chess-analyzer-backup-${isoDate(Date.now())}.json`);
       setState({ busy: false, text: 'Backup downloaded.' });
     } catch (err) {
-      setState({ busy: false, text: `The backup couldn’t be made: ${friendlyError(err).text}`, error: true });
+      setState({ busy: false, text: `Backup failed: ${friendlyError(err).text}`, error: true });
     }
   };
   return (

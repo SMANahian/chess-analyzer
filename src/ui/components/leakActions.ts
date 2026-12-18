@@ -11,24 +11,18 @@ export const SNOOZE_DAYS = 30;
 export type StatusAction = 'mastered' | 'repertoire' | 'snooze' | 'restore';
 
 const DONE_TEXT: Readonly<Record<StatusAction, string>> = {
-  mastered: 'Marked as mastered.',
-  repertoire: 'Marked as your repertoire.',
-  snooze: `Snoozed for ${SNOOZE_DAYS} days.`,
-  restore: 'Back in your active mistakes.',
-};
-const MOVED_TO: Readonly<Record<StatusAction, string>> = {
-  mastered: 'Mastered',
-  repertoire: 'My repertoire',
-  snooze: 'Snoozed',
-  restore: 'Active',
+  mastered: 'marked as mastered.',
+  repertoire: 'marked as your repertoire.',
+  snooze: `snoozed for ${SNOOZE_DAYS} days.`,
+  restore: 'is active again.',
 };
 
 /**
- * The toast after a status change, naming the mistake that moved and the one now shown:
- * "Marked as mastered. 2…c4?? moved to Mastered. Now showing 3…Qa5?."
+ * The toast after a status change: one short sentence naming the mistake that moved, "2…c4?? marked
+ * as mastered." The mistake shown next (`next`) is no longer named (text policy: one short sentence).
  */
 export function statusToastText(action: StatusAction, moved: string, next?: string): string {
-  return `${DONE_TEXT[action]} ${moved} moved to ${MOVED_TO[action]}.${next ? ` Now showing ${next}.` : ''}`;
+  return `${moved} ${DONE_TEXT[action]}`;
 }
 
 interface Snapshot {

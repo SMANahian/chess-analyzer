@@ -173,7 +173,7 @@ describe('init', () => {
     expect(store.selfProfile.value!.accounts).toEqual([{ platform: 'lichess', username: 'Hero' }]);
     expect(store.notice.value).toMatchObject({
       kind: 'info',
-      text: 'This link analyzes someone / else. Your own profile is Hero.',
+      text: 'This link is for someone / else, not Hero.',
       action: { label: 'Analyze someone / else instead' },
     });
     // Not about a job: no topic, nothing a ProgressCard shows.
@@ -265,7 +265,7 @@ describe('setupSelf and refresh', () => {
     expect(err).toMatchObject({
       kind: 'not-found',
       account: { platform: 'lichess', username: 'ghost' },
-      message: 'No Lichess account “ghost”. Check the spelling (it’s the name in your profile URL).',
+      message: 'No Lichess account “ghost”.',
     });
 
     const cc = new FakeChesscom('Closed1');
@@ -276,7 +276,7 @@ describe('setupSelf and refresh', () => {
     store.__setTestDeps({ fetchImpl: closedFetch, pool, book, now: () => NOW });
     await expect(store.setupSelf([{ platform: 'chesscom', username: 'Closed1' }])).rejects.toMatchObject({
       kind: 'closed',
-      message: 'The Chess.com account “Closed1” is closed, so its games can’t be downloaded.',
+      message: 'The Chess.com account “Closed1” is closed.',
     });
     await expect(store.setupSelf([{ platform: 'lichess', username: '  ' }])).rejects.toThrow(/Enter a Lichess or Chess.com username/);
     expect(store.selfProfile.value).toBeNull();
@@ -566,7 +566,7 @@ describe('job notices', () => {
     const last = seen.at(-1)!;
     expect(last).toEqual({
       kind: 'error',
-      text: 'Lichess asked us to slow down; the rest of “Hero”’s games will follow on the next update.',
+      text: 'Lichess asked us to slow down; try again later.',
       topic: 'job',
       profileId: store.selfProfile.value!.id,
     });
@@ -577,10 +577,10 @@ describe('job notices', () => {
     pool.failOn.add(keyOf(AFTER_BC4));
     await setupHero();
     const run = store.analysisProgress.value!;
-    expect(run).toMatchObject({ phase: 'done', error: '1 position could not be evaluated.' });
+    expect(run).toMatchObject({ phase: 'done', error: '1 position couldn’t be checked.' });
     expect(store.notice.value).toEqual({
       kind: 'error',
-      text: '1 position could not be evaluated. The next update tries them again.',
+      text: '1 position couldn’t be checked.',
       topic: 'job',
       profileId: store.selfProfile.value!.id,
       dedupeKey: `d${run.startedAt}`,
@@ -595,14 +595,14 @@ describe('job notices', () => {
     expect(store.otherTabBusy.value).toBe(true);
     expect(store.notice.value).toEqual({
       kind: 'info',
-      text: 'Another tab is already analyzing; this page will update when it finishes.',
+      text: 'Analyzing in another tab.',
       topic: 'job',
       profileId: id,
       dedupeKey: 'other-tab',
     });
     const pgn = '[White "Hero"]\n[Black "Other"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n';
     await expect(store.importPgn(new Blob([pgn]), {})).rejects.toThrow(
-      new Error('Another tab is downloading or analyzing right now; try again when it has finished.'),
+      new Error('Busy in another tab; try again when it finishes.'),
     );
   });
 
@@ -924,7 +924,7 @@ describe('PGN import', () => {
     const example = await repo.createProfile({ name: 'Demo Player', kind: 'self', accounts: [], aliases: [], demo: true }, NOW);
     await store.init();
     expect(store.selfProfile.value).toMatchObject({ id: example.id, demo: true });
-    const refused = new Error('The example report can’t take your games. Analyze your own games first.');
+    const refused = new Error('The example report can’t take your games.');
     await expect(store.importPgn(new Blob([fixture('games.pgn')]), { aliases: ['SMA-Nahian'] })).rejects.toThrow(refused);
     await expect(store.importPgn(new Blob([fixture('games.pgn')]), { profileId: example.id })).rejects.toThrow(refused);
     expect(await repo.getGames(example.id)).toEqual([]);
@@ -950,7 +950,7 @@ describe('data', () => {
     expect(store.selfProfile.value!.name).toBe('Hero');
     expect(store.mistakes.value.map(m => m.id)).toEqual(mistakeIds);
     expect(store.notice.value).toMatchObject({ kind: 'success' });
-    await expect(store.importData(new Blob(['not json']))).rejects.toThrow(/not valid JSON/);
+    await expect(store.importData(new Blob(['not json']))).rejects.toThrow(new Error('This file is not a Chess Analyzer backup.'));
   });
 
   it('a backup restored on another device keeps that device’s storage state, so persistence is requested there', async () => {
@@ -999,7 +999,7 @@ describe('data', () => {
 
     await expect(store.previewBackup(new Blob(['{"app":"something-else","version":3}']))).rejects.toThrow(new Error('This file is not a Chess Analyzer backup.'));
     await expect(store.previewBackup(new Blob(['{'])).catch((e: unknown) => e)).resolves.toMatchObject({
-      message: 'This file is not a Chess Analyzer backup (it is not valid JSON).',
+      message: 'This file is not a Chess Analyzer backup.',
     });
   });
 
@@ -1009,11 +1009,11 @@ describe('data', () => {
     const { restore } = await store.previewBackup(blob);
     const during = onAnalysisPhase('preparing', () => restore().catch((e: unknown) => e));
     await store.analyze();
-    expect(await during.started()).toMatchObject({ message: 'Wait for the current download or analysis to finish (or cancel it) before restoring a backup.' });
+    expect(await during.started()).toMatchObject({ message: 'Wait for the current download or analysis to finish.' });
     during.stop();
 
     lockHeldByAnotherTab();
-    await expect(restore()).rejects.toThrow(new Error('Another tab is downloading or analyzing; wait for it to finish (or close it) before restoring a backup.'));
+    await expect(restore()).rejects.toThrow(new Error('Busy in another tab; wait for it to finish or close it.'));
     vi.unstubAllGlobals();
     expect(await restore()).toEqual({ mistakes: 1, games: store.games.value.length });
   });
@@ -1056,7 +1056,7 @@ describe('data', () => {
     for (const heldByThisTab of [false, true]) {
       const job = analysisQueuedDuringQuery(heldByThisTab);
       try {
-        await expect(restore()).rejects.toThrow(new Error('Wait for the current download or analysis to finish (or cancel it) before restoring a backup.'));
+        await expect(restore()).rejects.toThrow(new Error('Wait for the current download or analysis to finish.'));
       } finally {
         await job.release();
       }
@@ -1067,7 +1067,7 @@ describe('data', () => {
   it('restore() clears how the earlier jobs ended: their failed, stopped or partial states were about the replaced data', async () => {
     pool.failOn.add(keyOf(AFTER_BC4));
     await setupHero();
-    expect(store.analysisProgress.value).toMatchObject({ phase: 'done', error: '1 position could not be evaluated.' });
+    expect(store.analysisProgress.value).toMatchObject({ phase: 'done', error: '1 position couldn’t be checked.' });
     expect(store.syncProgress.value).toMatchObject({ phase: 'done' });
     const { restore } = await store.previewBackup(await store.exportData());
     await restore();

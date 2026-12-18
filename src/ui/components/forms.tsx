@@ -1,5 +1,7 @@
 // Form building blocks: Field, Segmented (radio group), Toggle (switch), RangeField, Choice (select),
 // SettingsGroup (a disclosure of related settings), FileButton, DropZone.
+// Text policy: a `hint` is never shown. It is the control's accessible description only (screen
+// readers read it after the label); explanations for sighted users belong in Help.
 import type { ComponentChildren, JSX, Ref } from 'preact';
 import { useId, useRef, useState } from 'preact/hooks';
 import { Icon } from './Icon';
@@ -8,12 +10,13 @@ export interface FieldProps {
   label: ComponentChildren;
   /** Id of the control inside (for the <label for>). */
   htmlFor: string;
+  /** Screen-reader description (not shown). */
   hint?: ComponentChildren;
   error?: ComponentChildren;
   children: ComponentChildren;
 }
 
-/** Label + control + hint/error. Give the control aria-describedby={`${htmlFor}-hint`} when there is a hint. */
+/** Label + control + error. Give the control aria-describedby={`${htmlFor}-hint`} when there is a (screen-reader only) hint. */
 export function Field({ label, htmlFor, hint, error, children }: FieldProps): JSX.Element {
   return (
     <div class="field">
@@ -26,7 +29,7 @@ export function Field({ label, htmlFor, hint, error, children }: FieldProps): JS
           {error}
         </p>
       ) : hint ? (
-        <p class="field-hint" id={`${htmlFor}-hint`}>
+        <p class="sr-only" id={`${htmlFor}-hint`}>
           {hint}
         </p>
       ) : null}
@@ -37,10 +40,7 @@ export function Field({ label, htmlFor, hint, error, children }: FieldProps): JS
 export interface SegmentedOption<T extends string> {
   value: T;
   label: ComponentChildren;
-  /**
-   * A preset's plain-language explanation: under its label where the control is wide, else the chosen
-   * option's hint shows under the tray. Screen readers get it as the radio's description.
-   */
+  /** Screen-reader description of the option (not shown): the radio's accessible description. */
   hint?: ComponentChildren;
 }
 
@@ -57,14 +57,12 @@ export interface SegmentedProps<T extends string> {
 
 /**
  * Single choice among 2–5 options, as native radios (keyboard: arrows) in OpenMoves' tray. Each radio
- * is named by its label alone; its hint is the description.
+ * is named by its label alone; its hint (not shown) is the description.
  */
 export function Segmented<T extends string>({ label, options, value, onChange, hideLabel, disabled }: SegmentedProps<T>): JSX.Element {
   const name = useId();
-  const withHints = options.some(o => o.hint);
-  const chosen = options.find(o => o.value === value);
   return (
-    <fieldset class={`segmented${withHints ? ' segmented-hints' : ''}`} disabled={disabled}>
+    <fieldset class="segmented" disabled={disabled}>
       <legend class={hideLabel ? 'sr-only' : 'field-label'}>{label}</legend>
       <div class="segmented-options">
         {options.map((o, i) => {
@@ -82,7 +80,7 @@ export function Segmented<T extends string>({ label, options, value, onChange, h
               />
               <span class="segmented-label">{o.label}</span>
               {o.hint ? (
-                <span class="segmented-hint" id={hintId} aria-hidden="true">
+                <span class="sr-only" id={hintId} aria-hidden="true">
                   {o.hint}
                 </span>
               ) : null}
@@ -90,11 +88,6 @@ export function Segmented<T extends string>({ label, options, value, onChange, h
           );
         })}
       </div>
-      {withHints ? (
-        <p class="segmented-chosen-hint field-hint" aria-hidden="true">
-          {chosen?.hint}
-        </p>
-      ) : null}
     </fieldset>
   );
 }
@@ -103,6 +96,7 @@ export interface ToggleProps {
   checked: boolean;
   onChange(checked: boolean): void;
   label: ComponentChildren;
+  /** Screen-reader description (not shown). */
   hint?: ComponentChildren;
   disabled?: boolean;
 }
@@ -117,7 +111,7 @@ export function Toggle({ checked, onChange, label, hint, disabled }: ToggleProps
           {label}
         </label>
         {hint ? (
-          <p class="field-hint" id={`${id}-hint`}>
+          <p class="sr-only" id={`${id}-hint`}>
             {hint}
           </p>
         ) : null}
@@ -145,6 +139,7 @@ export interface RangeFieldProps {
   onChange(value: number): void;
   /** Formats the value shown next to the label, e.g. v => v === 0 ? 'Auto' : `${v} workers`. */
   format?(value: number): string;
+  /** Screen-reader description (not shown). */
   hint?: ComponentChildren;
   disabled?: boolean;
 }
@@ -181,7 +176,7 @@ export function RangeField({ label, value, min, max, step = 1, onChange, format 
         }}
       />
       {hint ? (
-        <p class="field-hint" id={`${id}-hint`}>
+        <p class="sr-only" id={`${id}-hint`}>
           {hint}
         </p>
       ) : null}
@@ -199,6 +194,7 @@ export interface ChoiceProps<T extends string | number> {
   value: T;
   options: readonly ChoiceOption<T>[];
   onChange(value: T): void;
+  /** Screen-reader description (not shown). */
   hint?: ComponentChildren;
   disabled?: boolean;
 }
@@ -230,7 +226,7 @@ export function Choice<T extends string | number>({ label, value, options, onCha
         </select>
       </div>
       {hint ? (
-        <p class="field-hint" id={`${id}-hint`}>
+        <p class="sr-only" id={`${id}-hint`}>
           {hint}
         </p>
       ) : null}
@@ -312,6 +308,7 @@ export interface DropZoneProps {
   onFile(file: File): void;
   accept?: string;
   title: ComponentChildren;
+  /** Screen-reader description of the button (not shown). */
   hint?: ComponentChildren;
   disabled?: boolean;
 }
@@ -319,6 +316,7 @@ export interface DropZoneProps {
 /** Drag-and-drop target that is also a big keyboard/tap-friendly "choose a file" button. */
 export function DropZone({ onFile, accept, title, hint, disabled }: DropZoneProps): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
+  const hintId = useId();
   const [over, setOver] = useState(false);
   const onDrop = (e: DragEvent): void => {
     e.preventDefault();
@@ -336,10 +334,20 @@ export function DropZone({ onFile, accept, title, hint, disabled }: DropZoneProp
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
     >
-      <button type="button" class="dropzone-button" disabled={disabled} onClick={() => input.current?.click()}>
+      <button
+        type="button"
+        class="dropzone-button"
+        disabled={disabled}
+        aria-describedby={hint ? hintId : undefined}
+        onClick={() => input.current?.click()}
+      >
         <Icon name="upload" size={24} class="dropzone-icon" />
         <span class="dropzone-title">{title}</span>
-        {hint ? <span class="dropzone-hint">{hint}</span> : null}
+        {hint ? (
+          <span class="sr-only" id={hintId} aria-hidden="true">
+            {hint}
+          </span>
+        ) : null}
       </button>
       <input
         ref={input}

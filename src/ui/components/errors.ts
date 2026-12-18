@@ -53,7 +53,7 @@ export function messageOf(err: unknown): string {
   return typeof msg === 'string' ? msg : String(err);
 }
 
-/** Maps any thrown value to a title + one-paragraph explanation for the user. */
+/** Maps any thrown value to a short title + one sentence that says what to do. */
 export function friendlyError(err: unknown): FriendlyError {
   const kind = kindOf(err);
   const account = accountOf(err);
@@ -66,27 +66,27 @@ export function friendlyError(err: unknown): FriendlyError {
       return {
         ...base,
         title: platform ? `No ${site} account ${who}` : 'Account not found',
-        text: `We couldn’t find ${who} on ${site}. Check the spelling (capitals don’t matter) — it’s the name in your profile URL.`,
+        text: 'Check the spelling: it’s the name in your profile URL.',
       };
     case 'closed':
       return {
         ...base,
         title: 'This account is closed',
-        text: `${site} reports ${who} as closed, so its games can’t be downloaded. If you have a PGN export, you can upload it instead.`,
+        text: 'Upload a PGN export instead.',
         suggestPgn: true,
       };
     case 'rate-limited':
       return {
         ...base,
         title: `${platform ? site : 'The site'} asked us to slow down`,
-        text: 'Too many requests in a short time. Wait a minute and try again — games already downloaded are kept.',
+        text: 'Wait a minute and try again.',
         suggestPgn: true,
       };
     case 'network':
       return {
         ...base,
         title: `Couldn’t reach ${platform ? site : 'Lichess or Chess.com'}`,
-        text: 'Check your internet connection. Ad-blockers, privacy extensions or school/work networks can also block it. You can upload a PGN file instead.',
+        text: 'Check your connection or ad-blocker, or upload a PGN file instead.',
         suggestPgn: true,
       };
     case 'aborted':
@@ -95,7 +95,7 @@ export function friendlyError(err: unknown): FriendlyError {
       return {
         ...base,
         title: `${platform ? site : 'The site'} returned an error`,
-        text: `Please try again in a moment. (${messageOf(err)})`,
+        text: `Try again in a moment. (${messageOf(err)})`,
         suggestPgn: true,
       };
     default:

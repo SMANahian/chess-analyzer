@@ -1,13 +1,12 @@
 // Sync + analysis progress from the store signals: what is happening, counts, a progress bar by
-// importance (weight), ETA, Cancel, "keep this tab open", and "running in another tab"; after a job,
-// the failed / stopped / partial states with Try again, Resume or Retry now (spec §4.2).
+// importance (weight), ETA, Cancel, and "running in another tab"; after a job, the failed / stopped /
+// partial states with Try again, Resume or Retry now (spec §4.2). Copy is terse (text policy).
 // Screen readers get a separate, throttled announcer (JobAnnouncer, mounted once by the app): the
 // visible counters change every second and would otherwise be read out continuously.
 import type { JSX } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import * as store from '../../state/store';
-import type { AnalysisProgress, Profile, SyncProgress } from '../../core/types';
-import { FIRST_RUN_GAMES } from '../../services/sync';
+import type { AnalysisProgress, SyncProgress } from '../../core/types';
 import { formatCountdown, formatCount, formatEta, formatPercent, plural, platformName } from './format';
 import { toast, useNow } from './hooks';
 import { Icon } from './Icon';
@@ -23,7 +22,7 @@ const LICHESS_GAMES_PER_SEC = 20;
 export interface JobView {
   title: string;
   detail: string;
-  /** A muted second line (the evaluating order). */
+  /** A muted second line (no job sets one any more: the text policy keeps the card to title + data). */
   note?: string;
   /** 0..1, or null when indeterminate. */
   fraction: number | null;
@@ -52,6 +51,21 @@ export function syncMessageDetail(message: string | undefined): string {
   return /^[\w.]+: downloading games$/.test(text) ? '' : text;
 }
 
+/** "120 of 300 games" or "120 games", plus "· 90 new" when only some of them are new. */
+function gameCount(fetched: number, expected: number | undefined, added: number): string {
+  const count = expected ? `${formatCount(fetched)} of ${formatCount(expected)} games` : plural(fetched, 'game');
+  return added > 0 && added < fetched ? `${count} · ${formatCount(added)} new` : count;
+}
+
+/** The sync message without the site the title already names: "Chess.com: 2024/05" → "May 2024". */
+function messageDetail(message: string | undefined): string {
+  const text = syncMessageDetail(message).replace(/^[\w.]+: /, '');
+  const month = /^(\d{4})\/(\d{2})$/.exec(text);
+  if (!month) return text;
+  const date = new Date(Date.UTC(Number(month[1]), Number(month[2]) - 1, 1));
+  return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 /** Pure: what to show for the current sync/analysis state (null when idle). */
 export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | null, now: number, opts: JobViewOptions = {}): JobView | null {
   const own = (profileId: string): boolean => opts.selfId === undefined || profileId === opts.selfId;
@@ -59,7 +73,7 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
     const left = (sync.cooldownUntil ?? now) - now;
     return {
       title: `${sync.account ? platformName(sync.account.platform) : 'The site'} asked us to pause`,
-      detail: `Resuming automatically in ${formatCountdown(left)}. Games downloaded so far are saved.`,
+      detail: left > 0 ? `Try again in ${formatCountdown(left)}` : 'Try again now',
       fraction: null,
       cancellable: true,
       profileId: sync.profileId,
@@ -69,7 +83,7 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
     const pct = /\((\d+)%\)/.exec(sync.message ?? '');
     return {
       title: 'Reading your PGN file',
-      detail: [`${plural(sync.fetched, 'game')} read`, sync.added > 0 ? `${formatCount(sync.added)} new` : ''].filter(Boolean).join(' · '),
+      detail: gameCount(sync.fetched, undefined, sync.added),
       fraction: pct ? Math.min(1, Number(pct[1]) / 100) : null,
       cancellable: true,
       profileId: sync.profileId,
@@ -77,20 +91,14 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
   }
   if (sync?.phase === 'running') {
     const whose = own(sync.profileId) ? 'your' : 'their';
-    const site = sync.account ? ` from ${platformName(sync.account.platform)}` : '';
-    const who = sync.account ? ` (${sync.account.username})` : '';
+    const site = sync.account ? `${platformName(sync.account.platform)} ` : '';
     const expected = sync.expected && sync.expected > 0 ? sync.expected : undefined;
     const fraction = expected ? Math.min(1, sync.fetched / expected) : null;
     const etaMs =
       expected && sync.account?.platform === 'lichess' ? ((expected - sync.fetched) / LICHESS_GAMES_PER_SEC) * 1000 : undefined;
-    const detail = [
-      expected ? `${formatCount(sync.fetched)} of ${formatCount(expected)} games` : `${plural(sync.fetched, 'game')} received`,
-      sync.added > 0 ? `${formatCount(sync.added)} new` : '',
-      syncMessageDetail(sync.message),
-    ].filter(Boolean);
     return {
-      title: `Downloading ${whose} games${site}${who}`,
-      detail: detail.join(' · '),
+      title: `Downloading ${whose} ${site}games`,
+      detail: [gameCount(sync.fetched, expected, sync.added), messageDetail(sync.message)].filter(Boolean).join(' · '),
       fraction,
       eta: formatEta(etaMs),
       cancellable: true,
@@ -99,8 +107,8 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
   }
   if (analysis?.phase === 'preparing') {
     return {
-      title: 'Finding the positions you reach again and again',
-      detail: analysis.gamesUsed > 0 ? `Replaying the openings of ${plural(analysis.gamesUsed, 'game')}` : 'Reading your games…',
+      title: 'Finding recurring positions',
+      detail: analysis.gamesUsed > 0 ? plural(analysis.gamesUsed, 'game') : '',
       fraction: null,
       cancellable: true,
       profileId: analysis.profileId,
@@ -110,15 +118,10 @@ export function jobView(sync: SyncProgress | null, analysis: AnalysisProgress | 
     const fraction = analysis.weightTotal > 0 ? Math.min(1, analysis.weightDone / analysis.weightTotal) : null;
     const mine = opts.selfId !== undefined && analysis.profileId === opts.selfId;
     // The own profile: the mistakes its list shows (borderline and book findings are hidden by default).
-    const found =
-      mine && opts.leaksShown !== undefined
-        ? `${plural(opts.leaksShown, 'mistake')} found so far`
-        : `${plural(analysis.mistakesFound, 'finding')} so far`;
-    const who = own(analysis.profileId) ? 'you reach' : 'they reach';
+    const found = mine && opts.leaksShown !== undefined ? `${plural(opts.leaksShown, 'mistake')} found` : plural(analysis.mistakesFound, 'finding');
     return {
-      title: 'Checking your positions with Stockfish',
-      detail: [fraction === null ? '' : `${formatPercent(fraction)} done`, found].filter(Boolean).join(' · '),
-      note: `The positions ${who} most often are checked first (${formatCount(analysis.donePositions)} of ${formatCount(analysis.totalPositions)}).`,
+      title: 'Checking with Stockfish',
+      detail: [fraction === null ? '' : formatPercent(fraction), found].filter(Boolean).join(' · '),
       fraction,
       eta: formatEta(analysis.etaMs),
       cancellable: true,
@@ -156,14 +159,14 @@ export interface Finished {
   retryLabel: string;
 }
 
-const STOPPED = 'Stopped. Everything found so far is saved. Resume any time.';
+const STOPPED = 'Stopped. Results so far are saved.';
 
 /** Pure: the box after a job ended badly (failed, cancelled, or finished with positions it could not check). */
 export function finishedState(sync: SyncProgress | null, analysis: AnalysisProgress | null): Finished | null {
   if (sync?.phase === 'error') {
     return {
       tone: 'danger',
-      text: sync.error ?? 'Downloading games failed.',
+      text: sync.error ?? 'Download failed.',
       key: `s${sync.error}`,
       suggestPgn: sync.errorKind === 'network' || sync.errorKind === 'closed',
       retry: { kind: 'refresh', profileId: sync.profileId },
@@ -188,7 +191,7 @@ export function finishedState(sync: SyncProgress | null, analysis: AnalysisProgr
   if (analysis?.phase === 'done' && analysis.error) {
     return {
       tone: 'info',
-      text: `${analysis.error} The next update tries them again.`,
+      text: analysis.error,
       key: `d${analysis.startedAt}`,
       retry: { kind: 'analyze', profileId: analysis.profileId },
       retryLabel: 'Retry now',
@@ -208,7 +211,7 @@ async function runRetry(target: RetryTarget): Promise<void> {
   }
 }
 
-/** The first-run steps (spec §4.2): which one is running. */
+/** Which first-run step is running: download, finding positions, Stockfish (the card no longer lists them). */
 export type JobStep = 0 | 1 | 2;
 
 export function jobStep(sync: SyncProgress | null, analysis: AnalysisProgress | null): JobStep | null {
@@ -225,12 +228,15 @@ export interface ProgressCardProps {
   profileId?: string;
   /** Title, bar and Cancel only (Mistakes › Your games). */
   compact?: boolean;
-  /** The first run of the own profile: the three steps and the "newest games first" sentence while it has no analysis yet. */
+  /**
+   * The first run of the own profile. Accepted for compatibility: the card no longer adds a step list
+   * or a "newest games first" sentence (text policy), so it looks the same either way.
+   */
   firstRun?: boolean;
 }
 
 /** Renders nothing when no job is running (and nothing finished with an error or cancellation). */
-export function ProgressCard({ showFinished = true, profileId, compact = false, firstRun = false }: ProgressCardProps): JSX.Element | null {
+export function ProgressCard({ showFinished = true, profileId, compact = false }: ProgressCardProps): JSX.Element | null {
   const sync = store.syncProgress.value;
   const analysis = store.analysisProgress.value;
   const busy = store.busy.value;
@@ -252,11 +258,8 @@ export function ProgressCard({ showFinished = true, profileId, compact = false, 
           <Spinner label="" />
           <div class="progress-text">
             <h2 class="progress-title" id={titleId}>
-              Analysis is running in another tab
+              Analyzing in another tab
             </h2>
-            {compact ? null : (
-              <p class="note">This page will update when it finishes. Only one tab works at a time so they don’t compete for your CPU.</p>
-            )}
           </div>
         </div>
       </section>
@@ -283,7 +286,7 @@ export function ProgressCard({ showFinished = true, profileId, compact = false, 
           </button>
           {done.suggestPgn ? (
             <a class="btn small ghost" href={href('leaks', undefined, { games: 'pgn' })}>
-              <Icon name="upload" size={16} /> Upload a PGN file instead
+              <Icon name="upload" size={16} /> Upload PGN instead
             </a>
           ) : null}
           <button type="button" class="btn ghost icon small" aria-label="Dismiss" onClick={() => setDismissed(done.key)}>
@@ -294,8 +297,7 @@ export function ProgressCard({ showFinished = true, profileId, compact = false, 
     );
   }
 
-  const profile = store.profiles.value.find(p => p.id === view.profileId);
-  const steps = firstRun && !compact && profile && profile.lastAnalysisAt === undefined ? firstRunSteps(profile) : null;
+  const line = view.eta ? [view.detail, `${view.eta} left`].filter(Boolean).join(' · ') : view.detail;
   return (
     <section class={`card progress-card${compact ? ' compact' : ''}`} aria-labelledby={titleId}>
       <div class="progress-head">
@@ -304,12 +306,7 @@ export function ProgressCard({ showFinished = true, profileId, compact = false, 
           <h2 class="progress-title" id={titleId}>
             {view.title}
           </h2>
-          {compact ? null : (
-            <p class="note num">
-              {view.detail}
-              {view.eta ? <span class="progress-eta"> · {view.eta} left</span> : null}
-            </p>
-          )}
+          {compact || !line ? null : <p class="note num">{line.charAt(0).toUpperCase() + line.slice(1)}</p>}
         </div>
         {view.cancellable ? (
           <button type="button" class="btn small ghost progress-cancel" onClick={() => cancel()}>
@@ -319,41 +316,8 @@ export function ProgressCard({ showFinished = true, profileId, compact = false, 
       </div>
       <ProgressBar value={view.fraction === null ? null : Math.round(view.fraction * 100)} max={100} label={view.title} />
       {!compact && view.note ? <p class="note">{view.note}</p> : null}
-      {steps ? (
-        <>
-          <ol class="job-steps">
-            {steps.labels.map((label, i) => {
-              const current = jobStep(sync, analysis);
-              const state = current === null ? 'next' : i < current ? 'done' : i === current ? 'current' : 'next';
-              return (
-                <li key={label} class={`job-step is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-                  <span class="job-step-mark" aria-hidden="true">
-                    {state === 'done' ? '✓' : state === 'current' ? '●' : '○'}
-                  </span>
-                  {label}
-                  {state === 'done' ? <span class="sr-only"> (done)</span> : null}
-                </li>
-              );
-            })}
-          </ol>
-          {steps.sentence ? <p class="note">{steps.sentence}</p> : null}
-        </>
-      ) : null}
-      {compact ? null : <p class="progress-hint note">Keep this tab open. Switching to other tabs is fine. Results are saved as they’re found.</p>}
     </section>
   );
-}
-
-function firstRunSteps(profile: Profile): { labels: readonly string[]; sentence: string | null } {
-  const pgnOnly = profile.accounts.length === 0;
-  const kept = store.settings.value.gamesPerAccount;
-  return {
-    labels: [pgnOnly ? 'Reading your PGN file' : 'Downloading your newest games', 'Finding positions you reach again and again', 'Checking each one with Stockfish'],
-    sentence:
-      pgnOnly || kept <= FIRST_RUN_GAMES
-        ? null
-        : `The first pass uses your ${FIRST_RUN_GAMES} newest games so results come quickly. Older games are added afterwards.`,
-  };
 }
 
 function cancel(): void {

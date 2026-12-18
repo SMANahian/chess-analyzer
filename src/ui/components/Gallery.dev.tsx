@@ -174,7 +174,6 @@ export default function Gallery(): JSX.Element {
     <div class="dev-gallery stack">
       <div class="hero">
         <h1>Component gallery</h1>
-        <p class="page-sub">Shared components of the redesign (development only).</p>
       </div>
 
       <section class="card stack">
@@ -294,9 +293,9 @@ export default function Gallery(): JSX.Element {
         <Segmented<'quick' | 'standard' | 'thorough'>
           label="Depth"
           options={[
-            { value: 'quick', label: 'Quick', hint: 'Fastest' },
-            { value: 'standard', label: 'Standard', hint: 'Recommended' },
-            { value: 'thorough', label: 'Thorough', hint: 'Deepest' },
+            { value: 'quick', label: 'Quick' },
+            { value: 'standard', label: 'Standard' },
+            { value: 'thorough', label: 'Thorough' },
           ]}
           value={preset}
           onChange={setPreset}
@@ -306,14 +305,13 @@ export default function Gallery(): JSX.Element {
           value={games}
           options={[300, 1000, 3000, 10000].map(v => ({ value: v, label: v.toLocaleString('en-US') }))}
           onChange={setGames}
-          hint="Older games are removed first."
         />
-        <Toggle label="A switch" hint="With a hint" checked={on} onChange={setOn} />
+        <Toggle label="A switch" checked={on} onChange={setOn} />
         <RangeField label="Moves analyzed per game" min={10} max={40} step={2} value={n} onChange={setN} format={v => `first ${v} moves`} />
         <SettingsGroup title="A settings group">
           <p class="note">Content of the group.</p>
         </SettingsGroup>
-        <DropZone title="Drop a file" hint="Any file" onFile={f => toast('info', `Got ${f.name}.`)} />
+        <DropZone title="Drop a file" onFile={f => toast('info', `Got ${f.name}.`)} />
         <div class="row">
           <MoreMenu
             items={[
@@ -441,7 +439,7 @@ export default function Gallery(): JSX.Element {
             </button>
           }
         >
-          Something helpful.
+          One short line.
         </EmptyState>
       </section>
     </div>

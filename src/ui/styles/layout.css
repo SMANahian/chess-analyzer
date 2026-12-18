@@ -542,9 +542,14 @@
   font-size: 0.93rem;
 }
 .fatal-body {
-  display: grid;
-  gap: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
   max-width: 62rem;
+}
+.fatal-body details {
+  flex-basis: 100%;
 }
 .fatal-actions {
   display: flex;
@@ -717,14 +722,15 @@
   display: grid;
   gap: 0.85rem;
 }
-.recovery-steps {
-  display: grid;
-  gap: 0.35rem;
-  padding-left: 1.25em;
-}
 .recovery-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+.recovery-report {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }

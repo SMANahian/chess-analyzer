@@ -247,9 +247,9 @@ function syncErrorText(e: SyncError): string {
     case 'closed':
       return `The ${site} account ${who} is closed.`;
     case 'rate-limited':
-      return `${site} asked us to slow down; the rest of ${who}’s games will follow on the next update.`;
+      return `${site} asked us to slow down; try again later.`;
     case 'network':
-      return `Couldn’t reach ${site} for ${who}. Check your connection (or an ad-blocker), or upload a PGN file instead.`;
+      return `Couldn’t reach ${site} for ${who}; check your connection or ad-blocker.`;
     default:
       return `${site} ${who}: ${e.message}`;
   }
@@ -388,11 +388,11 @@ function enqueue(kind: string, profileId: string, work: (signal: AbortSignal) =>
       });
       if (ran === null) {
         otherTabBusy.value = true;
-        if (opts.mustRun) throw new Error('Another tab is downloading or analyzing right now; try again when it has finished.');
-        // The ProgressCard shows "Analysis is running in another tab" (key 'other-tab') meanwhile.
+        if (opts.mustRun) throw new Error('Busy in another tab; try again when it finishes.');
+        // The ProgressCard shows "Analyzing in another tab" (key 'other-tab') meanwhile.
         notice.value = {
           kind: 'info',
-          text: 'Another tab is already analyzing; this page will update when it finishes.',
+          text: 'Analyzing in another tab.',
           topic: 'job',
           profileId,
           dedupeKey: 'other-tab',
@@ -588,7 +588,7 @@ async function runAnalysis(profileId: string, signal: AbortSignal): Promise<void
     const detail = run?.error;
     notice.value = {
       kind: 'error',
-      text: `${detail ?? 'Some positions could not be evaluated.'} The next update tries them again.`,
+      text: detail ?? 'Some positions couldn’t be checked.',
       topic: 'job',
       profileId,
       ...(run?.phase === 'done' && detail ? { dedupeKey: `d${run.startedAt}` } : {}),
@@ -689,17 +689,17 @@ async function validateAccount(a: Account): Promise<Account> {
       a.platform === 'lichess'
         ? await lichessUser(a.username, { fetchImpl: deps.fetchImpl })
         : await chesscomUser(a.username, { fetchImpl: deps.fetchImpl });
-    if (!user) throw new AccountError('not-found', a, `No ${site} account “${a.username}”. Check the spelling (it’s the name in your profile URL).`);
-    if (user.closed) throw new AccountError('closed', a, `The ${site} account “${a.username}” is closed, so its games can’t be downloaded.`);
+    if (!user) throw new AccountError('not-found', a, `No ${site} account “${a.username}”.`);
+    if (user.closed) throw new AccountError('closed', a, `The ${site} account “${a.username}” is closed.`);
     return { platform: a.platform, username: user.username };
   } catch (err) {
     if (err instanceof AccountError || isAbortError(err)) throw err;
     if (err instanceof SourceError && err.kind === 'network') {
       logError(`validate ${a.platform}`, err);
-      throw new AccountError('network', a, `Couldn’t reach ${site} to look up “${a.username}” (${err.message}).`);
+      throw new AccountError('network', a, `Couldn’t reach ${site} to look up “${a.username}”.`);
     }
     logError(`validate ${a.platform}`, err);
-    notice.value = { kind: 'info', text: `Couldn’t check the ${site} account “${a.username}” right now (${messageOf(err)}); continuing anyway.` };
+    notice.value = { kind: 'info', text: `Couldn’t check the ${site} account “${a.username}”; continuing anyway.` };
     return a;
   }
 }
@@ -813,7 +813,7 @@ export async function importPgn(file: Blob, opts: { aliases?: string[]; asColor?
   let profile = await targetProfile(opts.profileId);
   if (!profile && opts.profileId !== undefined) throw new Error('That profile no longer exists.');
   // The bundled example's data must not mix with real games (it is deleted as a whole).
-  if (profile?.demo) throw new Error('The example report can’t take your games. Analyze your own games first.');
+  if (profile?.demo) throw new Error('The example report can’t take your games.');
   profile ??= await repo.ensureSelfProfile({ name: opts.aliases?.[0]?.trim() || 'Me', accounts: [], aliases: [] }, now());
   await repo.addAliases(profile.id, opts.aliases ?? []);
   await reloadAll();
@@ -833,7 +833,7 @@ export async function importPgn(file: Blob, opts: { aliases?: string[]; asColor?
     const parts = [`Imported ${r.added} game${r.added === 1 ? '' : 's'}`];
     if (r.duplicates > 0) parts.push(`${r.duplicates} already stored`);
     if (r.skipped > 0) parts.push(`${r.skipped} skipped (variants or no moves)`);
-    if (r.unmatched > 0) parts.push(`${r.unmatched} not yours (pick your name in the file to include them)`);
+    if (r.unmatched > 0) parts.push(`${r.unmatched} not yours`);
     notice.value = { kind: r.added > 0 ? 'success' : 'info', text: `${parts.join(' · ')}.` };
     if (profileId === selfProfile.value?.id) games.value = await repo.getGames(profileId);
     analyse = await needsAnalysis(profileId, r.added);
@@ -1007,14 +1007,14 @@ export async function exportMistakesPgn(): Promise<Blob> {
 /** Throws when a restore would race a job: one of this tab's (running or queued) or another tab's (it holds the job lock). */
 async function assertNoJobs(): Promise<void> {
   const busyHere = (): boolean => currentJob !== null || jobs.size > 0;
-  const waitHere = 'Wait for the current download or analysis to finish (or cancel it) before restoring a backup.';
+  const waitHere = 'Wait for the current download or analysis to finish.';
   if (busyHere()) throw new Error(waitHere);
   const held = await isJobLockHeld();
   // Checked again: a job queued here while the lock was queried would write into the restored data,
   // and a lock it holds is this tab's, not another tab's.
   if (busyHere()) throw new Error(waitHere);
   // This tab runs no job, so a held lock means another tab's job, which would keep writing into the restored data.
-  if (held) throw new Error('Another tab is downloading or analyzing; wait for it to finish (or close it) before restoring a backup.');
+  if (held) throw new Error('Busy in another tab; wait for it to finish or close it.');
 }
 
 /**
@@ -1031,7 +1031,7 @@ export async function previewBackup(file: Blob): Promise<{ preview: BackupPrevie
   try {
     json = JSON.parse(await file.text());
   } catch {
-    throw new Error('This file is not a Chess Analyzer backup (it is not valid JSON).');
+    throw new Error('This file is not a Chess Analyzer backup.');
   }
   const parsed = parseBackup(json, { now: now() });
   return {
@@ -1250,7 +1250,7 @@ async function handleDeepLink(): Promise<void> {
   const names = accounts.map(a => a.username).join(' / ');
   notice.value = {
     kind: 'info',
-    text: `This link analyzes ${names}. Your own profile is ${self.name}.`,
+    text: `This link is for ${names}, not ${self.name}.`,
     action: { label: `Analyze ${names} instead`, run: () => void setupSelf(accounts).catch(reportError('deep link')) },
   };
 }
@@ -1330,7 +1330,7 @@ async function doInit(): Promise<void> {
       // Dexie closes this connection so the other tab can upgrade the database.
       notice.value = {
         kind: 'info',
-        text: 'A newer version of the app was opened in another tab. Reload this tab to keep working.',
+        text: 'A newer version is open in another tab; reload to keep working.',
         action: { label: 'Reload', run: () => location.reload() },
       };
     });
@@ -1338,7 +1338,7 @@ async function doInit(): Promise<void> {
     await reloadAll();
   } catch (err) {
     logError('init', err);
-    notice.value = { kind: 'error', text: `This browser is not letting the app store data (${messageOf(err)}). Private windows often block it.` };
+    notice.value = { kind: 'error', text: 'This browser won’t let the app save data; try a normal window.' };
     ready.value = true;
     return;
   }

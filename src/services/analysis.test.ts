@@ -215,7 +215,7 @@ describe('analyzeProfile', () => {
     const result = await analyzeProfile(id, { pool, book, now, onProgress: p => progress.push(p) });
     expect(result).toMatchObject({ mistakes: 1, complete: false });
     expect((await repo.getMistakes(id)).map(m => m.id).sort()).toEqual([p1Id(id), stale.id].sort());
-    expect(progress.at(-1)).toMatchObject({ phase: 'done', error: '1 position could not be evaluated.' });
+    expect(progress.at(-1)).toMatchObject({ phase: 'done', error: '1 position couldn’t be checked.' });
   });
 
   it('leaves a profile without games untouched (e.g. mistakes imported from the old app)', async () => {
