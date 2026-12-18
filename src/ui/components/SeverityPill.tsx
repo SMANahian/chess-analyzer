@@ -18,7 +18,7 @@ export interface SeverityBadgeProps {
 
 /**
  * "?? Blunder" (danger), "? Mistake" (amber), "?! Inaccuracy" (neutral), "Book choice" (neutral), and a separate
- * neutral outline "Borderline" badge next to the severity for low-confidence verdicts (spec §4.5.5).
+ * neutral outline "Borderline" badge next to the severity for low-confidence verdicts.
  */
 export function SeverityBadge({ mistake, compact = false }: SeverityBadgeProps): JSX.Element {
   if (mistake.kind === 'book') {
@@ -57,5 +57,5 @@ export function SeverityBadge({ mistake, compact = false }: SeverityBadgeProps):
   );
 }
 
-/** The old name, kept as an alias (spec §6.1). */
+/** The old name, kept as an alias. */
 export const SeverityPill = SeverityBadge;

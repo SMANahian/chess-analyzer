@@ -1,4 +1,4 @@
-// Slots the app shell renders and feature pages fill (spec §2.3, §3.2, §3.4). They hold data, not JSX,
+// Slots the app shell renders and feature pages fill. They hold data, not JSX,
 // so the shell never renders stale elements and nothing sets state during render.
 import { signal, type Signal } from '@preact/signals';
 
@@ -6,7 +6,7 @@ import { signal, type Signal } from '@preact/signals';
 export interface SessionBar {
   /** The session kind only: 'Review', 'Learn', 'Extra practice', 'One position', 'Prep drill vs Club rival'. */
   label: string;
-  /** The example profile: the chip reads "Example · Review". */
+  /** The example profile: the chip reads "Review · Example". */
   example: boolean;
   /** Board sounds are on (the toggle's aria-pressed). */
   sound: boolean;

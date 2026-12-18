@@ -1,7 +1,7 @@
-// The Mistakes workspace (spec §4.5; OM src/practice/DepartureBoard.tsx, GameQuiz.tsx): the filters
+// The Mistakes workspace (OM src/practice/DepartureBoard.tsx, GameQuiz.tsx): the filters
 // column, then Prev / "Mistake N of M" / Next, the board, the info card (or the Quiz card) and the
 // ranking, with the lower cards under them. Shared by your mistakes and a scouted player's report
-// (`subject`, spec §4.7). The page owns the data, the selection (the URL) and the mode.
+// (`subject`). The page owns the data, the selection (the URL) and the mode.
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { sanOf } from '../../core/chess';
@@ -122,6 +122,8 @@ export function MistakeWorkspace(props: MistakeWorkspaceProps): JSX.Element {
   const playable = !quiz && !!model?.learn && atRoot;
 
   const onLearnMove = (uci: string, typed: boolean): void => {
+    // Board moves and typed moves arrive inside the user's gesture: Web Audio can start here.
+    sound.unlock();
     if (!model?.learn || !atRoot) return;
     const kind = learnMove(model.learn, uci);
     sound.play(sanOf(model.rootFen, uci) || uci, kind === 'other');
@@ -149,11 +151,15 @@ export function MistakeWorkspace(props: MistakeWorkspaceProps): JSX.Element {
     check.current = null;
     clearTimeout(flashTimer.current);
     setMark(null);
+    // Leaving a mistake or a mode forgets its Learn answer (it would come back with the same mistake).
+    setLearn(null);
     setPhase({ key: '', value: { phase: 'await' } });
   }, [markKey]);
   useEffect(() => () => check.current?.abort(), []);
 
   const onQuizMove = async (uci: string, typed: boolean): Promise<void> => {
+    // Before the first await: still inside the user's gesture (the verdict's sound plays after it).
+    sound.unlock();
     if (!selected || !model || (phase.phase !== 'await' && phase.phase !== 'failed')) return;
     const asked = markKey;
     const fen = model.rootFen;
@@ -189,7 +195,7 @@ export function MistakeWorkspace(props: MistakeWorkspaceProps): JSX.Element {
     setPhase({ key: markKey, value: { phase: 'await' } });
   };
 
-  // ── Keys (spec §8.2): ← previous, J / K next / previous, F flip; Next handles → Enter ↓ Space ──
+  // ── Keys: ← previous, J / K next / previous, F flip; Next handles → Enter ↓ Space ──
   const onKey = useRef<(e: KeyboardEvent) => void>(() => undefined);
   onKey.current = (e: KeyboardEvent): void => {
     if (e.shiftKey || !isShortcut(e)) return;

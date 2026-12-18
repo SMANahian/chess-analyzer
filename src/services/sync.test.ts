@@ -334,6 +334,19 @@ describe('errors', () => {
     expect((await repo.getProfile(id))!.lastSyncAt).toBe(NOW);
   });
 
+  it('ends naming the account of the error it reports, not the last account downloaded from', async () => {
+    const lichess = new FakeLichess([]);
+    lichess.missing.add('ghost');
+    // Chess.com refuses every request (a 4xx other than 404/410/429: 'http', not retried).
+    const other: typeof fetch = async () => new Response('', { status: 403 });
+    const ghost: Account = { platform: 'lichess', username: 'ghost' };
+    const id = await profileWith([ghost, { platform: 'chesscom', username: 'HeroCC' }]);
+    const progress: SyncProgress[] = [];
+    const result = await syncProfile(id, { fetchImpl: combinedFetch({ lichess, other }), now, onProgress: p => progress.push(p) });
+    expect(result.errors.map(e => e.account.platform)).toEqual(['lichess', 'chesscom']);
+    expect(progress.at(-1)).toMatchObject({ phase: 'error', errorKind: 'not-found', account: ghost });
+  });
+
   it('a Lichess 429 reports a cooldown and skips the account until it ends', async () => {
     const fake = new FakeLichess(lichessHistory('Hero', 5, NOW - DAY));
     fake.override = () => new Response('', { status: 429 });

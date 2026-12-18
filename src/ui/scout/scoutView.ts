@@ -1,4 +1,4 @@
-// Pure view helpers for Scout (spec §4.7): the player card's account and status lines, their
+// Pure view helpers for Scout: the player card's account and status lines, their
 // listed mistakes under the report's own filters ("They play" and the search), the report's states and
 // subtitle, and the "Their openings" rows. No DOM and no clock: callers pass `now`.
 import { applyFilters } from '../../core/filters';
@@ -113,7 +113,7 @@ export function isWorking(
   return syncing || analyzing;
 }
 
-/** What the report's ranking holds: rows, or why not (spec §4.7 states). */
+/** What the report's ranking holds: rows, or why not. */
 export type ScoutState = 'rows' | 'working' | 'queued' | 'not-analyzed' | 'filtered-out' | 'none-found';
 
 export interface ScoutStateInput {

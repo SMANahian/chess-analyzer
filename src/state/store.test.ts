@@ -557,20 +557,32 @@ describe('job notices', () => {
     expect(last).not.toHaveProperty('dedupeKey');
   });
 
-  it('a rate limit is a job notice without a dedupe key (the card shows a pause, not s<error>): the rest of the games follow on the next update', async () => {
+  it('a rate limit that stopped the only account: the notice carries the pause key the ProgressCard shows', async () => {
     await store.init();
     lichess.override = url => (url.pathname.startsWith('/api/games/user/') ? new Response('', { status: 429 }) : undefined);
     const seen = await noticesOf(() => store.setupSelf([HERO]));
     const progress = store.syncProgress.value!;
     expect(progress).toMatchObject({ phase: 'cooldown', errorKind: 'rate-limited' });
-    const last = seen.at(-1)!;
-    expect(last).toEqual({
+    expect(seen.at(-1)).toEqual({
       kind: 'error',
       text: 'Lichess asked us to slow down; try again later.',
       topic: 'job',
       profileId: store.selfProfile.value!.id,
+      dedupeKey: store.PAUSE_KEY,
     });
-    expect(last).not.toHaveProperty('dedupeKey');
+  });
+
+  it('a rate limit on one of two accounts while the other works: no dedupe key (the sync ends done; the notice is the only signal)', async () => {
+    await store.init();
+    const cc = new FakeChesscom('HeroCC');
+    cc.addMonth(2026, 10, 4, 1);
+    lichess.override = url => (url.pathname.startsWith('/api/games/user/') ? new Response('', { status: 429 }) : undefined);
+    store.__setTestDeps({ fetchImpl: combinedFetch({ lichess, chesscom: cc }), pool, book, now: () => NOW });
+    const seen = await noticesOf(() => store.setupSelf([HERO, HERO_CC]));
+    expect(store.syncProgress.value).toMatchObject({ phase: 'done' });
+    const job = seen.filter(n => n.topic === 'job' && n.text.includes('slow down'));
+    expect(job.length).toBeGreaterThan(0);
+    for (const n of job) expect(n).not.toHaveProperty('dedupeKey');
   });
 
   it('a partial analysis: the notice carries the ProgressCard’s key d<startedAt>', async () => {
@@ -995,7 +1007,7 @@ describe('data', () => {
     expect(await restore()).toEqual({ mistakes: 1, games });
     expect(store.selfProfile.value).toMatchObject({ name: 'Hero' });
     expect(store.reviews.value.size).toBe(1);
-    expect(store.notice.value).toEqual({ kind: 'success', text: `Backup restored: 1 mistakes, ${games} games.` });
+    expect(store.notice.value).toEqual({ kind: 'success', text: `Backup restored: 1 mistake, ${games} ${games === 1 ? 'game' : 'games'}.` });
 
     await expect(store.previewBackup(new Blob(['{"app":"something-else","version":3}']))).rejects.toThrow(new Error('This file is not a Chess Analyzer backup.'));
     await expect(store.previewBackup(new Blob(['{'])).catch((e: unknown) => e)).resolves.toMatchObject({

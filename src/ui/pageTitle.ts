@@ -5,7 +5,7 @@ export const APP_NAME = 'Chess Analyzer';
 /** The title of the landing page (same as index.html). */
 export const HOME_TITLE = `${APP_NAME} — find and fix your opening mistakes`;
 
-/** The name of each route's page (spec §6.4); settings shows only during its redirect. */
+/** The name of each route's page; settings shows only during its redirect. */
 export const PAGE_NAMES: Readonly<Record<RouteName, string>> = {
   home: 'Practice',
   train: 'Practice',

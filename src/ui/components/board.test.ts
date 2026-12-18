@@ -12,7 +12,7 @@ describe('arrow brushes', () => {
     expect(BRUSHES.habit.key).toBe('habit');
     expect(BRUSHES.theirs.key).toBe('theirs');
   });
-  it('uses the spec’s literal colors', () => {
+  it('uses the literal arrow colors, opacities and width', () => {
     const colors: Record<ArrowColor, string> = {
       best: '#15781b',
       habit: '#2354ad',

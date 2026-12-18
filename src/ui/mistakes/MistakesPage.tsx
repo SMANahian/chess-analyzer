@@ -1,4 +1,4 @@
-// Mistakes (`#/leaks`, `#/leaks/<shortId>`; spec §4.5): your recurring mistakes in the OpenMoves
+// Mistakes (`#/leaks`, `#/leaks/<shortId>`): your recurring mistakes in the OpenMoves
 // "Review mistakes" workspace. The URL holds the selection (replace navigation) and the bucket
 // (`?tab=`); `?opening=&color=` set the filters and `?games=` brings Your games into view, then go.
 import '../styles/mistakes.css';
@@ -254,7 +254,7 @@ interface ListStateCardProps {
 }
 
 /**
- * The info column while the list is empty (spec §4.5.11): one line and one button. A running job speaks
+ * The info column while the list is empty: one line and one button. A running job speaks
  * over the board and in the ranking instead, and an empty bucket in the ranking.
  */
 function ListStateCard({ state, onOpenGames, onSettings, onAnalyze, analyzing, onClear }: ListStateCardProps): JSX.Element | null {

@@ -1,9 +1,10 @@
-// Mistakes (spec §4.5, §9.2) on the example report: Learn's arrows and lines on the board, the keys,
-// Quiz (unscored: it never writes reviews), the filter chips, the status buckets, the filters column
-// and `?games=settings` on wide screens and in the phone sheet.
+// Mistakes on the example report: Learn's arrows and lines on the board, the keys,
+// Quiz (unscored: it never writes reviews), the board's sounds, the filter chips, the status buckets,
+// the filters column and `?games=settings` on wide screens and in the phone sheet.
 import { moveLabel } from '../src/ui/components/format';
 import { boardArrows, clickMove, dbReviews, expect, test } from './support/app';
 import { infoTitle, mistakeBoard, openMistakes, otherMove, positionCount, shownMistake } from './support/mistakes/example';
+import { countSounds, soundCounts } from './support/mistakes/sound';
 
 const arrowOf = (uci: string, brush: string): { from: string; to: string; brush: string } => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), brush });
 const toMove = (color: 'white' | 'black'): string => `${color === 'white' ? 'White' : 'Black'} to move`;
@@ -30,6 +31,37 @@ test.describe('mistakes', () => {
     const other = otherMove(m);
     await clickMove(page, board, other);
     await expect(page.locator('.info-title')).toContainText(`${moveLabel(m.fen, other)} isn’t one of these lines.`);
+
+    // The answer belongs to that visit: after a round of Quiz, Learn asks again.
+    await page.getByRole('radio', { name: 'Quiz' }).check();
+    await page.getByRole('radio', { name: 'Learn' }).check();
+    await expect(page.locator('.review-workspace')).toHaveAttribute('data-short-id', m.shortId);
+    await expect(infoTitle(page)).toHaveText(toMove(m.color));
+    await expect(page.locator('.info-title')).not.toContainText('isn’t one of these lines');
+  });
+
+  test('a move on the board plays its sound on a fresh page, in Learn and in Quiz', async ({ page }) => {
+    await countSounds(page);
+    await openMistakes(page);
+    const board = mistakeBoard(page);
+    // A new page: nothing has started Web Audio (no practice session, no sound settings).
+    await page.reload();
+    await expect(board.locator('cg-board')).toBeVisible();
+    expect(await soundCounts(page)).toEqual({ contexts: 0, clips: 0 });
+    const m = await shownMistake(page);
+    await clickMove(page, board, m.move);
+    await expect(infoTitle(page)).toHaveText(`You play · ${moveLabel(m.fen, m.move)}`);
+    await expect.poll(async () => (await soundCounts(page)).clips).toBeGreaterThan(0);
+
+    await page.reload();
+    await page.getByRole('radio', { name: 'Quiz' }).check();
+    await expect(board.locator('cg-board')).toBeVisible();
+    expect(await soundCounts(page)).toEqual({ contexts: 0, clips: 0 });
+    const q = await shownMistake(page);
+    await clickMove(page, board, q.bestMove);
+    await expect(page.locator('#quiz-title')).toHaveText(`Correct · ${moveLabel(q.fen, q.bestMove)}`);
+    await expect.poll(async () => (await soundCounts(page)).clips).toBeGreaterThan(0);
+    expect((await soundCounts(page)).contexts).toBe(1);
   });
 
   test('keys: → ← and J K step through the mistakes, F flips the board', async ({ page }) => {

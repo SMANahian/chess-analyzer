@@ -1,5 +1,5 @@
 // After a first visit the service worker has precached the app: with the network cut, the app shell,
-// the Stockfish engine (JS + WASM) and the example report still load, and training checks a new move
+// the Stockfish engine (JS + WASM) and the example report still load, and the trainer checks a new move
 // with the engine.
 import { sanOf } from '../src/core/chess';
 import { applyFilters } from '../src/core/filters';
@@ -21,7 +21,7 @@ test('offline after the first load: app shell, engine and example report from th
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Find the opening mistakes you keep repeating/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your repeated opening mistakes' })).toBeVisible();
   // (A page load without the cache would fail outright while offline.)
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 
@@ -44,18 +44,19 @@ test('offline after the first load: app shell, engine and example report from th
   expect(reply).toMatch(/^bestmove [a-h][1-8][a-h][1-8]/);
 
   // The example report, and a move it has never seen checked live by the app's engine pool.
-  await page.getByRole('button', { name: 'See an example report' }).click();
-  await expect(page.getByRole('heading', { name: 'Your openings' })).toBeVisible();
+  await page.getByRole('button', { name: 'See an example report', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: demo.profiles.find(p => p.kind === 'self')!.name, exact: true })).toBeVisible();
   const leak = applyFilters(demo.mistakes, DEFAULT_FILTERS, Date.now())[0]!;
   const known = new Set([leak.move, leak.bestMove, ...leak.acceptable]);
   const fresh = legalMoves(leak.fen).find(m => !known.has(m.uci))!;
   expect(sanOf(leak.fen, fresh.uci)).toBe(fresh.san);
-  await page.goto(`/#/train?leak=${leak.shortId}`);
-  const panel = page.locator('.train-panel');
-  const skip = panel.getByRole('button', { name: 'Skip to the position' });
-  if (await skip.isVisible()) await skip.click();
-  await expect(panel.locator('.prompt-title')).toHaveText(/^Your move/);
-  await panel.getByLabel('Or type your move').fill(fresh.san);
-  await panel.getByLabel('Or type your move').press('Enter');
-  await expect(panel.locator('.prompt-title')).toHaveText(/^(Correct|Playable|Not quite)/, { timeout: 30_000 });
+  await page.goto(`/#/train?leak=${leak.shortId}&start=direct`);
+  const card = page.locator('section.drill-task');
+  const heading = page.locator('#task-heading');
+  await expect(card).toBeVisible();
+  await expect(heading).toHaveText(/ to move$/);
+  await card.getByLabel('Type a move').fill(fresh.san);
+  await card.getByLabel('Type a move').press('Enter');
+  // The engine's verdict: right (done), playable, or wrong (try again, or the answer shown).
+  await expect(heading).toHaveText(/^(Correct|Playable|Try again|Play |That’s your usual)/, { timeout: 30_000 });
 });

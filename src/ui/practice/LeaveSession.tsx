@@ -1,4 +1,4 @@
-// Leaving a running session through a shell link (spec §2.3), a port of OpenMoves' LeaveSession
+// Leaving a running session through a shell link, a port of OpenMoves' LeaveSession
 // (src/practice/Trainer.tsx:314–366): the shell awaits shellSlots.leaveGuard, which this module answers
 // with a dialog. The guard's promise is always settled: by a choice, by a newer question, or on unmount.
 import type { JSX } from 'preact';

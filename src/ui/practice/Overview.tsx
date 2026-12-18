@@ -1,4 +1,4 @@
-// The Practice overview (spec §4.2, §4.3; OM:05): the player's name and one fact line, the job card,
+// The Practice overview (OM:05): the player's name and one fact line, the job card,
 // then Progress and Settings side by side and Browse positions under them. Until something can be
 // practiced (the first run), only the job card and the Progress card show.
 import type { JSX } from 'preact';
@@ -13,18 +13,19 @@ import { BrowsePositions } from './BrowsePositions';
 import { PracticeSettings } from './PracticeSettings';
 import { ProgressPanel } from './ProgressPanel';
 import { StorageNote } from './StorageNote';
-import { canUpdateGames, dataKnown, progressPhase, setAsideCount, settledState, showsExtras, subLine } from './practiceView';
+import { canUpdateGames, dataKnown, otherTabJobFor, progressPhase, setAsideCount, settledState, showsExtras, subLine } from './practiceView';
 
 /** How long nothing must run before an empty state shows (jobs hand over to each other with short gaps). */
 const SETTLE_MS = 1_500;
 
-/** A job of this profile runs here (download, rate-limit pause, analysis), or another tab analyzes. */
+/** A job of this profile runs here (download, rate-limit pause, analysis), or in another tab (otherTabJobFor). */
 function jobRunning(profileId: string): boolean {
   const sync = store.syncProgress.value;
   const analysis = store.analysisProgress.value;
   const syncing = sync?.profileId === profileId && (sync.phase === 'running' || sync.phase === 'cooldown');
   const analyzing = analysis?.profileId === profileId && (analysis.phase === 'preparing' || analysis.phase === 'evaluating');
-  return syncing || analyzing || store.otherTabBusy.value;
+  const elsewhere = otherTabJobFor(profileId, { busy: store.otherTabBusy.value, profileId: store.otherTabProfile.value });
+  return syncing || analyzing || elsewhere;
 }
 
 interface Settled {

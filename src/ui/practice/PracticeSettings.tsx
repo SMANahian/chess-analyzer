@@ -1,4 +1,4 @@
-// The overview's Settings card (spec §4.3; OM:05, OM:06): Playback speed, then everything else under
+// The overview's Settings card (OM:05, OM:06): Playback speed, then everything else under
 // ▸ Advanced settings. The trainer's ▸ Practice settings shows the same body (OM:26). Every change is
 // saved at once and used from the next position. Hints are screen-reader descriptions only.
 import type { JSX } from 'preact';
@@ -16,7 +16,7 @@ import {
 import { Choice, RangeField, SettingsGroup, Toggle, type ChoiceOption } from '../components/forms';
 import { runAction } from '../components/hooks';
 import { SingleKeyToggle } from '../components/ShortcutsDialog';
-import { previewSounds } from '../sound';
+import { previewSounds, unlockAudio } from '../sound';
 import * as store from '../../state/store';
 
 export const SPEED_OPTIONS: readonly ChoiceOption<number>[] = PLAYBACK_SPEEDS.map(value => ({ value, label: `${value}×` }));
@@ -46,6 +46,15 @@ export function withCurrent(values: readonly number[], current: number, label: (
 }
 
 const save = (patch: Partial<Settings>): void => void runAction(() => store.updateSettings(patch));
+
+/**
+ * Board sounds on or off. Turning them on starts Web Audio here, in the switch's own gesture (as the
+ * topbar's toggle does): the trainer unlocks audio on a pointerdown, which lands before the setting changes.
+ */
+function switchSound(sound: boolean, set: SoundSet): void {
+  save({ sound });
+  if (sound) unlockAudio(set);
+}
 
 export function PracticeSettings(): JSX.Element {
   return (
@@ -98,7 +107,7 @@ export function SettingsBody(): JSX.Element {
             <Toggle label="Coordinates" checked={s.coordinates} onChange={coordinates => save({ coordinates })} />
             <Toggle label="Show legal moves" checked={s.showDests} onChange={showDests => save({ showDests })} />
             <Toggle label="Highlight the last move" checked={s.highlightLastMove} onChange={highlightLastMove => save({ highlightLastMove })} />
-            <Toggle label="Board sounds" checked={s.sound} onChange={sound => save({ sound })} />
+            <Toggle label="Board sounds" checked={s.sound} onChange={sound => switchSound(sound, s.soundSet)} />
             {s.sound ? (
               <>
                 <div class="sound-line">

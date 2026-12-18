@@ -1,4 +1,4 @@
-// The opening explorer (spec §4.6, laid out like OpenMoves' Explore lines, OM:08c): the board at a line
+// The opening explorer (laid out like OpenMoves' Explore lines, OM:08c): the board at a line
 // of your games with Start / Back / Next under it, and beside it the opening's name, the moves so far
 // and what you (or your opponents) played next. Start / Back / Next use aria-disabled at the ends so
 // they keep their place in the Tab order; a row that navigates hands focus to the new list.

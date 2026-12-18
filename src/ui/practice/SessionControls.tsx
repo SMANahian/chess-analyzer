@@ -1,4 +1,4 @@
-// Fills the shell's session topbar (spec §3.2) with data, never JSX: the session kind, the example flag
+// Fills the shell's session topbar with data, never JSX: the session kind, the example flag
 // and the sound switch, plus End session while the session runs (OpenMoves hides it on the summary).
 // Set in a layout effect whenever they change, cleared on unmount.
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -9,7 +9,7 @@ import * as store from '../../state/store';
 export interface SessionControlsProps {
   /** The session kind only: "Review", "Learn", "Extra practice", "One position", "Prep drill vs Club rival". */
   label: string;
-  /** The example profile: the shell shows "Example · Review". */
+  /** The example profile: the shell shows "Review · Example". */
   example: boolean;
   /** End session; leave it out on the completion card, which has its own Finish. */
   onEnd?(): void;

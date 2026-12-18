@@ -131,12 +131,12 @@ describe('copy', () => {
     ];
     for (const t of texts) expect(t.toLowerCase()).not.toContain('leak');
   });
-  it('badges the status of a mistake in the other buckets', () => {
-    expect(statusBadge(mistake({ updatedAt: Date.UTC(2026, 11, 3, 12) }), 'mastered')).toEqual({ tone: 'good', text: 'Mastered Dec 3, 2026' });
+  it('badges the status of a mistake in the other buckets, with ISO dates like “Last played” beside it', () => {
+    expect(statusBadge(mistake({ updatedAt: Date.UTC(2026, 11, 3, 12) }), 'mastered')).toEqual({ tone: 'good', text: 'Mastered 2026-12-03' });
     expect(statusBadge(mistake({ status: 'ignored', ignoreReason: 'repertoire' }), 'ignored')).toEqual({ tone: 'neutral', text: 'My repertoire' });
     expect(statusBadge(mistake({ status: 'ignored' }), 'ignored').text).toBe('My repertoire');
     expect(statusBadge(mistake({ status: 'ignored', ignoreReason: 'other' }), 'ignored').text).toBe('Ignored');
-    expect(statusBadge(mistake({ snoozedUntil: Date.UTC(2027, 0, 16, 12) }), 'snoozed')).toEqual({ tone: 'neutral', text: 'Until Jan 16, 2027' });
+    expect(statusBadge(mistake({ snoozedUntil: Date.UTC(2027, 0, 16, 12) }), 'snoozed')).toEqual({ tone: 'neutral', text: 'Until 2027-01-16' });
   });
   it('badges the last real-game outcome', () => {
     expect(outcomeBadge(mistake())).toEqual({ tone: 'warn', text: 'Still playing it' });

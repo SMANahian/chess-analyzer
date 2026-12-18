@@ -1,5 +1,5 @@
 // Status actions on a recurring mistake (Mark mastered · It’s my repertoire · Snooze 30 days · Restore)
-// with an Undo toast. Shared by the Mistakes workspace and the Scout report (spec §6.1).
+// with an Undo toast. Shared by the Mistakes workspace and the Scout report.
 import * as store from '../../state/store';
 import type { Mistake, MistakeStatus } from '../../core/types';
 import { runAction, toast } from './hooks';

@@ -1,4 +1,4 @@
-// Pure view helpers for the Mistakes workspace and the Scout report (spec §4.5, §4.7): row paging, the
+// Pure view helpers for the Mistakes workspace and the Scout report: row paging, the
 // workspace keys, ranking rows and their text, the neighbour after a status change, and the Learn
 // board's move classes. No DOM and no clock: callers pass `now`.
 import { START_FEN } from '../../core/chess';
@@ -12,7 +12,7 @@ import {
   type ViewFilters,
   type ViewMistake,
 } from '../../core/types';
-import { colorName, formatCount, formatPercent, isoDate, moveLabel, plural, relativeTime, shortDate, shortLine } from '../components/format';
+import { colorName, formatCount, formatPercent, isoDate, moveLabel, plural, relativeTime, shortLine } from '../components/format';
 import { groupByParent, habitLabel, lineText, punishmentOf, statusBadge, tabList, viewOfMistake, type LeakTab } from '../components/leakView';
 import type { NextTargetKind } from '../components/NextButton';
 import { SEVERITY_WORD } from '../components/SeverityPill';
@@ -27,7 +27,7 @@ export function rowsToRender(total: number, limit: number, selectedIndex: number
   return Math.min(total, Math.max(limit, selectedIndex + 1));
 }
 
-// ── Keys (spec §8.2) ────────────────────────────────────────────────────
+// ── Keys ────────────────────────────────────────────────────────────────
 
 export type StepAction = 'back' | 'forward' | 'start' | 'end';
 
@@ -133,7 +133,7 @@ export interface Line2Part {
  * Line 2 of a ranking row: "after 2…d5? · Last played 2026-09-30", plus "Fixed ✓" once you stopped
  * playing it (most rows are still played: saying so on each would be noise; the row's name says it).
  * The color is in the notation ("2…c4" is Black's move). The other buckets end with their status
- * ("Mastered Dec 3, 2026", "My repertoire", "Until Jan 16, 2027").
+ * ("Mastered 2026-12-03", "My repertoire", "Until 2027-01-16").
  */
 export function rowLine2(row: RankRow, tab: LeakTab): Line2Part[] {
   const { m, parent } = row;
@@ -152,14 +152,43 @@ const OUTCOME_WORDS: Readonly<Partial<Record<Mistake['lastOutcome'], (m: Pick<Mi
 };
 
 /**
- * The row's screen-reader name: "1. 2…c4??, blunder, as Black, 36 of 60 games, still playing it". The
- * other buckets name their status instead of the outcome ("Mastered Dec 3, 2026").
+ * What a ranking row adds for screen readers to the text it shows. The row is named by its content, so
+ * its name always holds what is on screen (WCAG 2.5.3) in either layout: the wide list (index, habit
+ * with its glyph, opening, line 2, count) or the phone strip (index, habit, severity word and count,
+ * date). Read in order, the wide list says "1. 2…c4?? blunder, as Black, Sicilian Defense Last played
+ * 2026-09-30 36 of 60 games, still playing it"; the strip "1. 2…c4?? as Black, Blunder · 36 of 60
+ * games, still playing it, last played 2026-09-30". No part starts with a comma: browsers put a space
+ * around a positioned (sr-only) part, which would land before the comma.
  */
-export function rowName(row: RankRow, index: number, tab: LeakTab): string {
+export interface RowSpeech {
+  /** After the habit, in the wide list only (it shows just the glyph; the strip shows the word): " blunder,". */
+  severity: string;
+  /** After the habit, in both layouts: " as Black,". */
+  color: string;
+  /** After the wide list's count: " games", plus the outcome line 2 doesn't show (" games, still playing it"). */
+  wideCount: string;
+  /** After the strip's severity word: " (borderline)" for a low-confidence finding, else ''. */
+  stripSeverity: string;
+  /** After the strip's count: " games,". */
+  stripCount: string;
+  /** Before the strip's date (the strip has no line 2): the outcome or the bucket's status, then "last played ". */
+  stripDate: string;
+}
+
+export function rowSpeech(row: RankRow, tab: LeakTab): RowSpeech {
   const { m } = row;
-  const head = `${index}. ${habitLabel(m)}, ${severityWords(m)}, as ${colorName(m.color)}, ${row.k} of ${plural(row.n, 'game')}`;
-  const tail = tab === 'active' ? OUTCOME_WORDS[m.lastOutcome]?.(m) : statusBadge(m, tab).text;
-  return tail ? `${head}, ${tail}` : head;
+  const games = row.n === 1 ? ' game' : ' games';
+  const outcome = tab === 'active' ? OUTCOME_WORDS[m.lastOutcome]?.(m) : statusBadge(m, tab).text;
+  // Line 2 (wide list) shows "Fixed ✓" and the buckets' status; "still playing it" shows nowhere.
+  const onLine2 = tab !== 'active' || m.lastOutcome === 'fixed';
+  return {
+    severity: ` ${severityWords(m)},`,
+    color: ` as ${colorName(m.color)},`,
+    wideCount: outcome && !onLine2 ? `${games}, ${outcome}` : games,
+    stripSeverity: m.confidence === 'low' ? ' (borderline)' : '',
+    stripCount: `${games},`,
+    stripDate: outcome ? `${outcome}, last played ` : 'last played ',
+  };
 }
 
 /** The row's tooltip: the whole game up to and including the habit ("1.e4 c5 2.Nf3 … 6…Nxe4"). */
@@ -231,13 +260,13 @@ export const EMPTY_BUCKET: Readonly<Record<Exclude<LeakTab, 'active'>, string>> 
 
 /**
  * The status on the info card of a mistake outside the active list: "Mastered", "My repertoire",
- * "Snoozed until Jan 16, 2027", or "No longer flagged" (dormant: kept for its practice history). null
- * for an active mistake.
+ * "Snoozed until 2027-01-16" (ISO, as in its ranking row), or "No longer flagged" (dormant: kept for
+ * its practice history). null for an active mistake.
  */
 export function statusBanner(m: Pick<Mistake, 'status' | 'ignoreReason' | 'snoozedUntil' | 'dormant'>, now: number): string | null {
   if (m.status === 'mastered') return 'Mastered';
   if (m.status === 'ignored') return m.ignoreReason === 'other' ? 'Ignored' : 'My repertoire';
-  if (m.snoozedUntil !== undefined && m.snoozedUntil > now) return `Snoozed until ${shortDate(m.snoozedUntil)}`;
+  if (m.snoozedUntil !== undefined && m.snoozedUntil > now) return `Snoozed until ${isoDate(m.snoozedUntil)}`;
   if (m.dormant) return 'No longer flagged';
   return null;
 }
@@ -273,7 +302,7 @@ export function mistakesSubtitle(count: number, games: number, activeFilters: nu
 /** "7 of 9 games ↓": the info card's link to the games list. */
 export const gamesLinkText = (k: number, n: number): string => `${formatCount(k)} of ${plural(n, 'game')} ↓`;
 
-// ── States (spec §4.5.11) ───────────────────────────────────────────────
+// ── States ──────────────────────────────────────────────────────────────
 
 /**
  * What the ranking holds: rows; or why not — another bucket that is empty, a job still looking, no
@@ -387,7 +416,7 @@ export function presentSpeeds(games: readonly Pick<StoredGame, 'speed'>[]): Spee
 /** "More filters · 2 active": the active filters inside the disclosure (all but Color). */
 export const moreFiltersText = (active: number): string => (active > 0 ? `More filters · ${formatCount(active)} active` : 'More filters');
 
-/** Phone mode of the workspace (spec §5.4): the Games and filters sheet and the ranking strip. */
+/** Phone mode of the workspace: the Games and filters sheet and the ranking strip. */
 export const PHONE_QUERY = '(max-width: 800px)';
 
 export const FILTERS_HIDDEN_KEY = 'ca:filtersHidden';

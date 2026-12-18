@@ -26,6 +26,8 @@ describe('friendlyError', () => {
     expect(e.platform).toBe('chesscom');
     expect(e.title).toBe('No Chess.com account “Hero”');
     expect(e.suggestPgn).toBe(false);
+    // The site from the message, without an account.
+    expect(friendlyError(sourceError('not-found')).title).toBe('No Lichess account with that username');
   });
 
   it('suggests a PGN upload for network, CORS and rate limits', () => {

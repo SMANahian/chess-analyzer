@@ -1,4 +1,4 @@
-// Openings (#/openings, spec §4.6) on the example report: the moves list, its rows, the board, its
+// Openings (#/openings) on the example report: the moves list, its rows, the board, its
 // buttons and keys walk the line kept in the URL; the side switch; keyboard focus after a step; a
 // flagged move links to its mistake.
 import { clickMove, expect, test } from './support/app';

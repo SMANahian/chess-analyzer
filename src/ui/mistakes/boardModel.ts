@@ -1,4 +1,4 @@
-// What the workspace board shows for a mistake, from your side or a scouted player's (spec §4.5.2, §4.7):
+// What the workspace board shows for a mistake, from your side or a scouted player's:
 // the position you're asked about, the path to it, the lines the cursor can step into, the arrows drawn
 // at the position, the moves a Learn move is judged against and the board's name.
 import type { Color, Mistake } from '../../core/types';

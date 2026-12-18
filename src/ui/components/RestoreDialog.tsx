@@ -1,4 +1,4 @@
-// Restore a backup (spec §4.8.3, ported from OpenMoves' restore dialog): the file is read and checked
+// Restore a backup (ported from OpenMoves' restore dialog): the file is read and checked
 // by store.previewBackup first, then "Restore this backup?" lists what it holds before anything is
 // replaced. Used by Your data and by Connect (a picked or dropped .json file).
 import type { JSX } from 'preact';

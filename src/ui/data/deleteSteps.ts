@@ -1,4 +1,4 @@
-// "Delete all data…" as a small state machine (spec §4.8.4, ported from OpenMoves' DeleteDialog):
+// "Delete all data…" as a small state machine (ported from OpenMoves' DeleteDialog):
 // warn → confirm (type "delete") → deleting → done, or failed → try again. Back returns to warn and
 // clears what was typed.
 

@@ -1,4 +1,4 @@
-// Pure helpers for the Your games card (spec §4.5.3): the accounts typed in the fields, whether they
+// Pure helpers for the Your games card: the accounts typed in the fields, whether they
 // differ from the saved ones, the status line under each field, and the question before a save that
 // removes an account's games.
 import type { Account, OnlinePlatform, StoredGame } from '../../core/types';

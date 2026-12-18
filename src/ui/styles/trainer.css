@@ -1,4 +1,4 @@
-/* The trainer (spec §4.4.1), ported from OpenMoves .drill-grid (OM src/styles.css:2342–2490, 2651–2725).
+/* The trainer, ported from OpenMoves .drill-grid (OM src/styles.css:2342–2490, 2651–2725).
    The page column (.start-main) already adds 1.25rem gutters, so the grid adds .25rem to reach OM's
    1.5rem, and on phones pulls back .5rem to OM's .75rem. */
 .drill-grid {
@@ -63,6 +63,13 @@
   margin-bottom: 1rem;
   color: var(--text);
 }
+/* Touch height on phones without losing the native marker: padding makes the one line
+   (line-height 1.5) as tall as --touch. */
+@media (max-width: 520px) {
+  .live-settings > summary {
+    padding-block: calc((var(--touch) - 1.5em) / 2);
+  }
+}
 .drill-settings {
   display: grid;
   gap: 1rem;
@@ -99,6 +106,16 @@
 .drill-task {
   min-height: 15.6rem;
   align-items: flex-start;
+}
+/* The task card's live region (badge, heading, the line under it, the schedule): laid out as part of
+   the card's own column, with its gaps. */
+.drill-live {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: inherit;
 }
 .drill-context {
   width: 100%;
@@ -295,7 +312,7 @@
     grid-template-columns: minmax(0, 560px);
     grid-template-rows: auto;
     /* OM pads .75rem; our two-row topbar is ~5 px taller than OM's, so the board starts .5rem under it
-       and its top stays at or above y = 125 px on a 390 × 844 phone (spec §4.4.1, §10 P2). */
+       and its top stays at or above y = 125 px on a 390 × 844 phone. */
     padding: 0.5rem 0 0.75rem;
     gap: 0.8rem;
   }

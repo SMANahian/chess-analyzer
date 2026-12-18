@@ -18,7 +18,7 @@ export async function restoreBackup(page: Page, file: BackupFile): Promise<void>
   if (found) {
     await chooseFile(page, button, { name: 'scout-backup.json', mimeType: 'application/json', buffer: Buffer.from(json) });
     await page.getByRole('dialog', { name: 'Restore this backup?' }).getByRole('button', { name: 'Restore backup', exact: true }).click();
-    await expect(page.locator('.toast')).toContainText(/Backup restored: \d+ mistakes, \d+ games\./, { timeout: 20_000 });
+    await expect(page.locator('.toast')).toContainText(/Backup restored: \d+ mistakes?, \d+ games?\./, { timeout: 20_000 });
   } else {
     const restored = await page.evaluate(async text => {
       try {

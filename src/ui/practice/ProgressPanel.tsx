@@ -1,4 +1,4 @@
-// The overview's Progress card (spec §4.3, §4.3.1; OM src/practice/PracticeScreen.tsx:349–375): counts,
+// The overview's Progress card (OM src/practice/PracticeScreen.tsx:349–375): counts,
 // the learn bar, the start options and the session buttons. Before anything can be practiced: one line
 // and at most one button.
 import type { JSX } from 'preact';
@@ -12,7 +12,7 @@ import { href } from '../router';
 import { unlockForSession } from '../sound';
 import * as store from '../../state/store';
 import { StartOptions } from './StartOptions';
-import { factsLine, fixedInRecentGames, sessionButtons, sinceVisit, statusLine, type ProgressPhase } from './practiceView';
+import { factsLine, fixedInRecentGames, progressFacts, sessionButtons, sinceVisit, statusParts, type ProgressPhase } from './practiceView';
 
 export function ProgressPanel({ phase, profile }: { phase: ProgressPhase; profile: Profile }): JSX.Element {
   return (
@@ -36,7 +36,8 @@ function Ready(): JSX.Element {
     return factsLine(fixedInRecentGames(ms, now), since && { fixed: since.fixed.length, repeated: since.repeated.length });
   }, [ms, previous, now]);
   const buttons = sessionButtons(c, { sessionSize: s.sessionSize, newPerDay: s.newPerDay, newToday });
-  const status = statusLine(c, s, now);
+  // One muted line of facts under the buttons (OM:38 shows only counts, options and buttons).
+  const line = progressFacts(statusParts(c, s, now), facts);
   return (
     <>
       <p class="practice-counts" aria-live="polite">
@@ -62,8 +63,7 @@ function Ready(): JSX.Element {
           ))}
         </div>
       ) : null}
-      {status ? <p class="practice-status">{status}</p> : null}
-      {facts ? <p class="practice-facts">{facts}</p> : null}
+      {line ? <p class="practice-facts">{line}</p> : null}
     </>
   );
 }

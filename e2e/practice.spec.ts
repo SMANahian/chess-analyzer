@@ -1,11 +1,15 @@
 // The trainer (#/train) on the example report: guided first looks and retries, the warm-up, skipping a
-// replay, the overview's session buttons, Next by keyboard, the completion card, the sound toggle, the
-// leave guard and End session.
+// replay, the overview's session buttons, Next by keyboard, the completion card, the sound toggle and
+// sounds switched on mid-session, a resized board with reduced motion, the leave guard and End session.
+import { sanOf } from '../src/core/chess';
 import { boardArrows, clickMove, expect, test } from './support/app';
 import {
+  audioCounts,
   currentMistake,
   moveText,
   openExample,
+  piecesOffBoard,
+  spyOnAudio,
   taskCard,
   trainerBoard,
   waitForPhase,
@@ -63,6 +67,9 @@ test.describe('practice', () => {
     await expect(taskCard(page).locator('.badge')).toHaveText(/^warm-up$/i);
     await expect(taskCard(page)).toContainText(`Move 1 of ${pick.turns.length}`);
     await expect(page.locator('#task-heading')).toHaveText(/^(White|Black) to move$/);
+    // The move field shows on every turn, before any miss: the board takes no keys.
+    const field = taskCard(page).getByLabel('Type a move');
+    await expect(field).toBeVisible();
 
     // A move that isn't the game's: a red flash, then the same turn again.
     await clickMove(page, trainerBoard(page), pick.wrong);
@@ -77,11 +84,17 @@ test.describe('practice', () => {
     };
     // The moves before your first turn are on the board (the 2× prelude, or the opponent's first move).
     expect(await plies()).toBe(pick.turns[0]!.ply);
-    for (const turn of pick.turns) {
+    for (const [i, turn] of pick.turns.entries()) {
       await waitForPhase(page, 'turn');
       const before = await plies();
       expect(before).toBe(turn.ply);
-      await clickMove(page, trainerBoard(page), turn.uci);
+      if (i === 0) {
+        // The first turn is typed.
+        await field.fill(sanOf(turn.fen, turn.uci));
+        await field.press('Enter');
+      } else {
+        await clickMove(page, trainerBoard(page), turn.uci);
+      }
       // Your move, then the opponent's reply, auto-played: two more moves under the board.
       await expect.poll(plies).toBe(before + 2);
     }
@@ -101,6 +114,12 @@ test.describe('practice', () => {
     await expect(page.locator('#task-heading')).toHaveText(/ to move$/);
     // The hint button is named by its words; its key is a shortcut, not part of the name.
     await expect(taskCard(page).getByRole('button', { name: 'Hint', exact: true })).toHaveAttribute('aria-keyshortcuts', 'H');
+    // One live region, with the task only: the hints and the move field stay out of it.
+    const live = taskCard(page).locator('[aria-live]');
+    await expect(live).toHaveCount(1);
+    await expect(live).toContainText(/ to move$/);
+    await expect(live.getByRole('button')).toHaveCount(0);
+    await expect(live.getByLabel('Type a move')).toHaveCount(0);
   });
 
   test('the overview’s Review and Learn buttons start those sessions', async ({ page }) => {
@@ -109,6 +128,8 @@ test.describe('practice', () => {
     await expect(page).toHaveURL(/#\/train\?mode=review$/);
     await expect(taskCard(page)).toBeVisible();
     await expect(taskCard(page).locator('.badge')).toHaveText(/^review$/i);
+    // The kind first, so a narrow topbar's ellipsis cuts the qualifier.
+    await expect(page.getByRole('banner').locator('.session-chip')).toHaveText('Review · Example');
     await page.goBack();
     await progress.getByRole('link', { name: /^Learn \d+/ }).click();
     await expect(page).toHaveURL(/#\/train\?mode=learn(&more=1)?$/);
@@ -145,7 +166,8 @@ test.describe('practice', () => {
     });
     await page.goto('/#/train?mode=review&start=direct');
     await waitForPhase(page, 'ask');
-    const toggle = page.getByRole('button', { name: 'Board sounds' });
+    // Named by its visible word; aria-pressed and the icon carry the state.
+    const toggle = page.getByRole('banner').getByRole('button', { name: 'Sound', exact: true });
     const before = await toggle.getAttribute('aria-pressed');
     expect(before === 'true' || before === 'false').toBe(true);
     const flipped = before === 'true' ? 'false' : 'true';
@@ -154,6 +176,52 @@ test.describe('practice', () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', before!);
     expect(errors).toEqual([]);
+  });
+
+  test('Board sounds switched on in Practice settings play from the next move', async ({ page }) => {
+    await spyOnAudio(page);
+    await page.reload();
+    // Sounds off on the overview.
+    const settings = page.getByRole('region', { name: 'Settings', exact: true });
+    await settings.getByText('Advanced settings', { exact: true }).click();
+    const off = settings.getByRole('switch', { name: 'Board sounds' });
+    if (await off.isChecked()) await off.click();
+    await expect(off).not.toBeChecked();
+
+    await page.goto('/#/train?mode=review&start=direct');
+    await waitForPhase(page, 'ask');
+    // The first pointerdown in the trainer, while sounds are off, starts nothing.
+    await page.locator('#task-heading').click();
+    expect((await audioCounts(page)).contexts).toBe(0);
+    const live = page.locator('details.live-settings');
+    await live.locator(':scope > summary').click();
+    await live.getByText('Advanced settings', { exact: true }).click();
+    const on = live.getByRole('switch', { name: 'Board sounds' });
+    await on.click();
+    await expect(on).toBeChecked();
+    await live.locator(':scope > summary').click();
+
+    const m = await currentMistake(page);
+    await clickMove(page, trainerBoard(page), m.bestMove);
+    await waitForPhase(page, 'done');
+    await expect.poll(async () => (await audioCounts(page)).starts).toBeGreaterThan(0);
+    expect((await audioCounts(page)).contexts).toBe(1);
+  });
+
+  test('with reduced motion, a resized board keeps its pieces on the board and takes clicks', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#/train?mode=review&start=direct');
+    await waitForPhase(page, 'ask');
+    const board = trainerBoard(page);
+    const width = async (): Promise<number> => (await board.locator('cg-board').boundingBox())?.width ?? 0;
+    const before = await width();
+    // The board follows the window height.
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await expect.poll(width).toBeLessThan(before - 100);
+    await expect.poll(() => piecesOffBoard(board)).toBe(0);
+    const m = await currentMistake(page);
+    await clickMove(page, board, m.bestMove);
+    await waitForPhase(page, 'done');
   });
 
   test('leaving after an answer asks first; Esc keeps practicing', async ({ page }) => {

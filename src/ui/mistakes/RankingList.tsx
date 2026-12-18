@@ -1,4 +1,4 @@
-// The ranking card (spec §4.5.6; OM .position-ranking / .departure-groups): one button row per mistake
+// The ranking card (OM .position-ranking / .departure-groups): one button row per mistake
 // with roving tabindex (↑ ↓ ← → Home End select and focus), 50 rows at a time (the selected row always
 // rendered) and the live "In progress" label; the list's name says the sort order. On phones the list is
 // a sideways strip.
@@ -9,7 +9,7 @@ import { formatCount, isoDate } from '../components/format';
 import { habitLabel, type LeakTab } from '../components/leakView';
 import { SEVERITY_WORD } from '../components/SeverityPill';
 import { SkeletonRows } from '../components/Skeleton';
-import { ROW_PAGE, rowContexts, rowLine2, rowName, rowTitle, rowsToRender, sortLabel, type RankRow } from './mistakesView';
+import { ROW_PAGE, rowContexts, rowLine2, rowSpeech, rowTitle, rowsToRender, sortLabel, type RankRow } from './mistakesView';
 
 export interface RankingListProps {
   title: string;
@@ -109,6 +109,8 @@ export function RankingList(props: RankingListProps): JSX.Element | null {
           {rows.slice(0, shown).map((r, i) => {
             const selected = r.m.id === selectedId;
             const parts = rowLine2(r, tab);
+            // Named by its content (what either layout shows) plus the sr-only words (rowSpeech).
+            const say = rowSpeech(r, tab);
             return (
               <li key={r.m.id}>
                 <button
@@ -117,17 +119,16 @@ export function RankingList(props: RankingListProps): JSX.Element | null {
                   data-short-id={r.m.shortId}
                   data-depth={r.depth > 0 ? String(Math.min(r.depth, 3)) : undefined}
                   aria-pressed={selected}
-                  aria-label={rowName(r, i + 1, tab)}
                   title={rowTitle(r.m)}
                   tabIndex={i === tabStop ? 0 : -1}
                   onClick={() => onSelect(r.m.shortId)}
                 >
-                  <span class="row-index" aria-hidden="true">
-                    {i + 1}.
-                  </span>
-                  <span class="row-main" aria-hidden="true">
+                  <span class="row-index">{i + 1}.</span>
+                  <span class="row-main">
                     <span class="row-line1">
                       <span class="row-habit">{habitLabel(r.m)}</span>
+                      <span class="sr-only row-sev-sr">{say.severity}</span>
+                      <span class="sr-only">{say.color}</span>
                       <span class="row-context">{contexts.get(r.m.id)}</span>
                     </span>
                     <span class="row-line2">
@@ -139,12 +140,18 @@ export function RankingList(props: RankingListProps): JSX.Element | null {
                       ))}
                     </span>
                     <span class="row-sev">
-                      {r.m.kind === 'book' ? 'Book choice' : SEVERITY_WORD[r.m.severity]} · {formatCount(r.k)} of {formatCount(r.n)}
+                      {r.m.kind === 'book' ? 'Book choice' : SEVERITY_WORD[r.m.severity]}
+                      {say.stripSeverity ? <span class="sr-only">{say.stripSeverity}</span> : null} · {formatCount(r.k)} of {formatCount(r.n)}
+                      <span class="sr-only">{say.stripCount}</span>
                     </span>
-                    <span class="row-strip-meta">{isoDate(r.m.lastPlayedAt)}</span>
+                    <span class="row-strip-meta">
+                      <span class="sr-only">{say.stripDate}</span>
+                      {isoDate(r.m.lastPlayedAt)}
+                    </span>
                   </span>
-                  <span class="row-count" aria-hidden="true">
+                  <span class="row-count">
                     {formatCount(r.k)} of {formatCount(r.n)}
+                    <span class="sr-only">{say.wideCount}</span>
                   </span>
                 </button>
               </li>

@@ -1,4 +1,4 @@
-// Browse positions (spec §4.3; OM:07, OM src/practice/MoveList.tsx): every position you can practice, by
+// Browse positions (OM:07, OM src/practice/MoveList.tsx): every position you can practice, by
 // impact. A row starts that one position; View opens it in Mistakes. The list is built only while open.
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';

@@ -1,4 +1,4 @@
-// Job-notice deduplication (spec §3.5). Every mounted ProgressCard registers the state it shows; the
+// Job-notice deduplication. Every mounted ProgressCard registers the state it shows; the
 // toast host drops a job notice only when a card of the same profile already shows that exact state.
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { useLayoutEffect } from 'preact/hooks';

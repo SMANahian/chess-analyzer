@@ -1,4 +1,4 @@
-// Small uppercase word badges: NEW, REVIEW, RETRY, EXTRA PRACTICE, statuses (spec §5.5 `.badge`).
+// Small uppercase word badges: NEW, REVIEW, RETRY, EXTRA PRACTICE, statuses.
 // Badges are words, never color alone.
 import type { ComponentChildren, JSX } from 'preact';
 

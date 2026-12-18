@@ -1,4 +1,4 @@
-/* Mistakes workspace (spec §4.5), shared by the Scout report (§4.7). Ported from OpenMoves
+/* Mistakes workspace, shared by the Scout report. Ported from OpenMoves
    src/pages/games.css, src/practice/gameQuiz.css and src/styles.css:1780–2262 (.departure-board,
    .position-nav, .position-ranking, .departure-groups) under our class names:
    .review-workspace > aside#review-filters + .review-main > .mistake-board-grid (nav, diagram, info,
@@ -808,9 +808,11 @@
   :where(.mistakes-page, .scout-page) .ranking-row[data-depth] {
     padding-left: 0.55rem;
   }
+  /* .row-sev-sr: the severity word for screen readers; the strip shows it (.row-sev). */
   :where(.mistakes-page, .scout-page) .row-context,
   :where(.mistakes-page, .scout-page) .row-line2,
-  :where(.mistakes-page, .scout-page) .ranking-row > .row-count {
+  :where(.mistakes-page, .scout-page) .ranking-row > .row-count,
+  :where(.mistakes-page, .scout-page) .row-sev-sr {
     display: none;
   }
   :where(.mistakes-page, .scout-page) .row-sev,
@@ -837,6 +839,18 @@
   }
   :where(.mistakes-page, .scout-page) .game-played {
     margin-left: 0;
+  }
+}
+
+/* Touch height on phones: the board toolbar's icon buttons (2.5rem above) and More filters. */
+@media (max-width: 520px) {
+  :where(.mistakes-page, .scout-page) .board-toolbar .btn.icon {
+    min-width: var(--touch);
+    min-height: var(--touch);
+  }
+  :where(.mistakes-page, .scout-page) .filters-card details.more-filters > summary {
+    min-height: var(--touch);
+    padding-block: 0.7rem;
   }
 }
 

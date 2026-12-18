@@ -1,6 +1,6 @@
-// App shell (spec §3): the header with the four tools (the session topbar on train routes), banners,
+// App shell: the header with the four tools (the session topbar on train routes), banners,
 // routing to the feature pages, the footer, toasts, dialogs, the update prompt, boot and crash states.
-// Pages live in feature folders and default-export a component taking PageProps (spec §6.4); a page
+// Pages live in feature folders and default-export a component taking PageProps; a page
 // whose file doesn't exist yet shows a placeholder, so the shell ships before the pages.
 import { useSignalEffect } from '@preact/signals';
 import { Component, type ComponentChildren, type ComponentType, type JSX, type RefObject } from 'preact';
@@ -18,7 +18,7 @@ import { habitLabel } from './components/leakView';
 import { NoticeHost, UpdatePrompt } from './components/Notice';
 import { JobAnnouncer, JobStatusPill } from './components/ProgressCard';
 import { safeRead, trainingCountsSafe } from './components/safe';
-import { focusesMain, inAppTarget, isPlainLeftClick, tabCountSize, tabCountText, toolTabOf, type ToolTab } from './components/shell';
+import { focusesMain, inAppTarget, isPlainLeftClick, tabCountName, tabCountSize, tabCountText, toolTabOf, type ToolTab } from './components/shell';
 import { leaveGuard, pageNote, sessionBar, type LeaveGuard, type SessionBar } from './components/shellSlots';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { ISSUES_URL, SOURCE_URL } from './components/siteInfo';
@@ -28,7 +28,7 @@ import { href, navigate, route, type PageProps, type Route, type RouteName } fro
 import { applyTheme, isThemePref, storedThemePref, type ThemePref } from './theme';
 import { BackupControl } from './data/BackupControl';
 
-// ── Pages (spec §6.4) ───────────────────────────────────────────────────
+// ── Pages ───────────────────────────────────────────────────────────────
 interface PageModule {
   default: ComponentType<PageProps>;
 }
@@ -126,7 +126,7 @@ function PageLoading(): JSX.Element {
   return <div class="page-loading">{visible ? <Spinner label="Loading page" size={28} /> : null}</div>;
 }
 
-/** Routes that show your own data (spec §2.2); a prep drill (#/train?scout=) never needs an own profile. */
+/** Routes that show your own data; a prep drill (#/train?scout=) never needs an own profile. */
 function needsOwnProfile(r: Route): boolean {
   return r.name === 'leaks' || r.name === 'openings' || (r.name === 'train' && !r.query.scout);
 }
@@ -160,7 +160,7 @@ function SettingsRedirect(): null {
   return null;
 }
 
-// ── System screens (spec §4.10) ─────────────────────────────────────────
+// ── System screens ──────────────────────────────────────────────────────
 function SystemCard({
   title,
   level = 1,
@@ -231,7 +231,7 @@ function ReloadButton({ small = false }: { small?: boolean }): JSX.Element {
   );
 }
 
-/** The storage-failure banner (spec §3.4), full width under the header: one sentence and actions; dismissible. */
+/** The storage-failure banner, full width under the header: one sentence and actions; dismissible. */
 function FatalPanel(): JSX.Element | null {
   const [hidden, setHidden] = useState(false);
   if (bootState.value !== 'failed' || hidden) return null;
@@ -298,7 +298,7 @@ class PageBoundary extends Component<{ children: ComponentChildren; resetKey: st
   }
 }
 
-// ── Header and session topbar (spec §3.1, §3.2) ─────────────────────────
+// ── Header and session topbar ───────────────────────────────────────────
 const TABS: readonly { tab: ToolTab; label: string; to: string }[] = [
   { tab: 'practice', label: 'Practice', to: href('home') },
   { tab: 'mistakes', label: 'Mistakes', to: href('leaks') },
@@ -311,7 +311,7 @@ let guarding: LeaveGuard | null = null;
 
 /**
  * Shell links (brand, tabs, job pill, Your data, footer) ask shellSlots.leaveGuard before leaving a
- * running session (spec §2.3). Plain left clicks only: modifier clicks keep their native behaviour, and
+ * running session. Plain left clicks only: modifier clicks keep their native behaviour, and
  * links that open a new tab or leave the app are never held back.
  */
 function guardShellLinks(e: JSX.TargetedMouseEvent<HTMLElement>): void {
@@ -338,23 +338,30 @@ function guardShellLinks(e: JSX.TargetedMouseEvent<HTMLElement>): void {
     });
 }
 
-/** The Practice tab's due count: "Practice, 4 due" for screen readers. */
-function TabCount(): JSX.Element | null {
-  const due = trainingCountsSafe().dueReviews;
+/**
+ * A tab's label, with the due count on Practice: "Practice 4" on screen, named "Practice, 4 due". The
+ * name is one sr-only text: split over elements (the label, then an sr-only ", 4 due"), name computation
+ * puts a space before the comma, because the sr-only element is positioned and so not inline.
+ */
+function TabLabel({ tab, label }: { tab: ToolTab; label: string }): JSX.Element {
+  const due = tab === 'practice' ? trainingCountsSafe().dueReviews : 0;
   const text = tabCountText(due);
-  if (!text) return null;
+  const name = tabCountName(label, due);
+  if (!text || !name) return <>{label}</>;
   return (
     <>
+      <span aria-hidden="true">{label}</span>
       <span class="tab-count" data-size={tabCountSize(text)} aria-hidden="true">
         {text}
       </span>
-      <span class="sr-only">, {due} due</span>
+      <span class="sr-only">{name}</span>
     </>
   );
 }
 
 function SessionControls({ bar }: { bar: SessionBar }): JSX.Element {
-  const chip = bar.example ? `Example · ${bar.label}` : bar.label;
+  // The kind first: on a narrow topbar the ellipsis cuts the qualifier, never the kind ("Review · Exam…").
+  const chip = bar.example ? `${bar.label} · Example` : bar.label;
   const end = bar.onEnd;
   return (
     <div class="session-controls">
@@ -362,9 +369,11 @@ function SessionControls({ bar }: { bar: SessionBar }): JSX.Element {
         {chip}
       </span>
       <span class="session-spacer" />
-      <button type="button" class="btn ghost sound-toggle" aria-pressed={bar.sound} aria-label="Board sounds" onClick={() => bar.onToggleSound()}>
+      {/* Named by its one visible word (WCAG 2.5.3: a speech user says what they see); the icon and
+          aria-pressed carry the state. Where the word is hidden it stays the name (sr-only). */}
+      <button type="button" class="btn ghost sound-toggle" aria-pressed={bar.sound} title="Board sounds" onClick={() => bar.onToggleSound()}>
         <Icon name={bar.sound ? 'volume' : 'volume-off'} size={18} />
-        <span class="sound-label">{bar.sound ? 'Sound on' : 'Sound off'}</span>
+        <span class="sound-label">Sound</span>
       </button>
       {end ? (
         <button type="button" class="btn end-session" onClick={() => end()}>
@@ -413,8 +422,7 @@ function Header({ r }: { r: Route }): JSX.Element {
       <nav class="tabs" aria-label="Tools">
         {TABS.map(t => (
           <a key={t.tab} href={t.to} aria-current={current === t.tab ? 'page' : undefined}>
-            {t.label}
-            {t.tab === 'practice' ? <TabCount /> : null}
+            <TabLabel tab={t.tab} label={t.label} />
           </a>
         ))}
       </nav>
@@ -430,7 +438,10 @@ function Header({ r }: { r: Route }): JSX.Element {
   );
 }
 
-/** "You’re looking at an example report." on every page except the trainer (spec §3.4). */
+/**
+ * "You’re looking at an example report." on every page except the trainer. A labelled region,
+ * so landmark navigation reaches it and its button (it sits between the header and <main>).
+ */
 function DemoBanner({ demo }: { demo: Profile }): JSX.Element {
   const [run, pending] = useAction();
   const leave = async (): Promise<void> => {
@@ -438,14 +449,14 @@ function DemoBanner({ demo }: { demo: Profile }): JSX.Element {
     navigate(href('home'));
   };
   return (
-    <div class="demo-banner">
+    <section class="demo-banner" aria-label="Example report">
       <p>
         <strong>You’re looking at an example report.</strong>{' '}
         <button type="button" class="btn small" disabled={pending} onClick={() => void run(leave)}>
           Analyze my own games
         </button>
       </p>
-    </div>
+    </section>
   );
 }
 
@@ -465,7 +476,7 @@ function PageNoteLine({ path }: { path: string }): JSX.Element | null {
   );
 }
 
-// ── Footer (spec §3.3) ──────────────────────────────────────────────────
+// ── Footer ──────────────────────────────────────────────────────────────
 const THEME_OPTIONS: readonly { value: ThemePref; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
@@ -518,8 +529,8 @@ function Footer({ r }: { r: Route }): JSX.Element {
 
 // ── Navigation focus and titles ─────────────────────────────────────────
 /**
- * A page change scrolls to the top and moves focus to <main>, so screen readers announce the new page
- * (spec §2.3). Both are skipped where focusesMain says so: the same path (only the query changed), the
+ * A page change scrolls to the top and moves focus to <main>, so screen readers announce the new page.
+ * Both are skipped where focusesMain says so: the same path (only the query changed), the
  * Mistakes selection, a Scout report's own selection, and pages that focus their own target (?games=,
  * ?settings=, ?deleted=). This also covers `navigate(…, { replace: true })`, which fires no hashchange.
  */

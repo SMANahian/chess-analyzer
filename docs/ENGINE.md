@@ -14,7 +14,12 @@ well as native Stockfish, needs no install, and runs on any static host.
 | ASM.js build | 3 MB | none | much slower; not shipped |
 | Lichess cloud eval | 0 | none | rarely contains the bad move itself; Lichess asks for light use → not used |
 
-The rest of this page is the benchmark report produced by `scripts/bench/bench.mjs`.
+In the app, Analysis settings › Depth offers Quick (triage depth 8, confirm 10), Standard (10 and 14, the
+default) and Thorough (12 and 18); Advanced can set the confirm depth and the number of engines. By default
+the pool runs min(cores − 1, 4) engines, at most 2 on phones.
+
+The rest of this page is the benchmark report produced by `scripts/bench/bench.mjs`. Its preset names and
+pool advice are its own.
 
 # Engine benchmark: opening-mistake detection
 

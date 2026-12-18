@@ -1,4 +1,4 @@
-// The storage note under the overview's head (spec §4.3): when the browser may clear this data and the
+// The storage note under the overview's head: when the browser may clear this data and the
 // last backup is over 14 days old (or there is none), one line with Create backup. It goes once a backup
 // exists; the outcome shows in its place for a moment.
 import type { JSX } from 'preact';

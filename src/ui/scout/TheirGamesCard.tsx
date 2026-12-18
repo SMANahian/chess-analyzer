@@ -1,4 +1,4 @@
-// "Their games" (spec §4.7): the first card of the report's filters column — the total, each account's
+// "Their games": the first card of the report's filters column — the total, each account's
 // games when there are two (one account is named in the page head), Update games, and their running
 // job with Cancel (ProgressCard). No analysis settings: those are global, in Your games on Mistakes.
 import type { JSX } from 'preact';

@@ -1,5 +1,5 @@
 // ▸ Analysis settings (moved from the old Settings page): Depth and Games kept per account on Connect
-// (compact); everything, including Advanced and Re-analyze now, in Mistakes › Your games (spec §4.5.3).
+// (compact); everything, including Advanced and Re-analyze now, in Mistakes › Your games.
 // Every control saves at once through store.updateSettings and works without a profile. Hints are
 // screen-reader descriptions only (forms.tsx shows none).
 import type { JSX } from 'preact';

@@ -1,4 +1,4 @@
-// "Delete all data…" (spec §4.8.4, ported from OpenMoves' DeleteDialog): step 1 lists what is saved
+// "Delete all data…" (ported from OpenMoves' DeleteDialog): step 1 lists what is saved
 // with Cancel focused, step 2 asks to type "delete". Used by Your data and by the crash-recovery
 // screen, so it relies on neither the toast host nor the training views.
 import type { JSX } from 'preact';

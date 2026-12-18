@@ -1,5 +1,5 @@
-// Pure helpers for the live smoke summary: what counts as a failure, mistake counts, the top leaks
-// (the app's own default Leaks view) and the Markdown written to the GitHub job summary.
+// Pure helpers for the live smoke summary: what counts as a failure, mistake counts, the top mistakes
+// (the app's own default Mistakes view) and the Markdown written to the GitHub job summary.
 import { formatLine, sanOf } from '../../src/core/chess';
 import { applyFilters } from '../../src/core/filters';
 import { DEFAULT_FILTERS, type Color, type Mistake, type Severity, type SyncState } from '../../src/core/types';
@@ -44,11 +44,11 @@ export interface MistakeCounts {
   bySeverity: Record<Severity, number>;
   book: number;
   lowConfidence: number;
-  /** Rows in the app's default Leaks view. */
+  /** Rows in the app's default Mistakes view. */
   shownByDefault: number;
 }
 
-export interface LeakRow {
+export interface MistakeRow {
   rank: number;
   /** "5... Nc6" */
   move: string;
@@ -101,7 +101,7 @@ export interface LiveSummary {
   games: GameCounts | null;
   sync: SyncRow[];
   mistakes: MistakeCounts | null;
-  topLeaks: LeakRow[];
+  topMistakes: MistakeRow[];
   analysis: AnalysisStats | null;
   pageErrors: string[];
   consoleErrors: string[];
@@ -174,8 +174,8 @@ export function moveLabel(fen: string, uci: string): string {
 
 const round = (x: number, digits: number): number => Math.round(x * 10 ** digits) / 10 ** digits;
 
-/** The first `limit` rows of the app's default Leaks view (same filters and order). */
-export function topLeaks(ms: readonly Mistake[], now: number, limit = 10): LeakRow[] {
+/** The first `limit` rows of the app's default Mistakes view (same filters and order). */
+export function topMistakes(ms: readonly Mistake[], now: number, limit = 10): MistakeRow[] {
   return applyFilters(ms, DEFAULT_FILTERS, now)
     .slice(0, limit)
     .map((m, i) => ({
@@ -285,16 +285,16 @@ function dataLines(s: LiveSummary): string[] {
   return out;
 }
 
-function leakLines(leaks: readonly LeakRow[]): string[] {
-  if (leaks.length === 0) return ['', '### Top leaks', '', 'None in the default view.'];
+function mistakeLines(rows: readonly MistakeRow[]): string[] {
+  if (rows.length === 0) return ['', '### Top mistakes', '', 'None in the default view.'];
   return [
     '',
-    `### Top ${leaks.length} leaks (default view, by impact)`,
+    `### Top ${rows.length === 1 ? 'mistake' : `${rows.length} mistakes`} (default view, by impact)`,
     '',
     ...table(
       ['#', 'Move', 'Better', 'Opening', 'Played', 'Loss (win %)', 'Severity'],
       ['r', 'l', 'l', 'l', 'r', 'r', 'l'],
-      leaks.map(l => [l.rank, l.move, l.best, l.opening || '–', `${l.played} of ${l.reached}`, l.loss.toFixed(1), l.severity]),
+      rows.map(l => [l.rank, l.move, l.best, l.opening || '–', `${l.played} of ${l.reached}`, l.loss.toFixed(1), l.severity]),
     ),
   ];
 }
@@ -305,7 +305,7 @@ export function toMarkdown(s: LiveSummary): string {
     ...headerLines(s),
     ...probeLines(s.probes),
     ...dataLines(s),
-    ...leakLines(s.topLeaks),
+    ...mistakeLines(s.topMistakes),
     ...(errors.length > 0 ? ['', '### Errors seen in the page', '', ...errors] : []),
     '',
   ].join('\n');

@@ -25,7 +25,7 @@ import {
   readFiltersHidden,
   rowContexts,
   rowLine2,
-  rowName,
+  rowSpeech,
   rowTitle,
   rowsToRender,
   sortLabel,
@@ -176,20 +176,31 @@ describe('row text', () => {
   it('ends line 2 with the status in the other buckets', () => {
     expect(rowLine2(row(mistake({ lastOutcome: 'other-bad' })), 'active').map(p => p.text)).toEqual(['Last played 2026-09-30']);
     const snoozed = mistake({ snoozedUntil: Date.UTC(2027, 0, 16, 12) });
-    expect(rowLine2(row(snoozed), 'snoozed').at(-1)?.text).toBe('Until Jan 16, 2027');
+    expect(rowLine2(row(snoozed), 'snoozed').at(-1)?.text).toBe('Until 2027-01-16');
     expect(rowLine2(row(mistake({ status: 'ignored', ignoreReason: 'repertoire' })), 'ignored').at(-1)?.text).toBe('My repertoire');
   });
-  it('names rows for screen readers with index, severity, color, counts and outcome', () => {
-    expect(rowName(row(mistake()), 1, 'active')).toBe('1. 5…Nxd5?, mistake, as Black, 7 of 9 games, still playing it');
-    expect(rowName(row(mistake({ severity: 'blunder', lastOutcome: 'fixed', fixedStreak: 3 }), { k: 1, n: 1 }), 12, 'active')).toBe(
-      '12. 5…Nxd5??, blunder, as Black, 1 of 1 game, fixed in your last 3 games',
-    );
-    expect(rowName(row(mistake({ kind: 'book', confidence: 'low', lastOutcome: 'unknown' })), 2, 'active')).toBe(
-      '2. 5…Nxd5?, book choice (borderline), as Black, 7 of 9 games',
-    );
-    expect(rowName(row(mistake({ status: 'mastered', updatedAt: Date.UTC(2026, 11, 3, 12) })), 1, 'mastered')).toBe(
-      '1. 5…Nxd5?, mistake, as Black, 7 of 9 games, Mastered Dec 3, 2026',
-    );
+  it('adds severity, color, "games" and the outcome to what a row shows, without repeating it', () => {
+    // Still played: neither layout shows it, so both say it after the count / before the date.
+    const active = rowSpeech(row(mistake()), 'active');
+    expect(active).toEqual({
+      severity: ' mistake,',
+      color: ' as Black,',
+      wideCount: ' games, still playing it',
+      stripSeverity: '',
+      stripCount: ' games,',
+      stripDate: 'still playing it, last played ',
+    });
+    // No part starts with a comma (a browser puts a space around each one, before the comma).
+    expect(Object.values(active).filter(text => /^\s*,/.test(text))).toEqual([]);
+    // Fixed: line 2 of the wide list shows "Fixed ✓"; only the strip (no line 2) says it.
+    const fixed = rowSpeech(row(mistake({ severity: 'blunder', lastOutcome: 'fixed', fixedStreak: 3 }), { k: 1, n: 1 }), 'active');
+    expect(fixed).toMatchObject({ severity: ' blunder,', wideCount: ' game', stripCount: ' game,', stripDate: 'fixed in your last 3 games, last played ' });
+    const book = rowSpeech(row(mistake({ kind: 'book', confidence: 'low', lastOutcome: 'unknown' })), 'active');
+    expect(book).toMatchObject({ severity: ' book choice (borderline),', wideCount: ' games', stripSeverity: ' (borderline)', stripDate: 'last played ' });
+    // The other buckets: their status is on line 2 (ISO date), so again only the strip says it.
+    const mastered = rowSpeech(row(mistake({ status: 'mastered', updatedAt: Date.UTC(2026, 11, 3, 12) })), 'mastered');
+    expect(mastered).toMatchObject({ wideCount: ' games', stripDate: 'Mastered 2026-12-03, last played ' });
+    expect(rowSpeech(row(mistake({ color: 'white' })), 'active').color).toBe(' as White,');
   });
   it('keeps the whole path in the tooltip and tells look-alike rows apart', () => {
     expect(rowTitle(mistake())).toBe('1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Nxd5');
@@ -223,7 +234,7 @@ describe('copy', () => {
     expect(statusBanner(mistake({ status: 'mastered' }), NOW)).toBe('Mastered');
     expect(statusBanner(mistake({ status: 'ignored', ignoreReason: 'repertoire' }), NOW)).toBe('My repertoire');
     expect(statusBanner(mistake({ status: 'ignored', ignoreReason: 'other' }), NOW)).toBe('Ignored');
-    expect(statusBanner(mistake({ snoozedUntil: Date.UTC(2027, 0, 16, 12) }), NOW)).toBe('Snoozed until Jan 16, 2027');
+    expect(statusBanner(mistake({ snoozedUntil: Date.UTC(2027, 0, 16, 12) }), NOW)).toBe('Snoozed until 2027-01-16');
     expect(statusBanner(mistake({ snoozedUntil: NOW - DAY }), NOW)).toBeNull();
     expect(statusBanner(mistake({ dormant: true }), NOW)).toBe('No longer flagged');
     expect(statusBanner(mistake(), NOW)).toBeNull();

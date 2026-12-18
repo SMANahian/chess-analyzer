@@ -308,6 +308,43 @@ describe('another tab that goes away mid-job', () => {
   });
 });
 
+describe('whose job another tab runs (otherTabProfile)', () => {
+  it('its "job-started" message names the profile; "job-done" clears it', async () => {
+    const tabA = new BroadcastChannel(CHANNEL);
+    try {
+      await store.init();
+      tabA.postMessage({ type: 'job-started', profileId: 'p' });
+      await vi.waitFor(() => expect(store.otherTabProfile.value).toBe('p'));
+      expect(store.otherTabBusy.value).toBe(true);
+      tabA.postMessage({ type: 'job-done', profileId: 'p' });
+      await vi.waitFor(() => expect(store.otherTabBusy.value).toBe(false));
+      expect(store.otherTabProfile.value).toBeNull();
+    } finally {
+      tabA.close();
+    }
+  });
+
+  it('is not known when this tab only found the job lock taken; a job refused meanwhile keeps what that tab said', async () => {
+    const tabA = new BroadcastChannel(CHANNEL);
+    vi.stubGlobal('navigator', {
+      locks: { request: async (_n: string, _o: unknown, cb: (lock: unknown) => Promise<unknown>) => cb(null), query: async () => ({ held: [{ name: JOB_LOCK }] }) },
+    });
+    try {
+      await store.init();
+      expect(store.otherTabBusy.value).toBe(true);
+      expect(store.otherTabProfile.value).toBeNull();
+      tabA.postMessage({ type: 'job-started', profileId: 'p' });
+      await vi.waitFor(() => expect(store.otherTabProfile.value).toBe('p'));
+      const rival = await repo.createProfile({ name: 'rival', kind: 'opponent', accounts: [], aliases: [] });
+      await store.analyze(rival.id);
+      expect(store.otherTabBusy.value).toBe(true);
+      expect(store.otherTabProfile.value).toBe('p');
+    } finally {
+      tabA.close();
+    }
+  });
+});
+
 describe('the job record cannot be written (storage full, database closed)', () => {
   it('the job still releases the screen wake lock and tells the other tabs it is over', async () => {
     let held = 0;

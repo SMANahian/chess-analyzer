@@ -57,6 +57,49 @@ export async function currentMistake(page: Page): Promise<Mistake> {
   return demoMistake(id);
 }
 
+/** Pieces drawn outside the board: chessground placed them for another board size. */
+export function piecesOffBoard(board: Locator): Promise<number> {
+  return board.locator('cg-board').evaluate(el => {
+    const b = el.getBoundingClientRect();
+    return [...el.querySelectorAll('piece')].filter(p => {
+      const r = p.getBoundingClientRect();
+      return r.left < b.left - 1 || r.top < b.top - 1 || r.right > b.right + 1 || r.bottom > b.bottom + 1;
+    }).length;
+  });
+}
+
+export interface AudioCounts {
+  /** AudioContexts made. */
+  contexts: number;
+  /** Clips started (AudioBufferSourceNode.start). */
+  starts: number;
+}
+
+/** Counts Web Audio use in the page from its next load on (reload after calling it). */
+export async function spyOnAudio(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const counts = { contexts: 0, starts: 0 };
+    Object.defineProperty(window, '__audioCounts', { value: counts });
+    const Native = window.AudioContext;
+    if (typeof Native === 'undefined') return;
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        counts.contexts++;
+      }
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<AudioBufferSourceNode['start']>): void {
+      counts.starts++;
+      start.apply(this, args);
+    };
+  });
+}
+
+export function audioCounts(page: Page): Promise<AudioCounts> {
+  return page.evaluate(() => (window as unknown as { __audioCounts?: AudioCounts }).__audioCounts ?? { contexts: -1, starts: -1 });
+}
+
 export interface WarmupPick {
   mistake: Mistake;
   /** Your moves the warm-up asks for, in order. */

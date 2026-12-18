@@ -1,4 +1,4 @@
-// Pure model of one trainer card (spec §4.4.4–4.4.5): what the board shows and answers (cardSpec), how
+// Pure model of one trainer card: what the board shows and answers (cardSpec), how
 // the board gets to the position (routePlan and its pacing), warm-up checks, the attempt with its fixed
 // grading table, the tally and the schedule line. No DOM and no store: Trainer.tsx runs the effects.
 import { playUci, posFromFen, posKey, replay, type ReplayStep } from '../../core/chess';
@@ -137,7 +137,7 @@ export interface RoutePlan {
 const DIRECT: RoutePlan = { mode: 'direct', steps: [], turns: 0 };
 
 /**
- * How the board reaches the card's position (spec §4.4.4 step 2), frozen per card:
+ * How the board reaches the card's position, frozen per card:
  * - direct: the position at once;
  * - replay1 / replay3: the last 2 / 6 plies of the path auto-play (clamped to its length);
  * - watch: the whole path auto-plays from the start;
@@ -325,7 +325,7 @@ export function withHelp(a: Attempt, level: 1 | 2): Attempt {
 }
 
 /**
- * The grade of a finished attempt (spec §4.4.5, first matching row): a guided first look is never graded
+ * The grade of a finished attempt (first matching row): a guided first look is never graded
  * (null); the habit, two failures or the move shown on request are again; a playable move, one failure or
  * a hint are hard; otherwise good, or easy after a good/easy review with an interval of 3 days or more.
  * revealAfter, autoShown, the start mode and the speed are never inputs.

@@ -1,4 +1,4 @@
-// Your data (#/data, spec §4.8): what is saved in this browser, back up, restore, export and delete.
+// Your data (#/data): what is saved in this browser, back up, restore, export and delete.
 // Accounts, PGN files and analysis settings live in Mistakes › Your games.
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -96,7 +96,7 @@ function ExportCard(): JSX.Element {
     setStatus({ text: 'Exporting…', busy: true });
     try {
       const blob = await store.exportMistakesPgn();
-      // The file keeps its old name (spec §4.8); the status says what went into it instead.
+      // The file keeps its old name; the status says what went into it instead.
       downloadBlob(blob, pgnFileName(Date.now()));
       setStatus({ text: `Exported ${plural(count, 'mistake')}.` });
     } catch (err) {

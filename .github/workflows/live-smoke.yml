@@ -24,6 +24,10 @@ on:
     paths:
       - src/sources/**
       - src/services/sync.ts
+      # The onboarding form, the first-run screen and the job card the test drives.
+      - src/ui/practice/**
+      - src/ui/app.tsx
+      - src/ui/components/ProgressCard.tsx
       - e2e/live/**
       - playwright.live.config.ts
       - .github/workflows/live-smoke.yml

@@ -1,12 +1,13 @@
 // Sync + analysis progress from the store signals: what is happening, counts, a progress bar by
 // importance (weight), ETA, Cancel, and "running in another tab"; after a job, the failed / stopped /
-// partial states with Try again, Resume or Retry now (spec §4.2). Copy is terse (text policy).
+// partial states with Try again, Resume or Retry now. Copy is terse (text policy).
 // Screen readers get a separate, throttled announcer (JobAnnouncer, mounted once by the app): the
 // visible counters change every second and would otherwise be read out continuously.
 import type { JSX } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import * as store from '../../state/store';
-import type { AnalysisProgress, SyncProgress } from '../../core/types';
+import type { AnalysisProgress, SourceErrorKind, SyncProgress } from '../../core/types';
+import { errorLine, friendlyError } from './errors';
 import { formatCountdown, formatCount, formatEta, formatPercent, plural, platformName } from './format';
 import { toast, useNow } from './hooks';
 import { Icon } from './Icon';
@@ -170,12 +171,32 @@ export interface Finished {
 
 const STOPPED = 'Stopped. Results so far are saved.';
 
+/** The source error kinds that friendlyError words better than the source's own message. */
+const WORDED: ReadonlySet<SourceErrorKind> = new Set(['not-found', 'closed', 'rate-limited', 'network', 'http']);
+
+/**
+ * Pure: a failed download in the app's error copy, like Connect's alert and the store's notice, rather
+ * than the source's raw message ("Could not reach lichess.org" → "Couldn’t reach Lichess. Check your
+ * connection or ad-blocker."). Any other error keeps its message: the box's title says "Something went wrong".
+ */
+export function syncErrorLine(sync: Pick<SyncProgress, 'error' | 'errorKind' | 'account'>): string {
+  const message = sync.error ?? '';
+  const kind = sync.errorKind;
+  if (!kind || !WORDED.has(kind)) return message || 'Download failed.';
+  // The progress names the account it downloaded from last; with two accounts the error may be the
+  // other one's, so a site the message names wins (it names the host, like "lichess.org", when it can).
+  const named = friendlyError({ kind, message }).platform;
+  const account = sync.account && (!named || named === sync.account.platform) ? sync.account : undefined;
+  return errorLine(friendlyError(account ? { kind, message, account } : { kind, message }));
+}
+
 /** Pure: the box after a job ended badly (failed, cancelled, or finished with positions it could not check). */
 export function finishedState(sync: SyncProgress | null, analysis: AnalysisProgress | null): Finished | null {
   if (sync?.phase === 'error') {
     return {
       tone: 'danger',
-      text: sync.error ?? 'Download failed.',
+      text: syncErrorLine(sync),
+      // The raw message, as the store's job notice names this state (its dedupeKey).
       key: `s${sync.error}`,
       suggestPgn: sync.errorKind === 'network' || sync.errorKind === 'closed',
       retry: { kind: 'refresh', profileId: sync.profileId },
@@ -230,6 +251,14 @@ export function jobStep(sync: SyncProgress | null, analysis: AnalysisProgress | 
   return null;
 }
 
+/**
+ * Pure: whether a card for `profileId` (undefined: any profile) shows "Analyzing in another tab". It does
+ * while another tab is busy, unless that tab named a different profile's job (null: not known).
+ */
+export function otherTabJobShown(otherBusy: boolean, otherProfile: string | null, profileId: string | undefined): boolean {
+  return otherBusy && (profileId === undefined || otherProfile === null || otherProfile === profileId);
+}
+
 export interface ProgressCardProps {
   /** Also show the failed / stopped / partial states after a job ends (default true). */
   showFinished?: boolean;
@@ -255,11 +284,13 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
   const titleId = useId();
   const anyView = currentJobView(now);
   const view = anyView && (profileId === undefined || anyView.profileId === profileId) ? anyView : null;
-  const otherTab = !busy && store.otherTabBusy.value;
+  // Another tab's job: shown on this profile's card unless that tab said it is another profile's.
+  const otherTab = !busy && otherTabJobShown(store.otherTabBusy.value, store.otherTabProfile.value, profileId);
   const finished = !otherTab && !anyView && showFinished ? finishedState(sync, analysis) : null;
   const done = finished && finished.key !== dismissed && (profileId === undefined || finishedProfile(finished) === profileId) ? finished : null;
-  const surfaceProfile = profileId ?? (done ? finishedProfile(done) : store.selfProfile.value?.id);
-  useJobSurface(surfaceProfile, otherTab ? 'other-tab' : done ? done.key : null);
+  const surfaceProfile = profileId ?? (done ? finishedProfile(done) : (view?.profileId ?? store.selfProfile.value?.id));
+  // The state this card shows, so the store's notice saying the same thing is dropped (notices.ts).
+  useJobSurface(surfaceProfile, otherTab ? 'other-tab' : done ? done.key : view?.paused ? store.PAUSE_KEY : null);
 
   if (otherTab) {
     return (

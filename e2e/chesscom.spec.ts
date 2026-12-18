@@ -1,5 +1,5 @@
 // Onboarding with a Chess.com username only: monthly archives (one request at a time, newest first),
-// non-standard games skipped, real-engine analysis, the planted habits found.
+// non-standard games skipped, real-engine analysis, the planted habits found and listed in Mistakes.
 import type { Mistake, StoredGame } from '../src/core/types';
 import { dbAll, dbMistakes, expect, onboard, test, waitForAnalysis } from './support/app';
 import { manifest, plantedBlunders, plantedShortId } from './support/fixtures';
@@ -7,7 +7,8 @@ import { manifest, plantedBlunders, plantedShortId } from './support/fixtures';
 test('Chess.com sync from the monthly archives', async ({ page, net }) => {
   const set = manifest.chesscom;
   await onboard(page, { chesscom: set.hero });
-  await expect(page.getByRole('heading', { name: 'Your openings' })).toBeVisible();
+  // Practice switches to the overview at once: the player's name heads it.
+  await expect(page.getByRole('heading', { level: 1, name: set.hero, exact: true })).toBeVisible();
   const self = await waitForAnalysis(page);
   // The display spelling comes from the profile URL (the API's username is lower-case).
   expect(self.accounts).toEqual([{ platform: 'chesscom', username: set.hero }]);
@@ -35,7 +36,11 @@ test('Chess.com sync from the monthly archives', async ({ page, net }) => {
       positionCount: p.times_reached,
     });
   }
+
+  // The UI shows them: the overview's fact line, then Mistakes lists the planted habits.
   await page.reload();
-  await expect(page.locator('.page-sub').first()).toContainText(`${set.hero} on Chess.com · ${set.count} games`);
-  await expect(page.locator('.dash-leaks .leak-list > li').first()).toBeVisible();
+  await expect(page.locator('.page-sub')).toContainText(`${set.hero} on Chess.com · ${set.count} games`);
+  await page.goto('/#/leaks');
+  await expect(page.locator('.ranking [data-short-id]').first()).toBeVisible();
+  for (const p of blunders) await expect(page.locator(`.ranking [data-short-id="${plantedShortId(p)}"]`)).toContainText(p.move_san);
 });

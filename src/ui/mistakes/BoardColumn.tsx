@@ -1,4 +1,4 @@
-// The workspace's board column (spec §4.5.2): the board, the moves that led to the position ("How you
+// The workspace's board column: the board, the moves that led to the position ("How you
 // got here", named for screen readers) and the board toolbar (roving tabindex). The focused board steps
 // through the line with ← → Home End.
 import type { JSX, Ref } from 'preact';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseHash } from '../router';
-import { inAppTarget, isPlainLeftClick, tabCountSize, tabCountText, toolTabOf, updatePromptVisible, type ClickLike, type UpdatePromptState } from './shell';
+import { inAppTarget, isPlainLeftClick, tabCountName, tabCountSize, tabCountText, toolTabOf, updatePromptVisible, type ClickLike, type UpdatePromptState } from './shell';
 
 const KEYS = ['available', 'dismissed', 'busy', 'otherTabBusy', 'sessionActive'] as const;
 
@@ -40,6 +40,11 @@ describe('tabCountText', () => {
     expect(tabCountText(1)).toBe('1');
     expect(tabCountText(99)).toBe('99');
     expect(tabCountText(100)).toBe('99+');
+  });
+  it('names the tab with its count in one phrase, the exact number even above 99', () => {
+    expect(tabCountName('Practice', 4)).toBe('Practice, 4 due');
+    expect(tabCountName('Practice', 250)).toBe('Practice, 250 due');
+    expect(tabCountName('Practice', 0)).toBeNull();
   });
   it('sizes the count by its text: one digit, two digits, 99+', () => {
     expect(tabCountSize(tabCountText(7)!)).toBe('s');

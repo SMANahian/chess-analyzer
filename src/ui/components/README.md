@@ -4,7 +4,7 @@ Shared building blocks for the feature pages (`src/ui/practice/`, `mistakes/`, `
 `data/`, `help/`). Pages import these modules, `state/store.ts` and pure helpers from `src/core/`.
 Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, never in a production build).
 
-## How pages plug in (`src/ui/app.tsx`, spec §6.4)
+## How pages plug in (`src/ui/app.tsx`)
 
 - Each page file **default-exports** a component taking `{ route }` (`PageProps` from `../router`).
   `app.tsx` finds it with `import.meta.glob`: `practice/PracticePage.tsx` is eager; `practice/SessionPage.tsx`,
@@ -42,10 +42,12 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
   Text buttons carry no icons (`CopyButton` included).
 - `friendlyError(err).text` never suggests the PGN upload: `suggestPgn` tells a caller that has one to
   offer it as a link (“Upload a PGN file instead”). `errorLine(e)` gives “Title. Text” (or “Title.”).
+  ProgressCard’s failed-download box words its error the same way (`syncErrorLine`: “Couldn’t reach
+  Lichess. Check your connection or ad-blocker.”, never the source’s “Could not reach lichess.org”).
 
 ## Modules
 
-“Frozen” means the export names, props and types are final (spec §6.1, §6.2): change the body, not the API.
+“Frozen” means the export names, props and types are final: change the body, not the API.
 
 | Module | Exports | Owner | API |
 | --- | --- | --- | --- |
@@ -81,7 +83,7 @@ Run `npm run dev` and open `#/dev` for the dev-only gallery (`Gallery.dev.tsx`, 
 | `notices.ts` | `jobSurfaces`, `registerJobSurface`, `useJobSurface`, `noticeCoveredBy` | P1 | frozen |
 | `PgnImport.tsx` | `PgnImport({ id, title?, headingLevel?, class?, onImported? })`, `requestPgnImport`, `PGN_ACCEPT`, `isPgnFile` (drops accept only what the picker offers) | P1 | frozen |
 | `Progress.tsx` | `ProgressBar({ value, max, label, class? })`, `LearnBar({ upToDate, due, total })` | P1 | frozen |
-| `ProgressCard.tsx` | `ProgressCard({ showFinished?, profileId?, compact?, firstRun? })`, `JobStatusPill`, `JobAnnouncer`, `jobView` (`JobView` gained optional `paused`, `retry`) | P1 | frozen |
+| `ProgressCard.tsx` | `ProgressCard({ showFinished?, profileId?, compact?, firstRun? })`, `JobStatusPill`, `JobAnnouncer`, `jobView` (`JobView` gained optional `paused`, `retry`), `otherTabJobShown` (a card shows another tab’s job only for that job’s profile) | P1 | frozen |
 | `PromotionPicker.tsx` | `PromotionPicker(props)` (used by `Board`) | P1 | frozen |
 | `RestoreDialog.tsx` | `RestoreBackupButton({ label, class? })`, `RestoreDialog({ file, onClose })` (day-0 stub) | P4 | frozen |
 | `safe.ts` | `safeRead`, `trainingCountsSafe` | P1 | frozen |

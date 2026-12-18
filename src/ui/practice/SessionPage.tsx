@@ -44,7 +44,7 @@ const LABELS: Readonly<Record<Exclude<SessionKind, 'prep' | 'one-prep'>, string>
 
 const startOf = (query: Query): StartMode | undefined => START_MODES.find(m => m === query.start);
 
-/** Where Finish and End session go (spec §2.2 `from`). */
+/** Where Finish and End session go (the `from` query param). */
 export function exitHrefOf(query: Query): string {
   if (query.from === 'leaks') return query.leak && !query.scout ? href('leaks', query.leak) : href('leaks');
   if (query.from === 'scout') return query.scout ? href('scout', query.scout, query.leak ? { m: query.leak } : undefined) : href('scout');
@@ -56,7 +56,7 @@ const cardOf = (m: Mistake): SessionCard => {
   return review ? { mistake: m, review, isNew: false } : { mistake: m, isNew: true };
 };
 
-/** Builds the session for `query` from the store (spec §4.4.4 step 1). */
+/** Builds the session for `query` from the store. */
 async function buildSession(query: Query): Promise<Built> {
   const kind = sessionKindOf(query);
   const base = { kind, start: startOf(query), exitHref: exitHrefOf(query), example: store.selfProfile.peek()?.demo === true };

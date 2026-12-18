@@ -51,40 +51,46 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
   // Hint buttons: questions and warm-up turns, until the move is shown.
   const hintLevel = onTurn ? s.turn.help : s.attempt.help;
   const showHints = (onTurn && !s.turn.shown) || (asking && !answerShown(s));
-  // Move entry: the question (5, 7–12, 17, 18) and a warm-up turn after a miss (16); never on a plain warm-up turn.
+  // Move entry: the question (5, 7–12, 17, 18) and every warm-up turn (15, 16), so a turn can be played
+  // without a pointer: the board takes no keys (WCAG 2.1.1).
   const entryFen = onTurn && turn ? turn.fen : spec.fen;
-  const showEntry = asking || (onTurn && s.turn.misses > 0);
+  const showEntry = asking || onTurn;
   const continuation = done && !ctx.prep && s.verdict?.kind !== 'low-confidence' ? doneLine(s) : [];
   const doneText = done ? [doneFact(s, ctx), schedule && !ctx.prep ? scheduleText(schedule, now) : ''].filter(Boolean).join(' · ') : '';
 
   return (
     <section
       class="card drill-task"
-      aria-live="polite"
       aria-labelledby="task-heading"
       ref={cardRef}
       data-short-id={s.item.card.mistake.shortId}
       data-phase={phase.k}
       data-retry={s.item.retry ?? undefined}
     >
-      <div class="drill-context">
-        <Badge tone={badge.tone}>{badge.text}</Badge>
-        {badge.extra ? <span>{badge.extra}</span> : null}
-        {done && opening ? <span title={opening}>{opening}</span> : null}
+      {/* The live region holds the task only: the controls below stay out of it, so typing
+          (the Play button appearing) or a phase change doesn't read out buttons. */}
+      <div class="drill-live" aria-live="polite">
+        <div class="drill-context">
+          <Badge tone={badge.tone}>{badge.text}</Badge>
+          {badge.extra ? <span>{badge.extra}</span> : null}
+          {done && opening ? <span title={opening}>{opening}</span> : null}
+        </div>
+        <h1 id="task-heading" class={heading.tone === 'learned' ? 'learned-text' : heading.tone === 'playable' ? 'playable-text' : undefined}>
+          {heading.text}
+        </h1>
+        {line ? (
+          <p class={`drill-line-text ${line.tone === 'error' ? 'error' : 'muted'}`} role={line.tone === 'status' ? 'status' : undefined}>
+            {line.spinner ? <Spinner label="" size={16} /> : null}
+            {line.text}
+          </p>
+        ) : null}
+        {/* Right under the heading, as OpenMoves' "Next review …" (OM src/practice/Trainer.tsx:684). */}
+        {doneText ? <p class="muted schedule">{doneText}</p> : null}
       </div>
-      <h1 id="task-heading" class={heading.tone === 'learned' ? 'learned-text' : heading.tone === 'playable' ? 'playable-text' : undefined}>
-        {heading.text}
-      </h1>
-      {line ? (
-        <p class={`drill-line-text ${line.tone === 'error' ? 'error' : 'muted'}`} role={line.tone === 'status' ? 'status' : undefined}>
-          {line.spinner ? <Spinner label="" size={16} /> : null}
-          {line.text}
-        </p>
-      ) : null}
       {progress ? <ProgressBar class="replay-progress" value={progress.value} max={progress.max} label={progress.label} /> : null}
       {phase.k === 'ask' && s.feedback?.k === 'habit' ? (
         <button type="button" class="link watch-again" title="Watch the refutation again" onClick={() => send({ type: 'watch-refutation' })}>
-          ↻ Watch again
+          <span aria-hidden="true">↻</span> Watch again
         </button>
       ) : null}
       {done ? (
@@ -100,7 +106,6 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
               maxPlies={6}
             />
           ) : null}
-          {doneText ? <p class="muted schedule">{doneText}</p> : null}
           <div class="drill-next" ref={nextRef}>
             <NextButton class="btn primary" onClick={onNext} positionKey={`${s.seq}`} suspended={keysSuspended} title="Next position">
               {nextLabel}

@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { MOCK_ACCOUNTS, routeRecordedApis } from './mock';
 import { installPageHooks, type EngineStats, type LiveWindow, type PipelineResults, type PipelineStatus } from './pageHooks';
 import { probeApis } from './probes';
-import { countMistakes, probeProblems, syncProblems, syncRows, toMarkdown, topLeaks, type LiveSummary, type Problems } from './report';
+import { countMistakes, probeProblems, syncProblems, syncRows, toMarkdown, topMistakes, type LiveSummary, type Problems } from './report';
 
 const SUMMARY_FILE = resolve('test-results', 'live-summary.json');
 const POLL_MS = 2_000;
@@ -61,7 +61,7 @@ function emptySummary(cfg: LiveConfig): LiveSummary {
     games: null,
     sync: [],
     mistakes: null,
-    topLeaks: [],
+    topMistakes: [],
     analysis: null,
     pageErrors: [],
     consoleErrors: [],
@@ -239,7 +239,7 @@ async function collectResults(page: Page, profileId: string, status: PipelineSta
   summary.sync = syncRows(results.syncStates);
   addProblems(summary, syncProblems(summary.sync));
   summary.mistakes = countMistakes(results.mistakes, now);
-  summary.topLeaks = topLeaks(results.mistakes, now);
+  summary.topMistakes = topMistakes(results.mistakes, now);
   summary.analysis = {
     complete: status.analysisComplete,
     evalsCached: results.evals,

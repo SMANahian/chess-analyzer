@@ -1,7 +1,7 @@
 // Pure checks of the live smoke summary logic (no browser, no network).
 import { expect, test } from '@playwright/test';
 import type { Mistake, Occurrence, Severity } from '../../src/core/types';
-import { countMistakes, moveLabel, probeProblems, syncProblems, toMarkdown, topLeaks, type LiveSummary, type ProbeResult } from './report';
+import { countMistakes, moveLabel, probeProblems, syncProblems, toMarkdown, topMistakes, type LiveSummary, type ProbeResult } from './report';
 
 const NOW = Date.UTC(2026, 9, 8);
 const DAY = 86_400_000;
@@ -115,7 +115,7 @@ test('moveLabel numbers the move from the FEN and falls back to UCI', () => {
   expect(moveLabel(WHITE_FEN, 'a1a8')).toBe('a1a8');
 });
 
-test.describe('topLeaks and countMistakes', () => {
+test.describe('topMistakes and countMistakes', () => {
   const big = mistake({ fen: WHITE_FEN, move: 'f3e5', bestMove: 'f3d4', winLoss: 25 }, 5, 6);
   const small = mistake({ fen: BLACK_FEN, move: 'f7f6', bestMove: 'e7e5', winLoss: 12, severity: 'mistake', openingEco: undefined, openingName: undefined }, 2, 9);
   const book = mistake({ fen: BLACK_FEN, move: 'g7g5', bestMove: 'e7e5', kind: 'book', severity: 'inaccuracy', winLoss: 8 });
@@ -125,12 +125,12 @@ test.describe('topLeaks and countMistakes', () => {
   const dormant = mistake({ fen: BLACK_FEN, move: 'g8h6', bestMove: 'e7e5', dormant: true });
   const all = [small, book, low, once, mastered, dormant, big];
 
-  test('follow the default Leaks view: by impact, without book, low-confidence, rare or inactive rows', () => {
-    const leaks = topLeaks(all, NOW);
-    expect(leaks.map(l => l.move)).toEqual(['4. Nxe5', '1... f6']);
-    expect(leaks[0]).toMatchObject({ rank: 1, best: '4. Nxd4', played: 5, reached: 6, loss: 25, severity: 'blunder', opening: 'C50 Italian Game: Blackburne-Kostić Gambit' });
-    expect(leaks[1]).toMatchObject({ rank: 2, color: 'black', played: 2, reached: 9, opening: '' });
-    expect(topLeaks(all, NOW, 1)).toHaveLength(1);
+  test('follow the default Mistakes view: by impact, without book, low-confidence, rare or inactive rows', () => {
+    const rows = topMistakes(all, NOW);
+    expect(rows.map(l => l.move)).toEqual(['4. Nxe5', '1... f6']);
+    expect(rows[0]).toMatchObject({ rank: 1, best: '4. Nxd4', played: 5, reached: 6, loss: 25, severity: 'blunder', opening: 'C50 Italian Game: Blackburne-Kostić Gambit' });
+    expect(rows[1]).toMatchObject({ rank: 2, color: 'black', played: 2, reached: 9, opening: '' });
+    expect(topMistakes(all, NOW, 1)).toHaveLength(1);
   });
 
   test('count active mistakes by severity, book and low confidence separately', () => {
@@ -144,7 +144,7 @@ test.describe('topLeaks and countMistakes', () => {
   });
 });
 
-test('toMarkdown renders the result, failures, probe table and leaks, escaping pipes', () => {
+test('toMarkdown renders the result, failures, probe table and mistakes, escaping pipes', () => {
   const summary: LiveSummary = {
     result: 'failed',
     mode: 'live',
@@ -160,7 +160,7 @@ test('toMarkdown renders the result, failures, probe table and leaks, escaping p
     games: { total: 3, byPlatform: { lichess: 3 }, byColor: { white: 2, black: 1 }, bySpeed: { blitz: 3 } },
     sync: [],
     mistakes: { stored: 1, bySeverity: { blunder: 1, mistake: 0, inaccuracy: 0 }, book: 0, lowConfidence: 0, shownByDefault: 1 },
-    topLeaks: [{ rank: 1, move: '4. Nxe5', best: '4. Nxd4', color: 'white', opening: 'C50 Italian', played: 5, reached: 6, loss: 25, severity: 'blunder', confidence: 'normal', impact: 9.5 }],
+    topMistakes: [{ rank: 1, move: '4. Nxe5', best: '4. Nxd4', color: 'white', opening: 'C50 Italian', played: 5, reached: 6, loss: 25, severity: 'blunder', confidence: 'normal', impact: 9.5 }],
     analysis: {
       complete: true,
       evalsCached: 40,
@@ -184,8 +184,11 @@ test('toMarkdown renders the result, failures, probe table and leaks, escaping p
   expect(md).toContain('**FAILED** · 300 games per account · onboarding: form');
   expect(md).toContain('- Chess.com archives: HTTP 404, no such account');
   expect(md).toContain('| Lichess \\| user | 200 | yes | * | ok | 10 | no | 120 |');
+  expect(md).toContain('### Top mistake (default view, by impact)');
   expect(md).toContain('| 1 | 4. Nxe5 | 4. Nxd4 | C50 Italian | 5 of 6 | 25.0 | blunder |');
   expect(md).toContain('| yes | 3 | 4 | 90 | 40 | 12.3 s | 20.0 s | 15.0 s | 35.0 s | 40.0 s |');
   expect(toMarkdown({ ...summary, analysis: { ...summary.analysis!, firstAnalysisMs: null } })).toContain('| 20.0 s | – | 35.0 s |');
-  expect(toMarkdown({ ...summary, mode: 'mock', topLeaks: [] })).toContain('MOCK');
+  expect(toMarkdown({ ...summary, mode: 'mock', topMistakes: [] })).toContain('MOCK');
+  expect(toMarkdown({ ...summary, topMistakes: [] })).toContain('### Top mistakes\n\nNone in the default view.');
+  expect(md).not.toMatch(/leak/i);
 });

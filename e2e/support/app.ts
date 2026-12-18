@@ -102,12 +102,14 @@ export async function clearEvalCache(page: Page): Promise<void> {
 
 /**
  * Waits until the own profile has been analysed (after `after`, ms) and no background job is running
- * (the store keeps a `job` meta row for the whole sync → analyse → backfill → analyse run).
+ * (the store keeps a `job` meta row for the whole sync → analyse → backfill → analyse run). `each`
+ * runs on every poll while waiting (a check that must hold for the whole run).
  */
-export async function waitForAnalysis(page: Page, opts: { after?: number; timeout?: number } = {}): Promise<Profile> {
+export async function waitForAnalysis(page: Page, opts: { after?: number; timeout?: number; each?: () => Promise<void> } = {}): Promise<Profile> {
   const deadline = Date.now() + (opts.timeout ?? 150_000);
   let last = '';
   for (;;) {
+    await opts.each?.();
     const self = await selfProfile(page);
     const job = (await dbAll<{ key: string }>(page, 'meta')).find(r => r.key === 'job');
     if (self?.lastAnalysisAt !== undefined && self.lastAnalysisAt > (opts.after ?? 0) && !job) return self;
@@ -115,6 +117,49 @@ export async function waitForAnalysis(page: Page, opts: { after?: number; timeou
     if (Date.now() > deadline) throw new Error(`analysis did not finish in time: ${last}`);
     await page.waitForTimeout(300);
   }
+}
+
+// ── Things that must never show ───────────────────────────────────────────
+
+interface SeenWindow {
+  __e2eSeen?: Record<string, string[]>;
+}
+
+/**
+ * From the next page load on, records every element matching `selector` that appears in the page, even
+ * for a moment (read with seenElements): for "never shows" checks that a poll could miss.
+ */
+export async function watchElements(page: Page, selector: string): Promise<void> {
+  await page.addInitScript(sel => {
+    const w = window as unknown as SeenWindow;
+    const seen: string[] = ((w.__e2eSeen ??= {})[sel] ??= []);
+    const check = (): void => {
+      for (const el of document.querySelectorAll(sel)) {
+        const cls = String(el.getAttribute('class') ?? '')
+          .trim()
+          .replace(/\s+/g, '.');
+        const text = `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ''}: ${(el.textContent ?? '').replace(/\s+/g, ' ').trim()}`;
+        if (!seen.includes(text)) seen.push(text);
+      }
+    };
+    new MutationObserver(check).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  }, selector);
+}
+
+/** What watchElements recorded for `selector` since the page loaded ("tag.classes: text" per element). */
+export function seenElements(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate(sel => (window as unknown as SeenWindow).__e2eSeen?.[sel] ?? [], selector);
+}
+
+/**
+ * The first "Cancel" button screen readers and Playwright find on the page (what the live smoke test
+ * presses to stop a job), described when it is not the job card's: null when it is, or when there is none.
+ */
+export function firstCancelOutsideJobCard(page: Page): Promise<string | null> {
+  return page.getByRole('button', { name: 'Cancel' }).evaluateAll(buttons => {
+    const first = buttons[0];
+    return !first || first.closest('.progress-card') ? null : first.outerHTML.slice(0, 300);
+  });
 }
 
 // ── App flows ─────────────────────────────────────────────────────────────

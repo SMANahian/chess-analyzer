@@ -1,4 +1,4 @@
-// The Quiz card (spec §4.5.8; OM src/practice/GameQuiz.tsx, OM:57–59): unscored, every answer checked
+// The Quiz card (OM src/practice/GameQuiz.tsx, OM:57–59): unscored, every answer checked
 // through store.submitMove (never gradeCard, so no review is written). Correct and playable answers can
 // advance automatically; the timer pauses while focus or the pointer is inside the card.
 import type { ComponentChildren, JSX } from 'preact';

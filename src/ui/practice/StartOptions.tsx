@@ -1,4 +1,4 @@
-// How a position starts (spec §4.3 item 3; OM TrainingControls.tsx:72–100): "Before a new position" and
+// How a position starts (OM TrainingControls.tsx:72–100): "Before a new position" and
 // "Before a review", saved at once and used from the next position.
 import type { JSX } from 'preact';
 import { START_MODES, type Settings, type StartMode } from '../../core/types';

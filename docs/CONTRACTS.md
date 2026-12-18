@@ -24,14 +24,22 @@ Conventions
 
 ## core
 
-### core/types.ts (settings for the trainer, sounds and the board)
+### core/types.ts (settings)
 ```ts
 export type StartMode = 'warmup' | 'watch' | 'replay1' | 'replay3' | 'direct';  // replay1 = the last 2 plies, replay3 = the last 6
 export type RevealAfter = 'auto' | 0 | 1 | 2;   // wrong moves before the answer shows: 'auto' = 1 on a new position, 2 otherwise; 0 = only when asked
 export type SoundSet = 'standard' | 'soft';
 export interface Settings {
-  /* openingPlies, preset, depthOverride, engineWorkers, gamesPerAccount, sessionSize, newPerDay, autoSync, theme: unchanged.
-     replayPlies stays (backups, the migration below) but the UI no longer reads it. */
+  openingPlies: number;       // plies of each game to analyze, 10–40 in steps of 2, default 20
+  preset: AnalysisPreset;     // 'quick' | 'standard' | 'thorough', default 'standard'
+  depthOverride: number;      // confirm depth, one of DEPTH_OVERRIDE_OPTIONS (0 = from the preset), default 0
+  engineWorkers: number;      // 0–32 (0 = automatic, never more than the cores), default 0
+  gamesPerAccount: number;    // one of GAMES_PER_ACCOUNT_OPTIONS, default 1000
+  sessionSize: number;        // positions per session, 5–30, default 10
+  newPerDay: number;          // new positions per day, 0–20, default 5
+  replayPlies: number;        // kept for backups and the migration below; the UI no longer reads it
+  autoSync: boolean;          // sync on open when the last sync is older than 6 h, default true
+  theme: 'system' | 'light' | 'dark';   // default 'system'
   newStart: StartMode;        // how a new position starts, default 'replay3'
   reviewStart: StartMode;     // how a review starts, default 'replay3'
   playbackSpeed: number;      // one of PLAYBACK_SPEEDS, default 1
@@ -55,11 +63,13 @@ export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.5, 2] as const;
 export const ADVANCE_DELAYS = [0, 500, 1000, 2000, 3000, 5000] as const;
 export const SESSION_SIZE_OPTIONS = [5, 10, 15, 20, 30] as const;   // choices; sessionSize may be any value in SETTING_RANGES.sessionSize
 export const NEW_PER_DAY_OPTIONS = [0, 3, 5, 10, 20] as const;     // choices; newPerDay may be any value in SETTING_RANGES.newPerDay
-// SETTING_RANGES also has volume: { min: 5, max: 100, step: 5 }
+export const DEPTH_OVERRIDE_OPTIONS: readonly number[] = [0, 8, 10, 12, 14, 16, 18, 20, 22];
+export const GAMES_PER_ACCOUNT_OPTIONS: readonly number[] = [300, 1000, 3000, 10000];
+// SETTING_RANGES: { min, max, step } for openingPlies, sessionSize, newPerDay, replayPlies (0–12), engineWorkers and volume
 ```
-Settings rows written before these fields existed are migrated on read (`repo.getSettings`) and on
-restore (`sanitizeSettings`); see `migrateSettings` under db/repo.ts. The default `replay3` equals the old
-default `replayPlies: 6`, so an upgrade replays the same moves.
+Stored settings are merged over `DEFAULT_SETTINGS`, and a row written before the start modes existed is
+migrated on read (`repo.getSettings`) and on restore (`sanitizeSettings`); see `migrateSettings` under
+db/repo.ts. The default `replay3` equals the old default `replayPlies: 6`, so an upgrade replays the same moves.
 
 ### core/chess.ts
 ```ts
@@ -73,7 +83,7 @@ export function toStandardUci(pos: Position, move: Move): string;     // call BE
 export function parseStandardUci(pos: Position, uci: string): NormalMove | undefined; // accepts e1g1 / e1h1, guarded, legal only
 export function normalizeUci(fen: string, uci: string): string | undefined;
 export function sanOf(fen: string, uci: string): string;             // '' if illegal
-export function sanOfCached(fen: string, uci: string): string;       // sanOf memoised by fen|uci (cleared at 5,000 entries): hot paths such as the leak search
+export function sanOfCached(fen: string, uci: string): string;       // sanOf memoised by fen|uci (cleared at 5,000 entries): hot paths such as the mistake search
 export function lineToSan(fen: string, ucis: readonly string[]): string[];   // stops at first illegal move
 export function sansToUci(sans: readonly string[], maxPlies: number): string[]; // from start, tolerant (0-0, !?), truncates at first illegal
 export function sanToUciAt(fen: string, san: string): string | undefined;     // typed SAN input in training
@@ -160,6 +170,17 @@ export class OpeningBook {
   readonly size: number;
 }
 export function loadOpeningBook(url?: string, fetchImpl?: typeof fetch): Promise<OpeningBook>; // default `${BASE_URL}data/openings.json`, memoised; a failed load is forgotten
+```
+
+### core/openingTree.ts
+The Openings explorer’s numbers. Games match by their move string, so another move order is another line
+(no transposition merge). Memoized per games array and color.
+```ts
+export interface NextMove { uci: string; games: number; score: number | null; }   // score: your mean, unknown results left out
+export interface LineStats { games: number; score: number | null; }
+export function movesAfter(games: readonly StoredGame[], color: Color, path: readonly string[]): NextMove[];   // most played first
+export function lineStats(games: readonly StoredGame[], color: Color, path: readonly string[]): LineStats;
+export function mainLine(games: readonly StoredGame[], color: Color, path: readonly string[], max = 40): string[]; // top move at each step
 ```
 
 ### core/aggregate.ts
@@ -560,7 +581,7 @@ export interface AnalysisDeps { pool: PoolLike; book?: OpeningBook; signal?: Abo
   onMistakes?(ms: Mistake[]): void;                       // rows as stored, batch by batch
   onPositionError?(fen: string, err: unknown): void; }    // the run goes on, ends with complete = false
 export interface AnalysisResult { mistakes: number; positions: number; complete: boolean; }
-export function presetDepths(s: Pick<Settings, 'preset' | 'depthOverride'>): { triage: number; confirm: number };  // quick 8/10, standard 10/14, thorough 12/18; depthOverride sets confirm
+export function presetDepths(s: Pick<Settings, 'preset' | 'depthOverride'>): { triage: number; confirm: number };  // quick 8/10, standard 10/14, thorough 12/18; depthOverride sets confirm, triage ≤ confirm
 export const searchesOf: (task: Pick<EvalTask, 'moves'>) => number;   // moves + 1: the ETA's unit of work
 export function analyzeProfile(profileId: string, deps: AnalysisDeps): Promise<AnalysisResult>;
 // aggregate in time-sliced chunks → candidates → evaluateAll → classify per result (rows upserted with keepLinks
@@ -634,6 +655,7 @@ export type Notice = {
 };
 export type { BackupPreview } from '../db/backup';
 export type { PracticeCounts } from '../services/training';
+export const PAUSE_KEY = 'pause';               // dedupeKey of a rate-limit notice whose pause a ProgressCard shows
 export const SCOUT_GAMES = 500;                 // games per scouted account
 export const AUTO_SYNC_AFTER_MS = 6 * 3_600_000;
 export const OTHER_TAB_POLL_MS = 5_000;         // while otherTabBusy: re-check the job lock (a closed tab never says "done")
@@ -652,6 +674,7 @@ export const syncProgress: Signal<SyncProgress | null>;
 export const analysisProgress: Signal<AnalysisProgress | null>;
 export const busy: ReadonlySignal<boolean>;
 export const otherTabBusy: Signal<boolean>;               // cleared on 'job-done', on the lock poll, or when the page becomes visible
+export const otherTabProfile: Signal<string | null>;      // whose job that tab runs (its 'job-started' message); null when idle or not known
 export const notice: Signal<Notice | null>;
 export const updateAvailable: Signal<null | (() => void)>;  // call to apply a PWA update
 export const visibleMistakes: ReadonlySignal<ViewMistake[]>; // applyFilters(mistakes, filters, now)
@@ -731,11 +754,12 @@ per-account sync errors (rate limits included), partial analyses ("1 position co
 notice as a duplicate:
 - a sync where every account failed and there was exactly one error, so `syncProgress` ends `error`: `` `s${error}` ``
   (the card's `s${syncProgress.error}`);
+- a sync whose only error was a rate limit, so `syncProgress` ends `cooldown`: `PAUSE_KEY` (the card registers it
+  while it shows "… asked us to pause");
 - a partial analysis (`analysisProgress` of that profile ends `done` with an `error`): `` `d${startedAt}` ``;
 - another tab busy: `'other-tab'`.
 
-A sync that ends `done` with some accounts failing, fails with two or more errors, or ends `cooldown` (its only
-account was rate-limited: the card shows "… asked us to pause", not a finished state) gets no `dedupeKey`.
+A sync that ends `done` with some accounts failing, or fails with two or more errors, gets no `dedupeKey`.
 Other notices (PGN import summary, backup restored, deep links, account checks, other errors) have no topic.
 A file import while another tab holds the job lock is not dropped: it rejects with "Busy in another tab; try
 again when it finishes."
@@ -748,7 +772,7 @@ storage is not an error).
 |---|---|---|---|
 | `ca:filters` | localStorage | `state/store.ts` | the view filters (JSON) |
 | `ca:theme` | localStorage | `ui/theme.ts` | the theme preference, read by `index.html` before the first paint |
-| `ca:visits` | localStorage | `ui/components/visits.ts` | start of the previous and the current visit (JSON, "Since your last visit") |
+| `ca:visits` | localStorage | `ui/components/visits.ts` | start of the previous and the current visit (JSON, for "Since last visit" in the Practice overview) |
 | `ca:shortcuts` | localStorage | `ui/components/keyboard.ts` | `off` when single-key shortcuts are turned off |
 | `ca:filtersHidden` | sessionStorage | the Mistakes workspace (`src/ui`) | whether the filters column is hidden, per browser tab |
 | `ca:lichessCooldownUntil` | localStorage | `sources/http.ts` | ms until which no Lichess request is made (shared by every tab) |
@@ -762,29 +786,29 @@ added to this table.
 only.
 
 ### UI routes
-The hash router stays (`src/ui/router.ts`). `data` is a route name (`RouteName`, `NAMES`); `settings` stays a
-route name, used only for the redirect.
+The hash router is `src/ui/router.ts`. `data` is a route name (`RouteName`, `NAMES`); `settings` is a route
+name used only for the redirect.
 
 | Hash | Tab | Renders |
 |---|---|---|
 | `#/` | Practice | No own profile: **Connect**. Own profile, including the example: **Practice overview**, with the first-run state while the first job runs. |
 | `#/?settings=1` | Practice | No profile: Connect with ▸ Analysis settings open. With a profile: redirects to `#/leaks?games=settings`. The param is stripped (replace). |
 | `#/?deleted=1` | Practice | Connect with the status line "All Chess Analyzer data was deleted from this browser." The param is stripped. |
-| `#/?lichess=A&chesscom=B` (also `./?lichess=` before the hash) | Practice | Deep link, handled by `store.init()` as today. |
+| `#/?lichess=A&chesscom=B` (also `./?lichess=` before the hash) | Practice | Deep link, handled by `store.init()`. |
 | `#/train` | Practice | Mixed session: due reviews, then today's new positions. |
-| `#/train?mode=review\|learn\|extra` | Practice | That session kind (**new**). |
-| `#/train?mode=learn&more=1` | Practice | Learn beyond today's new-position allowance (**new**). |
+| `#/train?mode=review\|learn\|extra` | Practice | That session kind. |
+| `#/train?mode=learn&more=1` | Practice | Learn beyond today's new-position allowance. |
 | `#/train?leak=<shortId>` | Practice | One position: unguided, graded if new or due, otherwise unscored. |
 | `#/train?scout=<profileId>` | Scout | Prep drill: their mistakes that have a punishment. |
-| `#/train?scout=<profileId>&leak=<shortId>` | Scout | One prep position (**new**; built from `store.loadScout`). |
-| any `train` URL + `&start=warmup\|watch\|replay1\|replay3\|direct` | — | Start mode for the first card (**new**; also used by tests). |
-| any `train` URL + `&from=home\|leaks\|scout` | — | Where Finish and End session go (**new**; default `home`). `leaks` goes to `#/leaks/<shortId>` (or `#/leaks`). `scout` goes to `#/scout/<profileId>`, with `?m=<shortId>` for one prep position. |
-| `#/leaks` | Mistakes | Workspace with the first visible mistake selected. Keeps `?tab=active\|mastered\|ignored\|snoozed` and `?opening=&color=`: the store sets the filters, then the params are stripped (as today). |
+| `#/train?scout=<profileId>&leak=<shortId>` | Scout | One prep position (built from `store.loadScout`). |
+| any `train` URL + `&start=warmup\|watch\|replay1\|replay3\|direct` | — | Start mode for the first card (also used by tests). |
+| any `train` URL + `&from=home\|leaks\|scout` | — | Where Finish and End session go (default `home`). `leaks` goes to `#/leaks/<shortId>` (or `#/leaks`). `scout` goes to `#/scout/<profileId>`, with `?m=<shortId>` for one prep position. |
+| `#/leaks` | Mistakes | Workspace with the first visible mistake selected. Keeps `?tab=active\|mastered\|ignored\|snoozed` and `?opening=&color=`: the store sets the filters, then the params are stripped. |
 | `#/leaks?games=1\|settings\|pgn` | Mistakes | Opens Your games and stores nothing. On desktop it shows the filters column and scrolls to the card; on phones it opens the sheet at the card. `settings` also opens ▸ Analysis settings; `pgn` focuses **Upload a PGN file**. The param is stripped (replace). |
 | `#/leaks/<shortId>` | Mistakes | Workspace with that mistake selected. An unknown id shows the info card "This mistake isn’t in your list." |
-| `#/openings?side=white\|black&moves=e2e4,c7c5` | Openings | Explorer (**new query**; navigation uses replace). |
+| `#/openings?side=white\|black&moves=e2e4,c7c5` | Openings | Explorer (navigation uses replace). |
 | `#/scout` | Scout | Players, and the "+ Scout a player" form. |
-| `#/scout/<profileId>?m=<shortId>` | Scout | Report workspace; `m` selects a mistake (**new**). |
+| `#/scout/<profileId>?m=<shortId>` | Scout | Report workspace; `m` selects a mistake. |
 | `#/data` | — | Your data. |
 | `#/settings` | — | A `useEffect` redirects (replace) to `#/leaks?games=settings` with an own profile, or to `#/?settings=1` without one. It renders nothing in the meantime and never navigates during render. |
 | `#/about` | — | Help. |

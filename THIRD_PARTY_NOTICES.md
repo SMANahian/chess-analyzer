@@ -1,25 +1,24 @@
 # Third-party notices
 
-Chess Analyzer's own source code is released under the MIT licence (see `LICENSE`).
-The built web app bundles the components below. Because some of them are licensed under the
-GNU GPL v3, **the distributed application as a whole is subject to GPL-3.0 terms**. MIT is
-GPL-compatible, and the complete corresponding source is this repository (the published build also
-ships source maps).
+Chess Analyzer’s own source code is released under the MIT license (see `LICENSE`). The built web app
+bundles the components below. Because some of them are licensed under the GNU GPL v3, **the
+distributed application as a whole is subject to GPL-3.0 terms**. MIT is GPL-compatible, and the
+complete corresponding source is this repository (the published build also ships source maps).
 
-**The published app ships the licence texts.** Every build writes `THIRD-PARTY-LICENSES.md` next to
+**The published app ships the license texts.** Every build writes `THIRD-PARTY-LICENSES.md` next to
 `index.html` (on the live site: https://smanahian.github.io/chess-analyzer/THIRD-PARTY-LICENSES.md).
-It lists each package whose code is in the app's JavaScript or its service worker, with its version,
-licence text and NOTICE file, plus this project's own licence. Vite generates the list
+It lists each package whose code is in the app’s JavaScript or its service worker, with its version,
+license text and NOTICE file, plus this project’s own license. Vite generates the list
 (`build.license` in `vite.config.ts`), and `scripts/vite-plugins.ts` adds what Vite does not see: its
-own runtime helpers, the service worker's Workbox packages and the NOTICE files.
-`scripts/check-dist.mjs` fails the build if a bundled package is missing from it. The engine's
-licence ships as `engine/COPYING.txt`.
+own runtime helpers, the service worker’s Workbox packages and the NOTICE files.
+`scripts/check-dist.mjs` fails the build if a bundled package is missing from it. The engine’s license
+ships as `engine/COPYING.txt`.
 
-| Component | Licence | Copyright | Use | Source |
+| Component | License | Copyright | Use | Source |
 | --- | --- | --- | --- | --- |
-| Stockfish 19 (lite NNUE incl. its embedded network, WASM build by stockfish.js) | GPL-3.0 | Stockfish (c) T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors; Stockfish.js (c) 2026 Chess.com, LLC; network by Chris Bao (the engine file keeps its banner) | chess engine (`public/engine/`, licence text in `public/engine/COPYING.txt`) | https://github.com/official-stockfish/Stockfish, https://github.com/nmrugg/stockfish.js |
+| Stockfish 19 (lite NNUE incl. its embedded network, WASM build by stockfish.js) | GPL-3.0 | Stockfish (c) T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors; Stockfish.js (c) 2026 Chess.com, LLC; network by Chris Bao (the engine file keeps its banner) | chess engine (`public/engine/`, license text in `public/engine/COPYING.txt`) | https://github.com/official-stockfish/Stockfish, https://github.com/nmrugg/stockfish.js |
 | @lichess-org/chessground | GPL-3.0-or-later | the Lichess team | chessboard UI and board theme | https://github.com/lichess-org/chessground |
-| cburnett piece set (in chessground's assets) | GPL-2.0-or-later | Colin M.L. Burnett (cburnett) | piece images | https://github.com/lichess-org/lila |
+| cburnett piece set (in chessground’s assets) | GPL-2.0-or-later | Colin M.L. Burnett (cburnett) | piece images | https://github.com/lichess-org/lila |
 | chessops | GPL-3.0-or-later | Niklas Fiekas | move generation, FEN/SAN/PGN | https://github.com/niklasf/chessops |
 | @badrap/result (chessops dependency) | MIT | Copyright (c) 2018 Badrap Oy | result type | https://github.com/badrap/result |
 | Preact | MIT | Copyright (c) 2015-present Jason Miller | UI framework | https://github.com/preactjs/preact |
@@ -31,11 +30,16 @@ licence ships as `engine/COPYING.txt`.
 | Vite (its module preload helper and polyfill) | MIT | Copyright (c) 2019-present, VoidZero Inc. and Vite contributors | loading the code-split chunks | https://github.com/vitejs/vite |
 | lichess-org/chess-openings | CC0-1.0 | — | opening names (`data/openings/`, built into `data/openings.json`) | https://github.com/lichess-org/chess-openings |
 
+The interface design, some CSS and the board-sound generator are adapted from OpenMoves
+(https://github.com/OpenMoves/openmoves.github.io) by the same author. The board sounds
+(`src/ui/audio/*.wav`, shipped as `assets/*.wav`) are synthesized by that generator,
+`scripts/render-board-sounds.mjs`; no recordings are used.
+
 The win-percentage model, the severity thresholds and the mate rule are reimplemented from the
 formulas Lichess publishes (https://github.com/lichess-org/lila, AGPL-3.0); no lila source code is
 included.
 
-Vite's build itself and the other development tools (TypeScript, Vitest, Playwright,
+Vite’s build itself and the other development tools (TypeScript, Vitest, Playwright,
 fake-indexeddb) are not part of the distributed app; of Vite, only the small module preload helper and
 polyfill listed above end up in the bundle.
 

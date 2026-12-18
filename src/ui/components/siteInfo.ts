@@ -30,7 +30,7 @@ export interface Credit {
   licenseHref?: string;
 }
 
-/** The footer's Credits list and Help's "Credits and licenses" (spec §3.3), in display order. */
+/** The footer's Credits list and Help's "Credits and licenses", in display order. */
 export const CREDITS: readonly Credit[] = [
   { lead: 'Analysis by', name: 'Stockfish 19', href: 'https://stockfishchess.org', license: 'GPL-3.0', licenseHref: ENGINE_LICENSE },
   { lead: 'Board by', name: 'Lichess chessground', href: 'https://github.com/lichess-org/chessground', license: 'GPL-3.0+' },

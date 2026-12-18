@@ -1,4 +1,4 @@
-// The order of a practice session (spec §4.4.2 and §4.4.5): one pass through the session's positions,
+// The order of a practice session: one pass through the session's positions,
 // plus at most one retry for each new position in Learn, Learn more and mixed sessions, and the policy
 // that decides what a retry saves. Pure and unit-tested; Trainer.tsx holds the queue in state.
 import type { Grade, ReviewState, SessionCard, StartMode } from '../../core/types';

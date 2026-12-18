@@ -204,7 +204,8 @@ test.describe('overview on the example report', () => {
     await settings.getByLabel('New positions per day').selectOption({ label: 'None (reviews only)' });
     await expect.poll(async () => (await savedSettings(page)).newPerDay).toBe(0);
     await expect(progressRegion(page).getByRole('link', { name: /^Learn / })).toHaveCount(0);
-    await expect(progressRegion(page)).toContainText('New positions are off.');
+    // One muted facts line under the buttons: facts joined by " · ", no full stops.
+    await expect(progressRegion(page).locator('.practice-facts')).toContainText(/^New positions are off( · |$)/);
   });
 
   test('Browse positions links one position, with a start override', async ({ page }) => {

@@ -36,7 +36,7 @@ const mistake = (p: Partial<Pick<Mistake, 'severity' | 'kind' | 'confidence'>>):
 });
 
 describe('SeverityBadge', () => {
-  it('says the severity in words next to its glyph, in the tone of the spec', () => {
+  it('says the severity in words next to its glyph, in its tone (danger, due, plain)', () => {
     const blunder = SeverityBadge({ mistake: mistake({ severity: 'blunder' }) });
     expect(badges(blunder)).toEqual(['badge badge-danger sev-blunder']);
     expect(spoken(blunder).trim()).toBe('Blunder');

@@ -1,4 +1,4 @@
-// Practice home (spec §4.1–§4.3.1): what Connect and the overview show, as pure functions.
+// Practice home: what Connect and the overview show, as pure functions.
 import type { Account, Mistake, Profile, ReviewState } from '../../core/types';
 import type { PracticeCounts } from '../../state/store';
 import { formatCount, platformName, plural } from '../components/format';
@@ -71,7 +71,7 @@ export interface SessionButton {
   href: string;
 }
 
-/** The session buttons in order (spec §4.3.1): Review, then Learn (or Learn more), else Extra practice. */
+/** The session buttons in order: Review, then Learn (or Learn more), else Extra practice. */
 export function sessionButtons(c: PracticeCounts, o: SessionOptions): SessionButton[] {
   const size = Math.max(1, o.sessionSize);
   const allowance = Math.max(0, o.newPerDay - o.newToday);
@@ -111,14 +111,29 @@ export function sessionButtons(c: PracticeCounts, o: SessionOptions): SessionBut
 }
 
 /**
- * The one status line under the session buttons ('' for none): "New positions are off." when new
- * positions exist but the daily number is 0, and "Next review in 3 hours." when nothing is due.
+ * The status facts about sessions (none: []): "New positions are off" when new positions exist but the
+ * daily number is 0, and "Next review in 3 hours" when nothing is due.
  */
-export function statusLine(c: PracticeCounts, o: Pick<SessionOptions, 'newPerDay'>, now: number): string {
+export function statusParts(c: PracticeCounts, o: Pick<SessionOptions, 'newPerDay'>, now: number): string[] {
   const parts: string[] = [];
-  if (c.unseen > 0 && o.newPerDay <= 0) parts.push('New positions are off.');
-  if (c.dueReviews === 0 && c.nextDue !== undefined) parts.push(`Next review ${untilText(c.nextDue, now)}.`);
-  return parts.join(' ');
+  if (c.unseen > 0 && o.newPerDay <= 0) parts.push('New positions are off');
+  if (c.dueReviews === 0 && c.nextDue !== undefined) parts.push(`Next review ${untilText(c.nextDue, now)}`);
+  return parts;
+}
+
+/** statusParts as sentences ('' for none), for the trainer's "Nothing to practice" card: "Next review in 3 hours." */
+export function statusLine(c: PracticeCounts, o: Pick<SessionOptions, 'newPerDay'>, now: number): string {
+  return statusParts(c, o, now)
+    .map(p => `${p}.`)
+    .join(' ');
+}
+
+/**
+ * The Progress card's one muted line under the session buttons: the status facts, then factsLine's
+ * ("Next review in 10 minutes · 4 fixed in your recent games"); '' when there is nothing to say.
+ */
+export function progressFacts(status: readonly string[], facts: string): string {
+  return [...status, facts].filter(Boolean).join(' · ');
 }
 
 /**
@@ -171,7 +186,16 @@ export function settledState(i: { running: boolean; quiet: boolean; known: boole
   return !i.running && (i.quiet || (i.known && !i.sawJob));
 }
 
-/** Settings and Browse positions appear once there is something to practice (spec §4.2). */
+/**
+ * Another tab runs a job that may be this profile's: it is busy, and its job is this profile's or whose it
+ * is isn't known (a tab opened mid-job only finds the job lock taken). A scouted player's job in another
+ * tab is not the own profile's first run.
+ */
+export function otherTabJobFor(profileId: string, other: { busy: boolean; profileId: string | null }): boolean {
+  return other.busy && (other.profileId === null || other.profileId === profileId);
+}
+
+/** Settings and Browse positions appear once there is something to practice. */
 export const showsExtras = (phase: ProgressPhase): boolean => phase === 'ready';
 
 /** Mistakes the player set aside: mastered, ignored, or snoozed until later. */

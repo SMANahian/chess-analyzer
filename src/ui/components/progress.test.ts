@@ -7,6 +7,8 @@ import {
   jobStep,
   jobView,
   nextAnnouncement,
+  otherTabJobShown,
+  syncErrorLine,
   syncMessageDetail,
   type Announcement,
   type JobView,
@@ -59,6 +61,52 @@ describe('finishedState: what Retry / Resume restarts', () => {
 
   it('is null after a clean finish', () => {
     expect(finishedState(sync({ phase: 'done' }), analysis({ phase: 'done' }))).toBeNull();
+  });
+});
+
+describe('syncErrorLine: a failed download in the app’s error copy', () => {
+  const lichess = { platform: 'lichess', username: 'hero' } as const;
+  const chesscom = { platform: 'chesscom', username: 'rook' } as const;
+
+  it('words an unreachable site like Connect, not as the raw “Could not reach lichess.org”', () => {
+    const failed = sync({ phase: 'error', account: lichess, error: 'Could not reach lichess.org', errorKind: 'network' });
+    expect(syncErrorLine(failed)).toBe('Couldn’t reach Lichess. Check your connection or ad-blocker.');
+    // The text changes; the key stays the raw message, as the store’s job notice names this state.
+    expect(finishedState(failed, null)).toMatchObject({ text: 'Couldn’t reach Lichess. Check your connection or ad-blocker.', key: 'sCould not reach lichess.org' });
+    expect(syncErrorLine({ error: 'api.chess.com did not answer', errorKind: 'network', account: chesscom })).toBe(
+      'Couldn’t reach Chess.com. Check your connection or ad-blocker.',
+    );
+  });
+
+  it('names the site of the message when the progress names the other account', () => {
+    expect(syncErrorLine({ error: 'Could not reach lichess.org', errorKind: 'network', account: chesscom })).toBe(
+      'Couldn’t reach Lichess. Check your connection or ad-blocker.',
+    );
+    expect(syncErrorLine({ error: 'lichess.org answered HTTP 404 Not Found', errorKind: 'not-found', account: chesscom })).toBe(
+      'No Lichess account with that username. Check the spelling: it’s the name in your profile URL.',
+    );
+  });
+
+  it('takes the site from the account when the message names none', () => {
+    expect(syncErrorLine({ error: 'stream stalled', errorKind: 'network', account: lichess })).toBe('Couldn’t reach Lichess. Check your connection or ad-blocker.');
+    expect(syncErrorLine({ error: 'stream stalled', errorKind: 'network' })).toBe('Couldn’t reach Lichess or Chess.com. Check your connection or ad-blocker.');
+  });
+
+  it('words a missing, closed or failing account', () => {
+    expect(syncErrorLine({ error: 'lichess.org answered HTTP 404 Not Found', errorKind: 'not-found', account: lichess })).toBe(
+      'No Lichess account “hero”. Check the spelling: it’s the name in your profile URL.',
+    );
+    expect(syncErrorLine({ error: 'api.chess.com answered HTTP 410 Gone', errorKind: 'closed', account: chesscom })).toBe('This account is closed.');
+    expect(syncErrorLine({ error: 'lichess.org answered HTTP 503 Service Unavailable', errorKind: 'http', account: lichess })).toBe(
+      'Lichess returned an error. Try again in a moment. (lichess.org answered HTTP 503 Service Unavailable)',
+    );
+  });
+
+  it('keeps the message of any other error (the box’s title says “Something went wrong”)', () => {
+    expect(syncErrorLine({ error: 'Unexpected response from lichess.org', errorKind: 'unknown', account: lichess })).toBe('Unexpected response from lichess.org');
+    // A PGN import fails without a kind or an account.
+    expect(syncErrorLine({ error: 'The file is empty' })).toBe('The file is empty');
+    expect(syncErrorLine({})).toBe('Download failed.');
   });
 });
 
@@ -135,6 +183,16 @@ describe('first-run steps and the header pill', () => {
     expect(jobPillText(true, null, jobView(null, analysis({}), NOW))).toEqual({ label: 'Analyzing', pct: '60%' });
     expect(jobPillText(true, null, jobView(null, analysis({ phase: 'preparing' }), NOW))).toEqual({ label: 'Analyzing', pct: '' });
     expect(jobPillText(false, null, null)).toEqual({ label: 'Busy in another tab', pct: '' });
+  });
+
+  it('shows “Analyzing in another tab” on a profile’s card unless that tab named another profile’s job', () => {
+    expect(otherTabJobShown(false, null, 'self')).toBe(false);
+    // Any card (no profile), the profile the other tab named, or a job whose profile isn’t known.
+    expect(otherTabJobShown(true, 'scout', undefined)).toBe(true);
+    expect(otherTabJobShown(true, 'self', 'self')).toBe(true);
+    expect(otherTabJobShown(true, null, 'self')).toBe(true);
+    // A scouted player's job in another tab is not the own overview's job.
+    expect(otherTabJobShown(true, 'scout', 'self')).toBe(false);
   });
 });
 

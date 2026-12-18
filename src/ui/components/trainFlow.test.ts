@@ -274,7 +274,7 @@ describe('attempt flow', () => {
   });
 });
 
-describe('grading matrix (spec §4.4.5)', () => {
+describe('grading matrix', () => {
   interface Case {
     failures: number;
     help: 0 | 1 | 2;

@@ -406,7 +406,8 @@ export async function syncProfile(profileId: string, opts: SyncOptions = {}): Pr
     phase: anyOk || !first ? 'done' : first.kind === 'rate-limited' ? 'cooldown' : 'error',
     expected: undefined,
     message: undefined,
-    ...(first ? { error: first.message, errorKind: first.kind } : {}),
+    // The account of the error it reports (otherwise the last one downloaded from, which may be another).
+    ...(first ? { account: first.account, error: first.message, errorKind: first.kind } : {}),
   });
   return { added: run.added, unmatched: run.unmatched, errors };
 }

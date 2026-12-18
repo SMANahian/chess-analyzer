@@ -8,7 +8,7 @@ import { shortcutsOn } from './keyboard';
 export type NextKey = 'ArrowRight' | 'ArrowDown' | ' ' | 'Enter';
 export const NEXT_KEYS: readonly NextKey[] = ['ArrowRight', 'ArrowDown', ' ', 'Enter'];
 
-/** Focus targets that use these keys themselves: OpenMoves' list plus ours (spec §6.1). */
+/** Focus targets that use these keys themselves: OpenMoves' list plus ours. */
 export const INTERACTIVE_SELECTOR = [
   'input', 'textarea', 'select', 'summary', 'a[href]', 'audio', 'video',
   '[role=radio]', '[role=switch]', '[role=checkbox]', '[role=slider]', '[role=textbox]',

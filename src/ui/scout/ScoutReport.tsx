@@ -1,4 +1,4 @@
-// A scouted player's report (`#/scout/<id>?m=<shortId>`; spec §4.7): the Mistakes workspace seen from
+// A scouted player's report (`#/scout/<id>?m=<shortId>`): the Mistakes workspace seen from
 // your side — the board shows the position after their habit, oriented to your color, with the green
 // punishment arrow. "Their games" and the report's own filters fill the column; "Their games from this
 // position" and "Their openings" sit under it. The report reads their data again while their job runs.
@@ -225,7 +225,7 @@ interface ScoutStateCardProps {
   onClear(): void;
 }
 
-/** The info column while their list is empty (spec §4.7 states): one line and at most one button. */
+/** The info column while their list is empty: one line and at most one button. */
 function ScoutStateCard({ state, analyzing, onAnalyze, onClear }: ScoutStateCardProps): JSX.Element | null {
   switch (state) {
     case 'queued':

@@ -1,5 +1,5 @@
 // "Upload a PGN file" with the inline "Which of these is you?" picker (moved from the old Onboarding
-// page; spec §4.1, §4.5.3). The games go into the own profile, created when there is none; the store
+// page). The games go into the own profile, created when there is none; the store
 // reports the result as a toast and analyzes in the background. Nothing here is labelled "Cancel": the
 // live smoke test presses the first "Cancel" on the page.
 import { signal } from '@preact/signals';

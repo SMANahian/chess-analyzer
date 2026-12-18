@@ -1,4 +1,4 @@
-// Toasts (spec §3.5). <NoticeHost/> (mounted once by the app) shows store.notice; pages raise one with
+// Toasts. <NoticeHost/> (mounted once by the app) shows store.notice; pages raise one with
 // toast(kind, text, action?) from hooks.ts, e.g. toast('success', 'Snoozed for 30 days.', { label: 'Undo', run: undo }).
 // A job notice that a mounted ProgressCard of the same profile already shows is dropped. <UpdatePrompt/>
 // is the extra "new version" toast the shell puts in the host. <Banner/> is the inline (in-page) variant

@@ -11,6 +11,8 @@ import {
   dropKind,
   factsLine,
   fixedInRecentGames,
+  otherTabJobFor,
+  progressFacts,
   progressPhase,
   sameNameOffer,
   settledState,
@@ -20,6 +22,7 @@ import {
   showsStorageNote,
   sinceVisit,
   statusLine,
+  statusParts,
   subLine,
   type PhaseInput,
 } from './practiceView';
@@ -97,6 +100,23 @@ describe('statusLine', () => {
     );
     expect(statusLine(counts({ upToDate: 1, nextDue: NOW + HOUR }), { newPerDay: 0 }, NOW)).toBe('Next review in 1 hour.');
   });
+
+  it('gives the same facts without full stops, for the overview’s facts line', () => {
+    expect(statusParts(counts({ unseen: 4, upToDate: 1, nextDue: NOW + 10 * 60_000 }), { newPerDay: 0 }, NOW)).toEqual([
+      'New positions are off',
+      'Next review in 10 minutes',
+    ]);
+    expect(statusParts(counts({ dueReviews: 1, unseen: 4 }), OPTS, NOW)).toEqual([]);
+  });
+});
+
+describe('progressFacts', () => {
+  it('puts the status facts and the other facts on one line', () => {
+    expect(progressFacts(['Next review in 10 minutes'], '4 fixed in your recent games')).toBe('Next review in 10 minutes · 4 fixed in your recent games');
+    expect(progressFacts(['New positions are off', 'Next review in 1 hour'], '')).toBe('New positions are off · Next review in 1 hour');
+    expect(progressFacts([], 'Since last visit: 5 repeated')).toBe('Since last visit: 5 repeated');
+    expect(progressFacts([], '')).toBe('');
+  });
 });
 
 describe('progressPhase (first run and empty states)', () => {
@@ -170,6 +190,19 @@ describe('settledState', () => {
     expect(settled({ known: true, sawJob: true })).toBe(false);
     expect(settled({ known: true, sawJob: true, quiet: true })).toBe(true);
     expect(settled({ quiet: true })).toBe(true);
+  });
+});
+
+describe('otherTabJobFor', () => {
+  it('counts another tab’s job of this profile, or one whose profile isn’t known', () => {
+    expect(otherTabJobFor('me', { busy: true, profileId: 'me' })).toBe(true);
+    expect(otherTabJobFor('me', { busy: true, profileId: null })).toBe(true);
+  });
+
+  it('ignores a scouted player’s job in another tab, and an idle other tab', () => {
+    expect(otherTabJobFor('me', { busy: true, profileId: 'scout-1' })).toBe(false);
+    expect(otherTabJobFor('me', { busy: false, profileId: null })).toBe(false);
+    expect(otherTabJobFor('me', { busy: false, profileId: 'me' })).toBe(false);
   });
 });
 

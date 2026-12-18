@@ -1,8 +1,8 @@
-/* Practice home (spec §4.1–§4.3): Connect and the overview. Ported from OpenMoves src/styles.css:
+/* Practice home: Connect and the overview. Ported from OpenMoves src/styles.css:
    .setup-head/.setup-actions :1489, .setup-grid/.setup-card/.counts :1520–1566, .start-options :2516,
    .outline/.move-start/.ll-* :1148 and :1620–1706, .storage-note :3097. */
 
-/* ── Connect (§4.1; OM:01, OM:03) ────────────────────────────────────── */
+/* ── Connect (OM:01, OM:03) ──────────────────────────────────────────── */
 .practice-connect {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -72,19 +72,22 @@
   font-weight: 650;
   text-decoration: underline;
 }
-.connect-choices > .connect-example {
-  flex: none;
+/* "See an example report": a chip on its own row, left-aligned (OM .alt-sources under its import row);
+   .75rem under the buttons, as in OM:01. */
+.connect-example {
+  justify-self: start;
+  margin-top: -0.25rem;
 }
 .connect-example:disabled {
   opacity: 0.6;
   cursor: default;
 }
-/* The name picker replaces the card body (spec §4.1) until a file is imported or another is chosen. */
+/* The name picker replaces the card body until a file is imported or another is chosen. */
 .connect-card:has(.pgn-import.is-picking) > :not(.connect-choices) {
   display: none;
 }
 
-/* ── Overview head (§4.3; OM .setup-head) ────────────────────────────── */
+/* ── Overview head (OM .setup-head) ──────────────────────────────────── */
 .practice-home {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -100,6 +103,12 @@
 .practice-actions .btn {
   min-height: 2.75rem;
   padding-inline: 0.65rem;
+}
+/* OM's 2.75rem is 41.25 px at the 15 px root: phones get the full touch height. */
+@media (max-width: 520px) {
+  .practice-actions .btn {
+    min-height: var(--touch);
+  }
 }
 
 /* ── Storage note (OM .storage-note) ─────────────────────────────────── */
@@ -210,9 +219,6 @@
   max-width: 100%;
   white-space: normal;
 }
-.practice-status {
-  font-size: 0.92rem;
-}
 .practice-facts {
   color: var(--muted);
   font-size: 0.88rem;
@@ -276,6 +282,10 @@ details.practice-advanced .settings-group > summary {
 }
 @media (max-width: 520px) {
   details.practice-advanced > summary {
+    min-height: var(--touch);
+  }
+  /* The groups' summaries are flex rows already (components.css). */
+  details.practice-advanced .settings-group > summary {
     min-height: var(--touch);
   }
   .sound-preview {

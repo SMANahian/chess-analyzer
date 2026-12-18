@@ -1,4 +1,4 @@
-// The "Scout a player" form card (spec §4.7; OM:12 add panel): an optional name and their usernames.
+// The "Scout a player" form card (OM:12 add panel): an optional name and their usernames.
 // Submitting checks the accounts with the sites (store.addScout), which starts their download and
 // analysis (their most recent store.SCOUT_GAMES games), then opens their report. Errors read as in
 // Connect.

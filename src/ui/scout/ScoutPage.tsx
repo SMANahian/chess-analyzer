@@ -1,4 +1,4 @@
-// Scout (`#/scout`, `#/scout/<id>`; spec §4.7): prepare for an opponent. The list shows the scouted
+// Scout (`#/scout`, `#/scout/<id>`): prepare for an opponent. The list shows the scouted
 // players as cards with "+ Scout a player" in the page head; a player's report reuses the Mistakes
 // workspace (ScoutReport). Scout never needs an own profile, and scouted players never enter your
 // practice.

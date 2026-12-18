@@ -1,4 +1,4 @@
-// The Filters card (spec §4.5.4; OM .filters in games.css): search, color and sort, the active-filter
+// The Filters card (OM .filters in games.css): search, color and sort, the active-filter
 // chips with ✕, and "More filters" for the rest. Every change applies live through store.setFilters;
 // the filters are global and persisted, so the page subtitle counts them too.
 import type { JSX } from 'preact';

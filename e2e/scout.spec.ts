@@ -1,4 +1,4 @@
-// Scout (spec §4.7, §9.2): the form while there are no players, and a restored hand-made backup with
+// Scout: the form while there are no players, and a restored hand-made backup with
 // one scouted player and no own profile: the list, the report's punishment arrow and the prep drill.
 import { boardArrows, expect, openApp, test } from './support/app';
 import { PUNISHMENT, SCOUT_ID, SCOUT_NAME, scoutBackup } from './support/scout/backup';

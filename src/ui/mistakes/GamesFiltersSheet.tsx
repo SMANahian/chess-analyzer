@@ -1,5 +1,5 @@
 // Phones (800 px and narrower): one "Games and filters" sheet holds the filters column's cards — Your
-// games and Filters, or a scouted player's Their games and Filters (spec §4.5.10, §4.7; OM:70 drawer).
+// games and Filters, or a scouted player's Their games and Filters (OM:70 drawer).
 // Its sticky footer closes it, naming what the filters leave.
 import type { ComponentChildren, JSX } from 'preact';
 import { plural } from '../components/format';

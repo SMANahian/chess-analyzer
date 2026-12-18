@@ -1,4 +1,4 @@
-// Progress bars (spec §5.5 `.progress`): a plain bar with a value, and the stacked "learned" bar of the
+// Progress bars: a plain bar with a value, and the stacked "learned" bar of the
 // Practice overview and Scout cards (ported from OpenMoves' SlotCard LearnBar).
 import type { JSX } from 'preact';
 import { plural } from './format';

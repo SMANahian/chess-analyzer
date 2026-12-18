@@ -16,7 +16,7 @@ import { Icon } from './Icon';
 import { PromotionPicker } from './PromotionPicker';
 
 /**
- * Arrow meanings (spec §5.6): best = the better move (green), habit = the user's move (blue, dashed),
+ * Arrow meanings: best = the better move (green), habit = the user's move (blue, dashed),
  * theirs = the opponent's or a scouted player's move (amber, dashed); green, red, blue and yellow are
  * the plain chessground colors (user drawing). There is no orange.
  */

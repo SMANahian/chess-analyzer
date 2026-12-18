@@ -1,4 +1,4 @@
-// Openings (#/openings, spec §4.6): an explorer of your own games (no engine) driven by
+// Openings (#/openings): an explorer of your own games (no engine) driven by
 // `?side=white|black&moves=e2e4,c7c5`, your openings by name, and the book choices.
 import type { JSX } from 'preact';
 import { useMemo } from 'preact/hooks';

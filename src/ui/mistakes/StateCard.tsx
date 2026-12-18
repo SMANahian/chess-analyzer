@@ -1,4 +1,4 @@
-// The card in place of the info card while no mistake is shown (spec §4.5.11, §4.7 states): one short
+// The card in place of the info card while no mistake is shown: one short
 // line and at most one button.
 import type { ComponentChildren, JSX } from 'preact';
 

@@ -1,4 +1,4 @@
-// "Your games from this position (N)" under the workspace (spec §4.5.7; OM "Recent encounters"): the
+// "Your games from this position (N)" under the workspace (OM "Recent encounters"): the
 // games that reached the position under the filters, newest first, with your score split between the
 // habit and other moves. The Scout report shows "Their games from this position".
 import type { JSX } from 'preact';

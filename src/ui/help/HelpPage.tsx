@@ -1,4 +1,4 @@
-// Help (#/about, spec §4.9): short answers, keyboard shortcuts, credits and licenses, privacy, bugs.
+// Help (#/about): short answers, keyboard shortcuts, credits and licenses, privacy, bugs.
 // The one page that explains; still a few sentences per answer.
 import type { ComponentChildren, JSX } from 'preact';
 import { LOW_CONFIDENCE_BELOW, THRESHOLDS, pawnsForLoss } from '../../core/winrate';

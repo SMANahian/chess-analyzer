@@ -1,7 +1,7 @@
-// Pure rules of the app shell (spec §2.3, §3.5), kept out of app.tsx so they can be unit-tested.
+// Pure rules of the app shell, kept out of app.tsx so they can be unit-tested.
 import type { Route } from '../router';
 
-/** Query params whose page focuses its own target after navigation (spec §2.3). */
+/** Query params whose page focuses its own target after navigation. */
 const SELF_FOCUS_QUERY = ['games', 'settings', 'deleted'] as const;
 
 /**
@@ -28,12 +28,12 @@ export interface UpdatePromptState {
   sessionActive: boolean;
 }
 
-/** The "new version" prompt shows only while nothing would be lost by reloading (spec §3.5). */
+/** The "new version" prompt shows only while nothing would be lost by reloading. */
 export function updatePromptVisible(s: UpdatePromptState): boolean {
   return s.available && !s.dismissed && !s.busy && !s.otherTabBusy && !s.sessionActive;
 }
 
-/** The four tools in the header (spec §2.1); Your data and Help are links, not tabs. */
+/** The four tools in the header; Your data and Help are links, not tabs. */
 export type ToolTab = 'practice' | 'mistakes' | 'openings' | 'scout';
 
 /** The tab marked current for a route: a prep drill (#/train?scout=) belongs to Scout. */
@@ -58,6 +58,11 @@ export function toolTabOf(r: Pick<Route, 'name' | 'query'>): ToolTab | null {
 export function tabCountText(due: number): string | null {
   if (!Number.isFinite(due) || due < 1) return null;
   return due > 99 ? '99+' : String(Math.floor(due));
+}
+
+/** The tab's accessible name while it shows a count: "Practice, 4 due" (null without a count). */
+export function tabCountName(label: string, due: number): string | null {
+  return tabCountText(due) === null ? null : `${label}, ${Math.floor(due)} due`;
 }
 
 /** The count's width class (layout.css picks the tray's one-column step by it): one digit, two, or "99+". */

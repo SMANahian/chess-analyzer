@@ -68,10 +68,17 @@ export type Notice = {
   profileId?: string;
   /**
    * Set only when a ProgressCard of `profileId` showing the same state renders this key (its
-   * finishedState key, or 'other-tab'); the UI may then drop the notice as a duplicate.
+   * finishedState key, 'other-tab', or PAUSE_KEY for a rate-limit pause); the UI may then drop the
+   * notice as a duplicate.
    */
   dedupeKey?: string;
 };
+
+/**
+ * The dedupe key of a rate-limit notice whose pause a ProgressCard of that profile shows ("Lichess asked
+ * us to pause", counting down): the card registers it while it shows the pause.
+ */
+export const PAUSE_KEY = 'pause';
 
 /** Scouted players: games fetched per account (their recent repertoire is what matters). */
 export const SCOUT_GAMES = 500;
@@ -114,6 +121,11 @@ export const busy: ReadonlySignal<boolean> = computed(
 );
 /** Another tab holds the job lock. */
 export const otherTabBusy: Signal<boolean> = signal(false);
+/**
+ * Whose job the other tab runs (its 'job-started' message names the profile); null when no other tab is
+ * busy, or when that isn't known (this tab opened mid-job, or only found the job lock taken).
+ */
+export const otherTabProfile: Signal<string | null> = signal(null);
 export const notice: Signal<Notice | null> = signal(null);
 /** Non-null when a new app version is waiting; call it to reload into the update. */
 export const updateAvailable: Signal<null | (() => void)> = signal(null);
@@ -373,6 +385,14 @@ let currentJob: QueuedJob | null = null;
 /** An analysis that failed while the page was hidden (a frozen tab can lose its workers) resumes on return. */
 let resumeOnVisible: string | null = null;
 
+/** Another tab is busy (with `profileId`'s job, when known), or no other tab is. */
+function setOtherTab(busy: boolean, profileId: string | null = null): void {
+  batch(() => {
+    otherTabBusy.value = busy;
+    otherTabProfile.value = busy ? profileId : null;
+  });
+}
+
 /**
  * Runs `work` after the jobs queued before it, holding the cross-tab job lock (another tab running a
  * job → `otherTabBusy` and nothing runs: a sync or analysis is then left to that tab, while a `mustRun`
@@ -395,7 +415,8 @@ function enqueue(kind: string, profileId: string, work: (signal: AbortSignal) =>
         return true;
       });
       if (ran === null) {
-        otherTabBusy.value = true;
+        // Whose job it is stays what that tab said, if it said so (the lock only says "taken").
+        setOtherTab(true, otherTabBusy.peek() ? otherTabProfile.peek() : null);
         if (opts.mustRun) throw new Error('Busy in another tab; try again when it finishes.');
         // The ProgressCard shows "Analyzing in another tab" (key 'other-tab') meanwhile.
         notice.value = {
@@ -417,7 +438,7 @@ function enqueue(kind: string, profileId: string, work: (signal: AbortSignal) =>
 }
 
 async function runLocked(profileId: string, work: () => Promise<void>): Promise<void> {
-  otherTabBusy.value = false;
+  setOtherTab(false);
   broadcastJob({ type: 'job-started', profileId });
   // Everything after 'job-started' is inside the try: a failing job-record write (storage full, the
   // database closed) must still release the wake lock and tell the other tabs the job is over.
@@ -506,16 +527,20 @@ async function runSync(profileId: string, limit: number, signal: AbortSignal, pe
   const [first, ...more] = result.errors;
   if (first) {
     for (const e of result.errors) logError(`sync ${e.account.platform}`, new Error(e.message));
-    // The ProgressCard shows a failed sync (phase 'error') as `s${error}`, its first error. That stands
-    // for this notice only when it was the only error: a sync that partly worked ends 'done' and a rate
-    // limit ends 'cooldown' (the card shows a pause), and then this notice is the only signal.
-    const shownByCard = ended?.phase === 'error' && ended.error === first.message && more.length === 0;
+    // The ProgressCard shows a failed sync (phase 'error') as `s${error}`, its first error, and a rate
+    // limit that stopped every account (phase 'cooldown') as its pause, key PAUSE_KEY. That stands for
+    // this notice only when it was the only error: a sync that partly worked ends 'done', and then this
+    // notice is the only signal.
+    const only = more.length === 0;
+    const cardFailed = only && ended?.phase === 'error' && ended.error === first.message;
+    const cardPaused = only && ended?.phase === 'cooldown';
+    const dedupeKey = cardFailed ? `s${first.message}` : cardPaused ? PAUSE_KEY : undefined;
     notice.value = {
       kind: 'error',
       text: result.errors.map(syncErrorText).join(' '),
       topic: 'job',
       profileId,
-      ...(shownByCard ? { dedupeKey: `s${first.message}` } : {}),
+      ...(dedupeKey === undefined ? {} : { dedupeKey }),
     };
   }
   if (profileId === selfProfile.value?.id && result.added > 0) games.value = await repo.getGames(profileId);
@@ -1058,7 +1083,7 @@ export async function previewBackup(file: Blob): Promise<{ preview: BackupPrevie
       // A legacy backup's games were merged into the own profile: the next update analyzes them as well.
       const self = selfProfile.value;
       if (parsed.preview.merges && g > 0 && self) await markAnalysisStale(self.id);
-      notice.value = { kind: 'success', text: `Backup restored: ${m} mistakes, ${g} games.` };
+      notice.value = { kind: 'success', text: `Backup restored: ${m} ${m === 1 ? 'mistake' : 'mistakes'}, ${g} ${g === 1 ? 'game' : 'games'}.` };
       return { mistakes: m, games: g };
     },
   };
@@ -1286,7 +1311,7 @@ async function recheckOtherTab(): Promise<void> {
   if (!otherTabBusy.value || currentJob !== null) return;
   if ((await queryJobLock()) !== false) return;
   if (!otherTabBusy.value || currentJob !== null) return;
-  otherTabBusy.value = false;
+  setOtherTab(false);
   // That tab may have stored games and mistakes before it went away.
   await reloadAll();
 }
@@ -1294,7 +1319,7 @@ async function recheckOtherTab(): Promise<void> {
 function listenToEnvironment(): void {
   teardown.push(
     onJobBroadcast(msg => {
-      otherTabBusy.value = msg.type === 'job-started';
+      setOtherTab(msg.type === 'job-started', msg.profileId);
       if (msg.type === 'job-done') void reloadAll().catch(reportError('reload'));
     }),
   );
@@ -1353,7 +1378,7 @@ async function doInit(): Promise<void> {
   filters.value = loadFilters();
   tick();
   listenToEnvironment();
-  otherTabBusy.value = await isJobLockHeld();
+  setOtherTab(await isJobLockHeld());
   ready.value = true;
   startup = handleDeepLink()
     .catch(reportError('deep link'))
@@ -1395,7 +1420,7 @@ export async function __resetForTests(): Promise<void> {
   games.value = [];
   syncProgress.value = null;
   analysisProgress.value = null;
-  otherTabBusy.value = false;
+  setOtherTab(false);
   notice.value = null;
   startedNew.value = { day: '', count: 0 };
   deps = {};

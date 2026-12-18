@@ -1,4 +1,4 @@
-/* App shell (spec §3): the OpenMoves header with the tool tabs (the session topbar on train routes),
+/* App shell: the OpenMoves header with the tool tabs (the session topbar on train routes),
    banners, the page column and the footer. Ported from OpenMoves src/styles.css:254–295, :660, :675
    and src/pages/data.css:3–30. */
 .app {
@@ -7,7 +7,7 @@
   flex-direction: column;
 }
 
-/* ── Header (§3.1) ───────────────────────────────────────────────────── */
+/* ── Header ──────────────────────────────────────────────────────────── */
 .app-head {
   container: head / inline-size;
   display: flex;
@@ -128,7 +128,7 @@
   text-decoration: none;
 }
 
-/* ── Session topbar on train routes (§3.2) ───────────────────────────── */
+/* ── Session topbar on train routes ──────────────────────────────────── */
 .app-head.topbar {
   gap: 0.6rem 1rem;
   padding: 0.6rem 1.25rem;
@@ -195,9 +195,18 @@
   }
 }
 @media (max-width: 1060px) {
-  .topbar .brand-name,
-  .topbar .sound-label {
+  .topbar .brand-name {
     display: none;
+  }
+  /* Icon only; the word stays the button's accessible name. */
+  .topbar .sound-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .topbar .tabs a {
     padding-inline: 0.6rem;
@@ -216,7 +225,7 @@
   }
 }
 
-/* ── Narrow header boxes and phones (§3.1) ───────────────────────────── */
+/* ── Narrow header boxes and phones ──────────────────────────────────── */
 /* Measured with this CSS at the default font (scripts in the P1 notes; rem, so the thresholds follow
    the browser font size; the 28 px brand mark and 14 px spinner make larger fonts need slightly less):
    one row needs 44.36rem (brand 11.12, tray 23.67, Your data 6.57, two 1.5rem gaps), 46.8rem with a
@@ -278,7 +287,7 @@
   margin-left: 0;
 }
 /* Row 1 with a job needs 31.92rem with the label (two 1.5rem gaps); below that the label goes (it
-   also goes below 671 px, as the spec asks). Phones use .75rem gaps, so row 1 with a "100%" pill
+   also goes below 671 px). Phones use .75rem gaps, so row 1 with a "100%" pill
    needs 24.04rem; below that Your data shows its icon only (20.17rem), then the pill its spinner
    only (17.35rem). */
 @container head (max-width: 32rem) {
@@ -499,7 +508,7 @@
   }
 }
 
-/* Forced colors (§8): the tray's fill and the current tab's raised look are gone, so the tray gets an
+/* Forced colors: the tray's fill and the current tab's raised look are gone, so the tray gets an
    outline (no layout change) and the current place the system highlight. */
 @media (forced-colors: active) {
   .tabs {
@@ -527,7 +536,7 @@
   }
 }
 
-/* ── Banners (§3.4) ──────────────────────────────────────────────────── */
+/* ── Banners ─────────────────────────────────────────────────────────── */
 .demo-banner {
   padding: 0.55rem 1rem;
   background: var(--mine-soft);
@@ -570,7 +579,7 @@
   color: inherit;
 }
 
-/* ── Page column (§3.6) ──────────────────────────────────────────────── */
+/* ── Page column ─────────────────────────────────────────────────────── */
 .start-main {
   --page-max: 920px;
   flex: 1;
@@ -606,8 +615,7 @@
 .hero {
   padding: 1.25rem 0 0;
 }
-.hero h1,
-.system-card h1 {
+.hero h1 {
   font-size: clamp(1.8rem, 4vw, 2.5rem);
   letter-spacing: -0.02em;
 }
@@ -649,7 +657,7 @@
   font-weight: 600;
 }
 
-/* ── System screens (§4.10; OM .loading-card) ────────────────────────── */
+/* ── System screens (OM .loading-card) ───────────────────────────────── */
 .loading-card {
   margin-top: 2rem;
   display: flex;
@@ -657,7 +665,9 @@
   gap: 1rem;
   align-items: flex-start;
 }
-.loading-card h2 {
+/* A system screen's heading is the page's h1, at OM's .loading-card size: never the hero size in a box. */
+.loading-card h2,
+.system-card h1 {
   font-size: 1.15rem;
 }
 /* System screens keep OpenMoves' 920 px column, also on the wide tool pages. */
@@ -687,7 +697,7 @@
   min-height: 40vh;
 }
 
-/* ── Footer (§3.3) ───────────────────────────────────────────────────── */
+/* ── Footer ──────────────────────────────────────────────────────────── */
 .footer {
   margin-top: auto;
   display: flex;
@@ -707,6 +717,12 @@
 }
 .footer summary {
   cursor: pointer;
+}
+/* Touch height on phones, keeping the native marker: padding makes the line as tall as --touch. */
+@media (max-width: 520px) {
+  .footer summary {
+    padding-block: calc((var(--touch) - 1.5em) / 2);
+  }
 }
 .footer details[open] {
   flex-basis: 100%;

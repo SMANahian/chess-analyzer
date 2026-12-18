@@ -1,4 +1,4 @@
-// Whether any <dialog> is open on the page (auto-advance pauses while one is, spec §4.4.4 step 6).
+// Whether any <dialog> is open on the page (auto-advance pauses while one is).
 import { useEffect, useState } from 'preact/hooks';
 
 const anyOpen = (): boolean => typeof document !== 'undefined' && document.querySelector('dialog[open]') !== null;

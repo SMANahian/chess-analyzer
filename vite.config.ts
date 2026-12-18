@@ -10,16 +10,16 @@ import { cspMeta, licenseNotices, noticeMarkdown } from './scripts/vite-plugins.
 const LICENSES_FILE = 'THIRD-PARTY-LICENSES.md';
 const SOURCE_URL = pkg.repository.url.replace(/^git\+/, '').replace(/\.git$/, '');
 
-const LICENSES_PREAMBLE = `# Third-party licences
+const LICENSES_PREAMBLE = `# Third-party licenses
 
 This is the built web app of Chess Analyzer (<${pkg.homepage}>). Its own source code is released
-under the MIT licence (below). The app bundles components licensed under the GNU GPL v3 (Stockfish,
+under the MIT license (below). The app bundles components licensed under the GNU GPL v3 (Stockfish,
 chessops, chessground), so **the app as distributed is subject to the GPL-3.0**. The complete
 corresponding source is <${SOURCE_URL}> (this build also ships source maps).
 
-Files that carry their own licence:
+Files that carry their own license:
 
-- \`engine/\`: Stockfish 19 lite NNUE (WebAssembly build by stockfish.js), GPL-3.0. Licence text:
+- \`engine/\`: Stockfish 19 lite NNUE (WebAssembly build by stockfish.js), GPL-3.0. License text:
   \`engine/COPYING.txt\`. Source: https://github.com/official-stockfish/Stockfish,
   https://github.com/nmrugg/stockfish.js
 - The chess pieces in the stylesheet: cburnett piece set from chessground, GPL-2.0-or-later.
@@ -29,7 +29,7 @@ Files that carry their own licence:
   The interface design and some of its CSS are adapted from OpenMoves too.
 
 Every package with code in the app's JavaScript and its service worker follows, with its version and
-licence text.
+license text.
 
 ${noticeMarkdown({ name: pkg.name, version: pkg.version, license: pkg.license, text: readFileSync(new URL('LICENSE', import.meta.url), 'utf8').trim() })}`;
 
@@ -75,9 +75,9 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
-    // Never inline the board sounds: fetching a data: URL breaks connect-src 'self' (spec §8.4).
+    // Never inline the board sounds: fetching a data: URL breaks the CSP's connect-src 'self'.
     assetsInlineLimit: (file: string) => (file.endsWith('.wav') ? false : undefined),
-    // The licences of the bundled packages (MIT and Apache-2.0 require shipping them; the minifier strips
+    // The licenses of the bundled packages (MIT and Apache-2.0 require shipping them; the minifier strips
     // their banners). licenseNotices completes the file.
     license: { fileName: LICENSES_FILE },
   },

@@ -1,4 +1,4 @@
-// The Your games card (spec §4.5.3; OM:40, OM:43 account cards): the first card of the filters column
+// The Your games card (OM:40, OM:43 account cards): the first card of the filters column
 // (and of the phone sheet). The only place for accounts, Update games, PGN upload and the analysis
 // settings. The example profile shows no fields (the example banner offers the way out).
 import type { JSX } from 'preact';

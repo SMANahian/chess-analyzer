@@ -1,6 +1,6 @@
-// The info card beside the board (spec §4.5.5; OM .departure-info): badges, the Learn heading and move
+// The info card beside the board (OM .departure-info): badges, the Learn heading and move
 // entry, your move and the better one with their lines, one facts line, and the actions. The Scout
-// report shows their move and its punishment instead (spec §4.7).
+// report shows their move and its punishment instead.
 import type { JSX } from 'preact';
 import type { Color, Mistake, PositionEval } from '../../core/types';
 import { SNOOZE_DAYS, type StatusAction } from '../components/leakActions';
@@ -88,7 +88,7 @@ function GamesLink({ k, n }: { k: number; n: number }): JSX.Element {
 
 const lineCurrent = (cursor: LineCursor, line: string): number | undefined => (cursor.cursor?.line === line ? cursor.cursor.index : undefined);
 
-/** Your mistake (spec §4.5.5). */
+/** Your mistake. */
 export function SelfInfoCard({ m, model, k, n, cursor, learn, playable, onMove, bucket, now, evals, onStatus }: SelfInfoProps): JSX.Element {
   const side = sideToMove(m.fen);
   const outcome = outcomeBadge(m);
@@ -204,7 +204,7 @@ function fenItems(fen: string, color: Color, separator: boolean): MoreMenuItem[]
   ];
 }
 
-/** A scouted player's mistake, from your side (spec §4.7). */
+/** A scouted player's mistake, from your side. */
 export function ScoutInfoCard({ m, model, k, n, cursor, learn, playable, onMove, profileId }: ScoutInfoProps): JSX.Element {
   const r = m.refutation;
   const you = opposite(m.color);

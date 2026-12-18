@@ -1,4 +1,4 @@
-// The card loop as a pure reducer (spec §4.4.4): route to the position (replays, opponent replies and
+// The card loop as a pure reducer: route to the position (replays, opponent replies and
 // warm-up turns), the question, the engine's verdict, the red flash, the habit's refutation, the replay
 // on R, and done. Trainer.tsx holds the state, runs the timers, replays and engine calls each phase asks
 // for, and feeds their results back as actions. Async actions carry the card's `seq` and the `phaseId`

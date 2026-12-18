@@ -1,5 +1,5 @@
 /* Reset, type, links, focus and the OpenMoves primitives: buttons, links, chips, cards, messages and
-   form controls (ported from OpenMoves src/styles.css; spec §5.2, §5.3, §5.5). */
+   form controls (ported from OpenMoves src/styles.css). */
 *,
 *::before,
 *::after {
@@ -103,7 +103,7 @@ kbd {
   text-align: center;
   color: var(--muted);
 }
-/* Key hints mean nothing without a keyboard (spec §8.1). */
+/* Key hints mean nothing without a keyboard. */
 @media (pointer: coarse) and (hover: none) {
   .kbd-hint {
     display: none;
@@ -314,7 +314,7 @@ a:hover {
   font-weight: 650;
 }
 
-/* Touch targets on phones (spec §8.1). */
+/* Touch targets on phones. */
 @media (max-width: 520px) {
   .btn,
   .chip {
@@ -397,14 +397,15 @@ a:hover {
   width: 100%;
   min-height: 2.5rem;
   padding: 0.45rem 0.65rem;
-  border: 1px solid var(--border);
+  /* A text field may show nothing but its outline (no placeholder): --field-border keeps it at 3:1. */
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
   transition: border-color 0.12s;
 }
 .input:hover {
-  border-color: var(--surface-3);
+  border-color: var(--muted);
 }
 .input:focus-visible {
   outline-offset: 0;
@@ -510,7 +511,7 @@ input[type='radio'] {
   align-content: start;
 }
 
-/* Forced colors (§8): backgrounds and shadows are replaced, so selected and primary states fall back
+/* Forced colors: backgrounds and shadows are replaced, so selected and primary states fall back
    to the system highlight and borders stay visible. */
 @media (forced-colors: active) {
   .chip.on,
@@ -529,13 +530,16 @@ input[type='radio'] {
   }
 }
 
+/* Reduced motion: no transitions at all. A 0.01ms duration would still turn every style change
+   into a transition (transition-property is `all` by default), so a resize read in the same frame, such
+   as chessground's after the board's width changes, would get the old size and misplace pieces and clicks. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

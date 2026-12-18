@@ -1,4 +1,4 @@
-// Practice (#/, spec §4.1–§4.3): Connect without an own profile, else the overview. In the main bundle.
+// Practice (#/): Connect without an own profile, else the overview. In the main bundle.
 // `?settings=1` opens Connect's Analysis settings; with a profile, Analysis settings live in
 // Mistakes › Your games, so it redirects there.
 import type { JSX } from 'preact';

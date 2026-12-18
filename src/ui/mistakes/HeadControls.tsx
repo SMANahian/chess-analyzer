@@ -1,4 +1,4 @@
-// The workspace's page-head controls, shared by Mistakes and the Scout report (spec §4.5.1, §4.7): the
+// The workspace's page-head controls, shared by Mistakes and the Scout report: the
 // Learn / Quiz tray (OM .game-mode), and the filters button — Hide / Show filters beside the column on
 // wide screens, "Games & filters" (the sheet, with the number of active filters) on phones.
 import type { JSX } from 'preact';

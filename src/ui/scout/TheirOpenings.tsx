@@ -1,4 +1,4 @@
-// "Their openings" under the report (spec §4.7): their most played opening families as White and as
+// "Their openings" under the report: their most played opening families as White and as
 // Black, from the openings book (no engine), with the share of their games, their score and how many
 // of their listed mistakes fall in each.
 import type { JSX } from 'preact';

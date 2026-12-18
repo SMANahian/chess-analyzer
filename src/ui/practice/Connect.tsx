@@ -1,4 +1,4 @@
-// Practice without an own profile: Connect (spec §4.1; OM:01, OM:03). A heading and one card: the two
+// Practice without an own profile: Connect (OM:01, OM:03). A heading and one card: the two
 // usernames and Analyze my games, then the other ways to start (PGN file, backup, example report) and
 // ▸ Analysis settings. The whole card takes a dropped .pgn or backup file. Nothing here is labelled
 // "Cancel": the live smoke test presses the first "Cancel" on the page (the job's).
@@ -222,11 +222,12 @@ export function Connect({ route }: { route: Route }): JSX.Element {
         <div class="import-choices connect-choices">
           <PgnImport id={PGN_ID} />
           <RestoreBackupButton label="Restore a backup" />
-          <button type="button" class="chip connect-example" disabled={demoPending} onClick={() => void runDemo(() => store.loadDemo())}>
-            {demoPending ? <Spinner label="" size={14} /> : null}
-            See an example report
-          </button>
         </div>
+        {/* On its own row under the two buttons, as OpenMoves' "Try 1.e4" chip (OM:01). */}
+        <button type="button" class="chip connect-example" disabled={demoPending} onClick={() => void runDemo(() => store.loadDemo())}>
+          {demoPending ? <Spinner label="" size={14} /> : null}
+          See an example report
+        </button>
         <AnalysisSettings key={settings.key} compact open={settings.open} />
       </div>
       {backup ? <RestoreDialog file={backup} onClose={() => setBackup(null)} /> : null}

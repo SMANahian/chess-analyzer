@@ -1,4 +1,4 @@
-// A scouted player's card on the Scout list (spec §4.7; OM:09 library card): the name, their accounts
+// A scouted player's card on the Scout list (OM:09 library card): the name, their accounts
 // and last sync, one status line (their job, queued, not analyzed, or their counts), then Review →,
 // Prep drill → (when something can be drilled) and ⋯ (Update games, Remove…).
 import type { JSX } from 'preact';
@@ -14,7 +14,7 @@ import { unlockForSession } from '../sound';
 import { cardAccountLine, cardJobText, idleStatus, summaryText } from './scoutView';
 import { useScoutSummary, useWorking } from './useScout';
 
-/** Remove… asks first (spec §4.7); resolves true once the player is gone. */
+/** Remove… asks first; resolves true once the player is gone. */
 export async function removeScout(p: Pick<Profile, 'id' | 'name'>): Promise<boolean> {
   const ok = await confirm({
     title: `Remove ${p.name}?`,

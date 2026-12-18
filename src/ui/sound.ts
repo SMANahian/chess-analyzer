@@ -108,7 +108,7 @@ export async function previewSounds(set: SoundSet, volume = 100): Promise<void> 
 export interface BoardSound {
   /** Plays a move with the current settings (nothing when sound is off). */
   play(san: string, wrong?: boolean): void;
-  /** unlockForSession, for the first pointerdown inside a board area. */
+  /** unlockForSession, for a gesture inside a board area: a pointerdown, or the move itself (cheap to repeat). */
   unlock(): void;
 }
 

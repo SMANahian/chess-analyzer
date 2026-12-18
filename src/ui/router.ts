@@ -4,7 +4,7 @@ import { signal, type ReadonlySignal } from '@preact/signals';
 
 /**
  * Tools: home and train (Practice), leaks (Mistakes), openings, scout; data (Your data) and about (Help).
- * `settings` only redirects (spec §2.2).
+ * `settings` only redirects.
  */
 export type RouteName = 'home' | 'leaks' | 'train' | 'openings' | 'scout' | 'data' | 'settings' | 'about' | 'not-found';
 

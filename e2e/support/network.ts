@@ -9,8 +9,9 @@ export interface MockOptions {
    * ad-blocker or being offline reaches the page: fetch() rejects with a TypeError. (A response
    * fulfilled by Playwright skips the browser's CORS check, so leaving out the CORS header would not do.)
    * 'export-unreachable' answers the account lookup but fails the game export that way.
+   * 'export-rate-limited' answers the account lookup but refuses the game export with a 429.
    */
-  lichess?: 'ok' | 'unreachable' | 'export-unreachable';
+  lichess?: 'ok' | 'unreachable' | 'export-unreachable' | 'export-rate-limited';
   /** Hold the first Lichess game export until release() is called (to observe the sync in progress). */
   holdLichessExport?: boolean;
 }
@@ -61,6 +62,7 @@ export async function mockNetwork(context: BrowserContext, opts: MockOptions = {
     }
     if (url.pathname.startsWith('/api/games/user/')) {
       if (opts.lichess === 'export-unreachable') return route.abort('failed');
+      if (opts.lichess === 'export-rate-limited') return json(route, 429, { error: 'Too many requests' });
       if (user !== LICHESS_HERO) return json(route, 404, { error: 'Not found' });
       if (exports++ === 0) await held;
       return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/x-ndjson' }, body: lichessExport(url) });

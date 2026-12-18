@@ -1,4 +1,4 @@
-/* Shared component styles (src/ui/components), in the OpenMoves look (spec §5.5). Base primitives
+/* Shared component styles (src/ui/components), in the OpenMoves look. Base primitives
    (.btn, .chip, .card, messages, form fields) live in base.css; the board in board.css. */
 
 /* ── Spinner ─────────────────────────────────────────────────────────── */
@@ -370,7 +370,7 @@
   }
 }
 
-/* ── Toasts (spec §3.5) ──────────────────────────────────────────────── */
+/* ── Toasts ──────────────────────────────────────────────────────────── */
 .toast-region {
   position: fixed;
   left: 50%;
@@ -591,10 +591,13 @@
 .segmented-option:hover {
   color: var(--text);
 }
+/* The outline is the selected option's 3:1 cue (WCAG 1.4.11): the white pill alone is 1.1:1 on the tray. */
 .segmented-option.is-checked {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  box-shadow:
+    inset 0 0 0 1px var(--faint),
+    0 1px 2px rgb(0 0 0 / 0.12);
 }
 .segmented-option:has(:focus-visible) {
   outline: 2px solid var(--focus);
@@ -621,6 +624,18 @@
   display: grid;
   gap: 0.15rem;
 }
+/* Phones: the row and its label (which toggles the switch) are touch height, so the small
+   switch also clears whatever sits above it. */
+@media (max-width: 520px) {
+  .toggle-row,
+  .toggle-row .field-label {
+    min-height: var(--touch);
+  }
+  .toggle-row .field-label {
+    display: flex;
+    align-items: center;
+  }
+}
 input.switch {
   appearance: none;
   position: relative;
@@ -644,6 +659,10 @@ input.switch::after {
   background: #fff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   transition: transform 0.15s;
+}
+/* Off: an outline at 3:1 shows the track (the light track and the white knob are 1.3:1 on white). */
+input.switch:not(:checked) {
+  box-shadow: inset 0 0 0 1px var(--field-border, #8a867d);
 }
 input.switch:checked {
   background: var(--accent);
@@ -909,7 +928,7 @@ details.analysis-settings[open] > summary {
 .import-choices > .pgn-import {
   justify-items: stretch;
 }
-/* The name picker replaces the row (spec §4.1): it takes the full width and the other choices step
+/* The name picker replaces the row: it takes the full width and the other choices step
    aside until a file is imported or "Choose another file" brings the buttons back. */
 .import-choices > .pgn-import.is-picking {
   flex-basis: 100%;

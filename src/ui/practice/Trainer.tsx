@@ -1,4 +1,4 @@
-// The trainer (spec §4.4): the board with the path, the task card, the stats and ▸ Practice settings,
+// The trainer: the board with the path, the task card, the stats and ▸ Practice settings,
 // going through a session's queue one position at a time. The card loop is a pure reducer
 // (session/cardMachine.ts); this component runs what each phase asks for (board replays, timers, the
 // engine) and handles saves, sounds, keys, focus, auto-advance, the session bar and the leave guard.
@@ -75,7 +75,7 @@ export interface TrainerSession {
   cards: SessionCard[];
   /** The session chip: "Review", "Learn", "Prep drill vs Club rival"… */
   label: string;
-  /** The example profile ("Example · Review"). */
+  /** The example profile ("Review · Example"). */
   example: boolean;
   /** The scouted player (prep drills). */
   scoutName?: string;
@@ -149,7 +149,6 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLDivElement>(null);
   const taskRef = useRef<HTMLElement>(null);
-  const unlocked = useRef(false);
   const now = useNow(60_000);
 
   const leave = useLeaveGuard(results.size > 0 && !complete);
@@ -306,11 +305,11 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
     };
   }, [card.seq, card.phaseId]);
 
-  // Focus: the move field for keyboard users when focus is idle; Next once a typed move finished the card
-  // (a board move leaves focus on the board, which Next treats as neutral).
+  // Focus: the move field for keyboard users when focus is idle (the question, or a warm-up turn); Next
+  // once a typed move finished the card (a board move leaves focus on the board, which Next treats as neutral).
   useEffect(() => {
     const p = card.phase.k;
-    if (p === 'ask' && usedKeyboardLast()) focusIfIdle(inputRef.current, taskRef.current);
+    if ((p === 'ask' || p === 'turn') && usedKeyboardLast()) focusIfIdle(inputRef.current, taskRef.current);
     if (p === 'done') focusIfIdle(nextRef.current?.querySelector('button'), taskRef.current);
   }, [card.seq, card.phaseId]);
 
@@ -417,21 +416,16 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
   } else if (phase.k === 'ask' && spec.path.length > 0 && !routing(card)) {
     pathLink = (
       <button type="button" class="link" title="Replay from the start (R)" onClick={() => send({ type: 'replay' })}>
-        ↻ Replay
+        <span aria-hidden="true">↻</span> Replay
       </button>
     );
   }
 
   const movesId = `train-moves-${card.seq}`;
   return (
-    <div
-      class="drill-grid"
-      onPointerDownCapture={() => {
-        if (unlocked.current) return;
-        unlocked.current = true;
-        sound.unlock();
-      }}
-    >
+    // Every pointerdown may start Web Audio (cheap once started; nothing while sounds are off), so sounds
+    // switched on later in the session still play.
+    <div class="drill-grid" onPointerDownCapture={() => sound.unlock()}>
       {controls}
       <section class="drill-board" aria-label="Board">
         <Board

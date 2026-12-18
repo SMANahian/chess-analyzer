@@ -1,4 +1,4 @@
-// The keyboard map (spec §8.2), shown by ShortcutsDialog and by Help → Keyboard shortcuts.
+// The keyboard map, shown by ShortcutsDialog and by Help → Keyboard shortcuts.
 
 export interface Shortcut {
   /** Where the keys work, in the words the dialog shows. Rows with the same `where` are adjacent. */

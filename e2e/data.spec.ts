@@ -1,4 +1,4 @@
-// Your data (#/data, spec §4.8): what is saved, Create backup, the two-step typed delete (reloads to
+// Your data (#/data): what is saved, Create backup, the two-step typed delete (reloads to
 // #/?deleted=1), the restore preview (v3 and v2), invalid files, the in-dialog error when another tab
 // starts a job, and the old #/settings address.
 import { chooseFile, dbAll, expect, openApp, test } from './support/app';

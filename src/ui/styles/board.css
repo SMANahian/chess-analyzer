@@ -1,4 +1,4 @@
-/* Board look (spec §5.6), ported from OpenMoves src/board/training-board.css on top of chessground's
+/* Board look, ported from OpenMoves src/board/training-board.css on top of chessground's
    cburnett pieces. The board looks the same in both themes: --sq-light / --sq-dark have one value, and
    every other color here is literal. */
 .board {
@@ -9,13 +9,8 @@
   /* Keeps the overlays' z-index (promotion, tap to skip) inside the board. */
   isolation: isolate;
   border-radius: 4px;
-  box-shadow: 0 2px 10px #0002;
   user-select: none;
   -webkit-user-select: none;
-}
-.board:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
 }
 .board-ground {
   width: 100%;
@@ -23,15 +18,24 @@
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-.board .cg-wrap {
-  border-radius: 4px;
-  overflow: hidden;
-}
-/* Exactly #f0d9b5 / #b58863 (OpenMoves training-board.css). Chessground's brown theme draws the dark
-   squares as 20% black over the light color, which is greyer, and it needs a data: image. */
+/* The frame (corners, shadow, focus ring) is on the squares, as in OpenMoves: chessground sizes them to a
+   multiple of 8 device pixels, up to 7.5 px short of the wrapper, and a frame on the wrapper showed that
+   gap as a pale band on the right and bottom. The squares clip their pieces and highlights (a dragged
+   piece stays on the board, so it never widens the page). Exactly #f0d9b5 / #b58863 (OpenMoves
+   training-board.css): chessground's brown theme draws the dark squares as 20% black over the light
+   color, which is greyer, and it needs a data: image. */
 .board cg-board {
+  overflow: hidden;
   border-radius: 4px;
   background: conic-gradient(var(--sq-dark) 25%, var(--sq-light) 0 50%, var(--sq-dark) 0 75%, var(--sq-light) 0) 0 0 / 25% 25%;
+  box-shadow: 0 2px 10px #0002;
+}
+.board:focus-visible {
+  outline: none;
+}
+.board:focus-visible cg-board {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
 }
 /* Chessground dims the whole shapes layer to .6. Every brush carries its own opacity instead
    (Board.tsx BRUSHES): best .8 and your move .85 as in OpenMoves, hand-drawn arrows .6 as in chessground. */

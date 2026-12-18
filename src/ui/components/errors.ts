@@ -59,7 +59,7 @@ export function friendlyError(err: unknown): FriendlyError {
   const account = accountOf(err);
   const platform = platformOf(err, account);
   const site = platform ? platformName(platform) : 'the chess site';
-  const who = account ? `“${account.username}”` : 'that username';
+  const who = account ? `“${account.username}”` : 'with that username';
   const base = { kind, platform, suggestPgn: false };
   switch (kind) {
     case 'not-found':

@@ -1,4 +1,4 @@
-// The report's Filters card (spec §4.7): "They play" and the search. Local to the report (never the
+// The report's Filters card: "They play" and the search. Local to the report (never the
 // global Mistakes filters); the list is always sorted by impact.
 import type { JSX } from 'preact';
 import type { ViewFilters } from '../../core/types';
