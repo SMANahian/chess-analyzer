@@ -1,13 +1,11 @@
-// The ranking card (OM .position-ranking / .departure-groups): one button row per mistake
-// with roving tabindex (↑ ↓ ← → Home End select and focus), 50 rows at a time (the selected row always
-// rendered) and the live "In progress" label; the list's name says the sort order. On phones the list is
-// a sideways strip.
+// The list right of the board (OM .position-ranking): one button row per mistake with roving
+// tabindex (↑ ↓ ← → Home End select and focus), 50 rows at a time (the selected row always rendered);
+// the list's name says the sort order. On phones the list is a sideways strip.
 import { Fragment, type ComponentChildren, type JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ViewFilters } from '../../core/types';
 import { formatCount, localDate } from '../components/format';
-import { habitLabel, type LeakTab } from '../components/leakView';
-import { SEVERITY_WORD } from '../components/SeverityPill';
+import { SEVERITY_WORD, habitLabel, type LeakTab } from '../components/leakView';
 import { SkeletonRows } from '../components/Skeleton';
 import { ROW_PAGE, rowContexts, rowLine2, rowSpeech, rowTitle, rowsToRender, sortLabel, type RankRow } from './mistakesView';
 
@@ -19,8 +17,7 @@ export interface RankingListProps {
   selectedId: string | null;
   onSelect(shortId: string): void;
   sort: ViewFilters['sort'];
-  analyzing: boolean;
-  /** Under the title: the Show select (own mistakes). */
+  /** Right of the title: the sort order (a select for your mistakes, the order in words for a player's). */
   controls?: ComponentChildren;
   /** What the card says when there are no rows; without it (and without controls) an empty list shows no card. */
   empty?: ComponentChildren;
@@ -46,7 +43,7 @@ function reveal(list: HTMLElement, row: HTMLElement): void {
 }
 
 export function RankingList(props: RankingListProps): JSX.Element | null {
-  const { title, rows, tab, selectedId, onSelect, sort, analyzing, controls, empty, loading = false, resetKey } = props;
+  const { title, rows, tab, selectedId, onSelect, sort, controls, empty, loading = false, resetKey } = props;
   const [page, setPage] = useState({ key: resetKey, limit: ROW_PAGE });
   const limit = page.key === resetKey ? page.limit : ROW_PAGE;
   const listRef = useRef<HTMLOListElement>(null);
@@ -97,9 +94,8 @@ export function RankingList(props: RankingListProps): JSX.Element | null {
     <section class="card ranking" aria-labelledby="ranking-title">
       <div class="ranking-head">
         <h2 id="ranking-title">{title}</h2>
-        {analyzing ? <span class="live-label">In progress</span> : null}
+        {controls}
       </div>
-      {controls}
       {loading ? (
         <SkeletonRows rows={4} label="Looking for mistakes" />
       ) : rows.length === 0 ? (

@@ -1,4 +1,4 @@
-// "← Prev · Mistake 1 of 37 · Next →" above the board (OM src/practice/DepartureBoard.tsx:216
+// "← Prev · Mistake 1 of 37 · Next →" under the board (OM src/practice/DepartureBoard.tsx:216
 // position-nav). Next is the screen's only NextButton: → and Enter anywhere, ↓ and Space inside the
 // workspace. Both ends use aria-disabled, so the buttons keep their place in the Tab order.
 import type { JSX } from 'preact';
@@ -31,7 +31,7 @@ export function PositionNav({ index, total, onPrev, onNext, positionKey, nextOnL
       {/* Named by its text ("Prev mistake"), so the name holds the visible "Prev" (WCAG 2.5.3). */}
       <button
         type="button"
-        class="btn subtle"
+        class="btn"
         aria-disabled={atFirst ? 'true' : undefined}
         title="Previous mistake (←)"
         onClick={() => {

@@ -1,4 +1,4 @@
-// "Their openings" under the report: their most played opening families as White and as
+// "Their openings" under the card: their most played opening families as White and as
 // Black, from the openings book (no engine), with the share of their games, their score and how many
 // of their listed mistakes fall in each.
 import type { JSX } from 'preact';
@@ -45,9 +45,7 @@ export function TheirOpenings({ games, listed }: TheirOpeningsProps): JSX.Elemen
   const counts: Record<Color, number> = { white, black: games.length - white };
   return (
     <section class="card their-openings" aria-labelledby="their-openings-title">
-      <div class="card-head">
-        <h2 id="their-openings-title">Their openings</h2>
-      </div>
+      <h2 id="their-openings-title">Their openings</h2>
       <Segmented<Color>
         label="Their color"
         hideLabel
@@ -62,14 +60,14 @@ export function TheirOpenings({ games, listed }: TheirOpeningsProps): JSX.Elemen
       ) : rows.length === 0 ? (
         <p class="muted small">No named openings in their games as {colorName(color)}.</p>
       ) : (
-        <ol class="game-rows their-openings-rows">
+        <ol class="opening-rows">
           {rows.map(r => (
-            <li class="game-row opening-row" key={r.name}>
+            <li class="opening-row" key={r.name}>
               <span class="opening-name">
                 <strong>{r.name}</strong> <span class="opening-eco">{r.eco}</span>
               </span>
               <span class="opening-games">{openingGamesText(r)}</span>
-              <span class="opening-score">Score {formatPercent(r.score)}</span>
+              <span class="opening-score num">Score {formatPercent(r.score)}</span>
               <span class="opening-mistakes">{r.mistakes > 0 ? plural(r.mistakes, 'mistake') : null}</span>
             </li>
           ))}

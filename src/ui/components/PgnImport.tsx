@@ -47,11 +47,22 @@ export interface PgnImportProps {
   title?: string;
   headingLevel?: 2 | 3;
   class?: string;
+  /** The upload button's text and classes (default "Upload a PGN file", 'btn'). */
+  buttonLabel?: string;
+  buttonClass?: string;
   /** Runs after the import was handed to the store (the summary toast follows). */
   onImported?(): void;
 }
 
-export function PgnImport({ id, title, headingLevel = 2, class: cls, onImported }: PgnImportProps): JSX.Element {
+export function PgnImport({
+  id,
+  title,
+  headingLevel = 2,
+  class: cls,
+  buttonLabel = 'Upload a PGN file',
+  buttonClass,
+  onImported,
+}: PgnImportProps): JSX.Element {
   const [state, setState] = useState<PgnStep>({ step: 'idle' });
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -137,8 +148,8 @@ export function PgnImport({ id, title, headingLevel = 2, class: cls, onImported 
           onImport={opts => void startImport(state.file, opts)}
         />
       ) : state.step === 'idle' ? (
-        <FileButton id={`${id}-upload`} buttonRef={upload} accept={PGN_ACCEPT} onFile={file => void onFile(file)}>
-          Upload a PGN file
+        <FileButton id={`${id}-upload`} class={buttonClass} buttonRef={upload} accept={PGN_ACCEPT} onFile={file => void onFile(file)}>
+          {buttonLabel}
         </FileButton>
       ) : (
         <p class="pgn-status" role="status">

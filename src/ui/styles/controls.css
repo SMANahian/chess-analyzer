@@ -428,9 +428,6 @@ summary::after {
 details[open] > summary::after {
   transform: translateY(0.2rem) rotate(225deg);
 }
-summary:hover {
-  color: var(--accent-strong);
-}
 /* Advanced settings: groups inside one fold-out. */
 .settings > summary {
   padding: 0.6rem 0;

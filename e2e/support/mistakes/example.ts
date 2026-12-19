@@ -37,10 +37,11 @@ export async function openExample(page: Page): Promise<void> {
     // the app reads what was written once it reloads.
     await page.reload();
   }
-  await expect(page.locator('.demo-banner')).toContainText('You’re looking at an example report', { timeout: 20_000 });
+  // Loaded: Connect gives way to the example (no profile → Connect; the example is the own profile).
+  await expect(page.getByRole('button', { name: 'See an example report' })).toHaveCount(0, { timeout: 20_000 });
 }
 
-export const mistakeBoard = (page: Page): Locator => page.locator('.mistake-board .board');
+export const mistakeBoard = (page: Page): Locator => page.locator('.review-workspace .board-wrap .board');
 export const positionCount = (page: Page): Locator => page.locator('.position-count');
 export const infoTitle = (page: Page): Locator => page.locator('#mistake-info-title');
 

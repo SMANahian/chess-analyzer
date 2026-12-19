@@ -228,7 +228,7 @@ export function Connect({ route }: { route: Route }): JSX.Element {
           {demoPending ? <Spinner label="" size={14} /> : null}
           See an example report
         </button>
-        <AnalysisSettings key={settings.key} compact open={settings.open} />
+        <AnalysisSettings key={settings.key} compact title="Analysis settings" openRequest={settings.open ? 1 : 0} />
       </div>
       {backup ? <RestoreDialog file={backup} onClose={() => setBackup(null)} /> : null}
     </div>

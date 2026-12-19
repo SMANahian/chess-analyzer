@@ -1,5 +1,5 @@
 // Phone layouts (touch): 390 × 844, 320 × 640, and 390 × 844 with a 125 % html font (18.75 px). The Tools
-// tabs under the brand row and Your data; Mistakes (board, Next mistake, the Games & filters sheet); the
+// tabs under the brand row and Your data; Mistakes (board, Next mistake, the Games and filters fold); the
 // trainer's board near the top with the task card under it; Your data and Openings; nothing wider than
 // the screen anywhere.
 import type { Locator, Page } from '@playwright/test';
@@ -73,11 +73,11 @@ for (const phone of PHONES) {
       }
       await expect(page.getByRole('link', { name: 'Your data' })).toBeVisible();
 
-      // Mistakes: a square board across the column, Next mistake, and the Games & filters sheet.
+      // Mistakes: a square board across the column, Next mistake, and the Games and filters fold.
       const mistakesTab = tools.getByRole('link', { name: /^Mistakes/ });
       await mistakesTab.tap();
       await expect(mistakesTab).toHaveAttribute('aria-current', 'page');
-      const board = page.locator('.mistake-board .board');
+      const board = page.locator('.review-workspace .board-wrap .board');
       await expect(board.locator('cg-board')).toBeVisible();
       const b = await box(board);
       expect(b.width).toBeGreaterThanOrEqual(phone.mistakeBoardMin);
@@ -90,12 +90,9 @@ for (const phone of PHONES) {
       await expectNoHorizontalScroll(page, width, 'Mistakes');
       await page.getByRole('button', { name: 'Next mistake' }).tap();
       await expect(nav).toContainText(/Mistake 2 of \d+/);
-      await page.getByRole('button', { name: 'Games & filters' }).tap();
-      const sheet = page.getByRole('dialog', { name: 'Games and filters' });
-      await expect(sheet).toBeVisible();
-      await expectNoHorizontalScroll(page, width, 'the Games & filters sheet');
-      await sheet.getByRole('button', { name: /^Show \d+ mistakes$/ }).tap();
-      await expect(sheet).toBeHidden();
+      await page.locator('details.setup-fold > summary').filter({ hasText: 'Games and filters' }).tap();
+      await expect(page.locator('.filters-card')).toBeVisible();
+      await expectNoHorizontalScroll(page, width, 'the Games and filters fold');
 
       // The trainer, started from Practice: no example banner, the board near the top, the task card under it.
       await tools.getByRole('link', { name: /^Practice/ }).tap();

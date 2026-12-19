@@ -73,7 +73,7 @@ export function MoreMenu({ label = 'More actions', items, class: cls }: MoreMenu
     <div class={`more-menu${cls ? ` ${cls}` : ''}`}>
       <button
         type="button"
-        class="btn more-trigger"
+        class="btn sm more-trigger"
         ref={trigger}
         aria-label={label}
         title={label}

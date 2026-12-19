@@ -1,13 +1,13 @@
-// The workspace's board column: the board, the moves that led to the position ("How you
-// got here", named for screen readers) and the board toolbar (roving tabindex). The focused board steps
-// through the line with ← → Home End.
+// The workspace's board and the row under it: the moves from the start to the position, then the line
+// being looked at (one row, as under Lichess's board), with ‹ › to step through them. The focused board
+// steps with ← → Home End.
 import type { JSX, Ref } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 import { START_FEN } from '../../core/chess';
 import * as store from '../../state/store';
 import { Board, type BoardController, type BoardMark } from '../components/Board';
+import { LineNav } from '../components/BoardPage';
 import { isShortcut } from '../components/gestures';
-import { Icon, type IconName } from '../components/Icon';
 import { LineView, type LineCursor } from '../components/LineView';
 import { opposite, type BoardModel } from './boardModel';
 import { stepKey } from './mistakesView';
@@ -20,7 +20,6 @@ export interface BoardColumnProps {
   cursor: LineCursor | null;
   mode: 'learn' | 'quiz';
   flipped: boolean;
-  onFlip(): void;
   interactive: boolean;
   onMove(uci: string): void;
   mark?: BoardMark;
@@ -29,7 +28,7 @@ export interface BoardColumnProps {
   status?: string | null;
 }
 
-export function BoardColumn({ model, cursor, mode, flipped, onFlip, interactive, onMove, mark, controller, status }: BoardColumnProps): JSX.Element {
+export function BoardColumn({ model, cursor, mode, flipped, interactive, onMove, mark, controller, status }: BoardColumnProps): JSX.Element {
   const s = store.settings.value;
   const learn = mode === 'learn';
   const atRoot = !cursor || cursor.cursor === null;
@@ -61,8 +60,8 @@ export function BoardColumn({ model, cursor, mode, flipped, onFlip, interactive,
   };
 
   return (
-    <div class="mistake-diagram">
-      <div class="mistake-board" onKeyDown={onKeyDown}>
+    <>
+      <div class="board-wrap" onKeyDown={onKeyDown}>
         <Board
           fen={fen}
           orientation={orientation}
@@ -94,109 +93,37 @@ export function BoardColumn({ model, cursor, mode, flipped, onFlip, interactive,
           With the board focused, the left and right arrow keys step through the moves; Home and End go to the start and the end of the line.
         </p>
       ) : null}
-      {model && cursor && learn ? (
-        <div class="board-bar">
-          {model.path.length > 0 ? <PathLine model={model} cursor={cursor} /> : null}
-          <BoardToolbar cursor={cursor} onFlip={onFlip} />
-        </div>
-      ) : null}
-    </div>
+      {model && cursor && learn ? <LineRow model={model} cursor={cursor} /> : null}
+    </>
   );
 }
 
-function PathLine({ model, cursor }: { model: BoardModel; cursor: LineCursor }): JSX.Element {
-  const current = cursor.cursor?.line === 'path' ? cursor.cursor.index : undefined;
+/** The moves from the start to the position, then the line the board is in (if it has left the path). */
+function LineRow({ model, cursor }: { model: BoardModel; cursor: LineCursor }): JSX.Element {
+  const c = cursor.cursor;
+  const line = c && c.line !== 'path' ? c.line : null;
+  const tail = line ? (model.lines[line]?.ucis ?? []) : [];
+  const ucis = [...model.path, ...tail];
+  const pathLen = model.path.length;
+  const current = c === null ? pathLen - 1 : c.line === 'path' ? c.index : pathLen + c.index;
+  const lead = line === 'played' ? 'habit' : line ? 'best' : undefined;
   return (
-    <div class="mistake-path">
-      <LineView
-        label="How you got here"
-        startFen={START_FEN}
-        ucis={model.path}
-        current={current}
-        maxPlies={model.path.length}
-        onSelect={i => cursor.select('path', i)}
-      />
-    </div>
-  );
-}
-
-interface ToolButton {
-  key: string;
-  label: string;
-  title?: string;
-  icon?: IconName;
-  text?: string;
-  disabled: boolean;
-  run(): void;
-}
-
-/** Starting position · Previous move · Back to the position (while away) · Next move · End of the line · Flip. */
-function BoardToolbar({ cursor, onFlip }: { cursor: LineCursor; onFlip(): void }): JSX.Element {
-  const away = cursor.cursor !== null;
-  const atStart = cursor.cursor?.line === 'path' && cursor.cursor.index < 0;
-  const buttons: ToolButton[] = [
-    { key: 'start', label: 'Starting position', icon: 'first', disabled: atStart || !cursor.canBack, run: cursor.toStart },
-    { key: 'back', label: 'Previous move', icon: 'back', disabled: !cursor.canBack, run: () => cursor.step(-1) },
-    ...(away ? [{ key: 'root', label: 'Back to the position', text: 'Back to the position', disabled: false, run: cursor.toRoot }] : []),
-    { key: 'forward', label: 'Next move', icon: 'chevron', disabled: !cursor.canForward, run: () => cursor.step(1) },
-    { key: 'end', label: 'End of the line', icon: 'last', disabled: !cursor.canForward, run: cursor.toEnd },
-    { key: 'flip', label: 'Flip', title: 'Flip (F)', icon: 'flip', disabled: false, run: onFlip },
-  ];
-  const [focusKey, setFocusKey] = useState('flip');
-  const refs = useRef(new Map<string, HTMLButtonElement>());
-  const tabKey = buttons.some(b => b.key === focusKey) ? focusKey : 'flip';
-  // "Back to the position" goes away once it has done its job: focus moves on to Next move.
-  const focusAfter = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    const key = focusAfter.current;
-    if (!key) return;
-    focusAfter.current = null;
-    refs.current.get(key)?.focus();
-  });
-
-  const onKeyDown = (e: KeyboardEvent): void => {
-    const i = buttons.findIndex(b => b.key === tabKey);
-    let next = -1;
-    if (e.key === 'ArrowRight') next = (i + 1) % buttons.length;
-    else if (e.key === 'ArrowLeft') next = (i - 1 + buttons.length) % buttons.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = buttons.length - 1;
-    else return;
-    e.preventDefault();
-    const key = buttons[next]!.key;
-    setFocusKey(key);
-    refs.current.get(key)?.focus();
-  };
-
-  return (
-    <div class="board-toolbar" role="toolbar" aria-label="Board" onKeyDown={onKeyDown}>
-      {buttons.map(b => (
-        <button
-          key={b.key}
-          type="button"
-          ref={el => {
-            if (el) refs.current.set(b.key, el);
-            else refs.current.delete(b.key);
-          }}
-          class={b.text ? 'btn sm back-to-position' : 'btn subtle icon'}
-          aria-label={b.text ? undefined : b.label}
-          title={b.title ?? b.label}
-          aria-disabled={b.disabled ? 'true' : undefined}
-          tabIndex={b.key === tabKey ? 0 : -1}
-          onFocus={() => setFocusKey(b.key)}
-          onClick={e => {
-            if (b.disabled) return;
-            if (b.key === 'root' && e.currentTarget === document.activeElement) {
-              focusAfter.current = 'forward';
-              setFocusKey('forward');
-            }
-            b.run();
-          }}
-        >
-          {b.icon ? <Icon name={b.icon} size={18} /> : null}
-          {b.text ?? null}
-        </button>
-      ))}
+    <div class="line-row">
+      {ucis.length > 0 ? (
+        <LineView
+          label="Moves"
+          startFen={START_FEN}
+          ucis={ucis}
+          current={current >= 0 ? current : undefined}
+          lead={lead}
+          leadAt={pathLen}
+          maxPlies={ucis.length}
+          onSelect={i => (i < pathLen ? cursor.select('path', i) : cursor.select(line!, i - pathLen))}
+        />
+      ) : (
+        <span>Starting position</span>
+      )}
+      <LineNav onPrev={cursor.canBack ? () => cursor.step(-1) : null} onNext={cursor.canForward ? () => cursor.step(1) : null} />
     </div>
   );
 }

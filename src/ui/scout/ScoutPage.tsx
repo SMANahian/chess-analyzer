@@ -1,87 +1,52 @@
-// Scout (`#/scout`, `#/scout/<id>`): prepare for an opponent. The list shows the scouted
-// players as cards with "+ Scout a player" in the page head; a player's report reuses the Mistakes
-// workspace (ScoutReport). Scout never needs an own profile, and scouted players never enter your
-// practice.
+// Scout (`#/scout`, `#/scout/<id>`): prepare for an opponent. The page opens on a player (the one
+// seen last, else the newest) — their mistakes on the Mistakes board page (ScoutReport). Without
+// players it shows the board with the Scout a player form beside it. Scout never needs an own profile,
+// and scouted players never enter your practice.
 import '../styles/mistakes.css';
 import '../styles/scout.css';
 import type { JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
+import { START_FEN } from '../../core/chess';
 import type { Profile } from '../../core/types';
 import * as store from '../../state/store';
-import { useNow } from '../components/hooks';
-import type { PageProps } from '../router';
-import { PlayerCard } from './PlayerCard';
-import { SCOUT_FORM_ID, ScoutForm } from './ScoutForm';
-import { ScoutReport } from './ScoutReport';
+import { Board } from '../components/Board';
+import { BoardPage, PageHead } from '../components/BoardPage';
+import { href, navigate, type PageProps } from '../router';
+import { ScoutForm } from './ScoutForm';
+import { ScoutReport, lastScoutId } from './ScoutReport';
 
-export default function ScoutPage({ route }: PageProps): JSX.Element {
-  return route.id ? <ScoutReport key={route.id} route={route} profileId={route.id} /> : <ScoutList />;
+/** The player `#/scout` opens: the one seen last in this tab, else the newest. */
+function playerToOpen(players: readonly Profile[]): Profile | undefined {
+  return players.find(p => p.id === lastScoutId.current) ?? players[players.length - 1];
 }
 
-function ScoutList(): JSX.Element {
+export default function ScoutPage({ route }: PageProps): JSX.Element | null {
   const players = store.scoutProfiles.value;
-  const now = useNow(60_000);
-  // The form shows by default only while there are no players; + Scout a player opens it.
-  const [opened, setOpened] = useState(false);
-  const [focusRequest, setFocusRequest] = useState(0);
-  const [status, setStatus] = useState('');
-  const addButton = useRef<HTMLButtonElement>(null);
-  const grid = useRef<HTMLDivElement>(null);
-  // The removed card's place in the list: focus moves to the card now there.
-  const [removal, setRemoval] = useState<{ index: number; n: number } | null>(null);
-  const shown = opened || players.length === 0;
-
-  const openForm = (): void => {
-    setOpened(true);
-    setStatus('');
-    setFocusRequest(n => n + 1);
-  };
-  const closeForm = (): void => {
-    setOpened(false);
-    addButton.current?.focus();
-  };
-  const onRemoved = (p: Profile): void => {
-    const index = Math.max(0, players.findIndex(x => x.id === p.id));
-    setRemoval(r => ({ index, n: (r?.n ?? 0) + 1 }));
-    setStatus(`${p.name} removed.`);
-  };
-  // After a removal (the list already without the player), focus goes to the Review link of the card
-  // now in its place, or to + Scout a player when none is left.
+  const shown = route.id !== undefined ? players.find(p => p.id === route.id) : undefined;
+  const open = shown ? undefined : playerToOpen(players);
   useEffect(() => {
-    if (!removal) return;
-    const links = grid.current?.querySelectorAll<HTMLElement>('.scout-review') ?? [];
-    const next = links[Math.min(removal.index, links.length - 1)];
-    (next ?? addButton.current)?.focus();
-  }, [removal?.n]);
+    if (open) navigate(href('scout', open.id), { replace: true });
+    else if (!shown && route.id !== undefined) navigate(href('scout'), { replace: true });
+  }, [open?.id, shown?.id, route.id]);
+  if (shown) return <ScoutReport route={route} profileId={shown.id} />;
+  return open ? null : <NoPlayers />;
+}
 
+/** No one scouted yet: the form beside an empty board. */
+function NoPlayers(): JSX.Element {
+  const s = store.settings.value;
   return (
     <div class="scout-page">
-      <header class="hero scout-hero">
-        <div class="scout-hero-row">
-          <h1>Scout</h1>
-          <button
-            ref={addButton}
-            type="button"
-            class="btn scout-add"
-            aria-expanded={shown}
-            aria-controls={SCOUT_FORM_ID}
-            onClick={() => (shown ? setFocusRequest(n => n + 1) : openForm())}
-          >
-            <span aria-hidden="true">+</span> Scout a player
-          </button>
-        </div>
-      </header>
-      <p class="inline-status scout-list-status" role="status">
-        {status}
-      </p>
-      <div class="scout-grid" ref={grid}>
-        <div id={SCOUT_FORM_ID} class="scout-form-slot" hidden={!shown}>
-          {shown ? <ScoutForm onCancel={players.length > 0 ? closeForm : null} focusRequest={focusRequest} /> : null}
-        </div>
-        {players.map(p => (
-          <PlayerCard key={p.id} p={p} now={now} onRemoved={onRemoved} />
-        ))}
-      </div>
+      <BoardPage
+        side={
+          <>
+            <PageHead title="Scout" />
+            <ScoutForm onCancel={null} focusRequest={0} />
+          </>
+        }
+        board={<Board fen={START_FEN} coordinates={s.coordinates} label="Chess board, starting position." />}
+        panel={null}
+      />
     </div>
   );
 }

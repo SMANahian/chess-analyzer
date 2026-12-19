@@ -99,22 +99,22 @@ test.describe('Lichess game export rate-limited', () => {
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
-  test('with the Mistakes filters hidden, the card there shows nothing, so the pause shows as a toast', async ({ page }) => {
+  test('on a phone with Games and filters folded, the card there shows nothing, so the pause shows as a toast', async ({ page }) => {
     await onboard(page, { lichess: manifest.lichess.hero });
     await expect(page.locator('.progress-card .progress-title')).toHaveText('Lichess asked us to pause', { timeout: 30_000 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/leaks');
-    await page.getByRole('button', { name: 'Hide filters' }).click();
-    // Nothing is synced yet, so opening the app again syncs again: the pause comes back with the column hidden.
+    // Nothing is synced yet, so opening the app again syncs again: the pause comes back with the fold closed.
     await page.reload();
-    const column = page.locator('#review-filters');
-    await expect(column.locator('.progress-title')).toHaveText('Lichess asked us to pause', { timeout: 30_000 });
-    await expect(column).toBeHidden();
+    const fold = page.locator('details.setup-fold');
+    await expect(fold.locator('.progress-title')).toHaveText('Lichess asked us to pause', { timeout: 30_000 });
+    await expect(fold.locator('.progress-title')).toBeHidden();
     // That card is not on screen, so it does not stand in for the notice (which stays until dismissed).
     const toast = page.locator('.toast').filter({ hasText: 'Lichess asked us to slow down' });
     await expect(toast).toBeVisible();
-    // Shown again, the column's card says it, and the toast goes (as on the overview).
-    await page.getByRole('button', { name: 'Show filters' }).click();
-    await expect(column.locator('.progress-title')).toBeVisible();
+    // Opened, the fold's card says it, and the toast goes (as on the overview).
+    await fold.locator('summary').filter({ hasText: 'Games and filters' }).click();
+    await expect(fold.locator('.progress-title')).toBeVisible();
     await expect(toast).toHaveCount(0);
   });
 });

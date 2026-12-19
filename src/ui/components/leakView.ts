@@ -12,6 +12,7 @@ import {
   type Mistake,
   type Occurrence,
   type Score,
+  type Severity,
   type Speed,
   type ViewFilters,
   type ViewMistake,
@@ -19,9 +20,13 @@ import {
 import { scoreForColor } from '../../core/winrate';
 import { ELLIPSIS, colorName, evalWords, localDate, moveLabel, sideToMove, speedName } from './format';
 import type { Cursor } from './LineView';
-import { SEVERITY_GLYPH } from './SeverityPill';
 
 const DAY_MS = 86_400_000;
+
+// ── Severity ────────────────────────────────────────────────────────────
+
+export const SEVERITY_GLYPH: Readonly<Record<Severity, string>> = { inaccuracy: '?!', mistake: '?', blunder: '??' };
+export const SEVERITY_WORD: Readonly<Record<Severity, string>> = { inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' };
 
 // ── Tabs ────────────────────────────────────────────────────────────────
 
@@ -62,20 +67,6 @@ export function habitLabel(m: Pick<Mistake, 'fen' | 'move' | 'severity'>): strin
 export interface Badge {
   tone: 'good' | 'warn' | 'neutral';
   text: string;
-}
-
-/** What happened the last time the position came up in a real game. */
-export function outcomeBadge(m: Pick<Mistake, 'lastOutcome' | 'fixedStreak'>): Badge | null {
-  switch (m.lastOutcome) {
-    case 'fixed':
-      return { tone: 'good', text: m.fixedStreak > 1 ? `Fixed last ${m.fixedStreak} games` : 'Fixed last game' };
-    case 'habit':
-      return { tone: 'warn', text: 'Still playing it' };
-    case 'other-bad':
-      return { tone: 'neutral', text: 'Not fixed' };
-    default:
-      return null;
-  }
 }
 
 /**

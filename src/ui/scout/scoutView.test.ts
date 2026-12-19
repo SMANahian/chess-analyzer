@@ -4,9 +4,6 @@ import type { Mistake, Occurrence, Refutation } from '../../core/types';
 import type { Family } from '../components/leakView';
 import {
   accountsLine,
-  cardAccountLine,
-  cardJobText,
-  idleStatus,
   isFiltered,
   isWorking,
   mainColor,
@@ -15,8 +12,6 @@ import {
   reportSubtitle,
   sameScoutData,
   scoutState,
-  scoutSummary,
-  summaryText,
   theirMistakes,
   viewFilters,
 } from './scoutView';
@@ -80,36 +75,13 @@ describe('player card', () => {
       { platform: 'chesscom' as const, username: 'rival_2' },
     ];
     expect(accountsLine(accounts)).toBe('ForkStorm433 on Lichess · rival_2 on Chess.com');
-    expect(cardAccountLine(accounts.slice(0, 1), NOW - 2 * HOUR, NOW, false)).toBe('ForkStorm433 on Lichess · synced 2 h ago');
-    // While their job runs, the sync time would be stale.
-    expect(cardAccountLine(accounts.slice(0, 1), NOW - 2 * HOUR, NOW, true)).toBe('ForkStorm433 on Lichess');
     expect(reportSubtitle(accounts.slice(0, 1), 412, NOW - 2 * HOUR, NOW)).toBe('ForkStorm433 on Lichess · 412 games · synced 2 h ago');
     expect(reportSubtitle(accounts.slice(0, 1), 0, undefined, NOW)).toBe('ForkStorm433 on Lichess · 0 games · not synced yet');
   });
 
-  it('sums up an analyzed player', () => {
-    const s = scoutSummary(412, [{ refutation: REFUTATION }, {}, { refutation: REFUTATION }]);
-    expect(s).toEqual({ games: 412, mistakes: 3, drills: 2 });
-    expect(summaryText(s)).toBe('412 games · 3 mistakes · 2 to drill');
-    expect(summaryText({ games: 1, mistakes: 0, drills: 0 })).toBe('1 game · 0 mistakes');
-  });
-
-  it('describes their running job, then whether it waits or never ran', () => {
-    const running = { profileId: 'opp', phase: 'running' as const, added: 120 };
-    expect(cardJobText(running, null, 'opp')).toBe('Downloading their games · 120');
-    expect(cardJobText({ ...running, added: 0 }, null, 'opp')).toBe('Downloading their games');
-    expect(cardJobText({ ...running, phase: 'cooldown', account: { platform: 'lichess', username: 'x' } }, null, 'opp')).toBe(
-      'Lichess asked us to pause',
-    );
-    const analysis = { profileId: 'opp', phase: 'evaluating' as const, weightDone: 21, weightTotal: 50 };
-    expect(cardJobText(null, analysis, 'opp')).toBe('Analyzing · 42%');
-    expect(cardJobText(null, { ...analysis, phase: 'preparing' }, 'opp')).toBe('Analyzing');
-    expect(cardJobText(running, analysis, 'other')).toBeNull();
+  it('counts a paused download as their job running', () => {
     expect(isWorking({ profileId: 'opp', phase: 'cooldown' }, null, 'opp')).toBe(true);
     expect(isWorking(null, { profileId: 'opp', phase: 'done' }, 'opp')).toBe(false);
-    expect(idleStatus(false, true)).toBe('Queued');
-    expect(idleStatus(false, false)).toBe('Not analyzed yet');
-    expect(idleStatus(true, true)).toBeNull();
   });
 });
 

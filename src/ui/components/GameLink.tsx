@@ -2,7 +2,6 @@
 import type { ComponentChildren, JSX } from 'preact';
 import type { Color } from '../../core/types';
 import { gameUrl, parseGameKey, platformName, type GameRef } from './format';
-import { Icon } from './Icon';
 
 export interface GameLinkProps {
   /** A StoredGame (or anything with platform/sourceId/url), or a game key (Occurrence.g). */
@@ -22,7 +21,7 @@ export function GameLink({ game, ply, color, children }: GameLinkProps): JSX.Ele
   return (
     <a class="game-link" href={url} target="_blank" rel="noopener noreferrer">
       {text}
-      <Icon name="external" size={14} />
+      <span aria-hidden="true"> ↗</span>
       <span class="sr-only"> (opens in a new tab)</span>
     </a>
   );

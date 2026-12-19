@@ -845,8 +845,14 @@ export function scanPgn(file: Blob): Promise<{ name: string; games: number }[]> 
 export async function importPgn(file: Blob, opts: { aliases?: string[]; asColor?: Color; profileId?: string }): Promise<void> {
   let profile = await targetProfile(opts.profileId);
   if (!profile && opts.profileId !== undefined) throw new Error('That profile no longer exists.');
-  // The bundled example's data must not mix with real games (it is deleted as a whole).
-  if (profile?.demo) throw new Error('The example report can’t take your games.');
+  // The bundled example's data must not mix with real games (it is deleted as a whole): your own file
+  // replaces it, as your own accounts do (setupSelf).
+  if (profile?.demo) {
+    if (opts.profileId !== undefined) throw new Error('The example report can’t take your games.');
+    await stopJobsOf(profile.id);
+    await repo.deleteProfile(profile.id);
+    profile = null;
+  }
   profile ??= await repo.ensureSelfProfile({ name: opts.aliases?.[0]?.trim() || 'Me', accounts: [], aliases: [] }, now());
   await repo.addAliases(profile.id, opts.aliases ?? []);
   await reloadAll();

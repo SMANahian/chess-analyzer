@@ -238,11 +238,42 @@ main:focus {
 }
 .board-side,
 .panel-col,
-.board-col {
+.board-col,
+.board-below,
+.setup-body {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
+}
+/* The board with what is drawn over it (a status line while nothing is shown). */
+.board-wrap {
+  position: relative;
+}
+.board-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  pointer-events: none;
+}
+.board-status p {
+  max-width: 22rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+/* Phones: the left column's setup, folded. */
+.setup-fold > summary {
+  min-height: 2.75rem;
+}
+.setup-body {
+  padding-top: 0.25rem;
 }
 .page-head {
   display: flex;
@@ -368,13 +399,23 @@ main:focus {
     padding: 0 var(--page-gutter) 1rem;
   }
   .board-col {
-    order: -2;
+    order: -3;
   }
-  .board-col > .board {
+  .board-col > :is(.board, .board-wrap) {
     align-self: center;
     width: var(--board-size);
   }
   .panel-col {
+    order: -2;
+  }
+  /* What is under the board's card comes after the right column. */
+  .has-below .board-col {
+    display: contents;
+  }
+  .has-below .board-col > * {
+    order: -3;
+  }
+  .has-below .board-col > .board-below {
     order: -1;
   }
   .start-page {

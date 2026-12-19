@@ -1,18 +1,14 @@
-// A scouted player's card on the Scout list (OM:09 library card): the name, their accounts
-// and last sync, one status line (their job, queued, not analyzed, or their counts), then Review →,
-// Prep drill → (when something can be drilled) and ⋯ (Update games, Remove…).
-import type { JSX } from 'preact';
+// The Player card at the top of Scout's left column: which scouted player the page shows (a select
+// when there are several), their accounts and games, ⋯ (Update games, Remove…), Prep drill and
+// Scout a player.
+import type { ComponentChildren, JSX } from 'preact';
 import type { Profile } from '../../core/types';
 import * as store from '../../state/store';
 import { confirm } from '../components/dialogs';
 import { runAction } from '../components/hooks';
 import { MoreMenu, type MoreMenuItem } from '../components/MoreMenu';
-import { Skeleton } from '../components/Skeleton';
-import { Spinner } from '../components/Spinner';
-import { href } from '../router';
-import { unlockForSession } from '../sound';
-import { cardAccountLine, cardJobText, idleStatus, summaryText } from './scoutView';
-import { useScoutSummary, useWorking } from './useScout';
+import { href, navigate } from '../router';
+import { reportSubtitle } from './scoutView';
 
 /** Remove… asks first; resolves true once the player is gone. */
 export async function removeScout(p: Pick<Profile, 'id' | 'name'>): Promise<boolean> {
@@ -23,10 +19,10 @@ export async function removeScout(p: Pick<Profile, 'id' | 'name'>): Promise<bool
     danger: true,
   });
   if (!ok) return false;
-  return runAction(() => store.removeProfile(p.id));
+  return runAction(() => store.removeProfile(p.id), { success: `${p.name} removed.` });
 }
 
-/** The ⋯ items of a scouted player (the card and the report head). */
+/** The ⋯ items of a scouted player. */
 export function scoutMenuItems(p: Pick<Profile, 'id' | 'name'>, onRemoved: () => void): MoreMenuItem[] {
   return [
     { label: 'Update games', onSelect: () => void runAction(() => store.refresh(p.id)) },
@@ -44,53 +40,40 @@ export function scoutMenuItems(p: Pick<Profile, 'id' | 'name'>, onRemoved: () =>
 }
 
 export interface PlayerCardProps {
-  p: Profile;
+  profile: Profile;
+  games: number;
   now: number;
-  onRemoved(p: Profile): void;
+  /** Shows the Scout a player form. */
+  onAdd(): void;
+  /** Under the player's line (Prep drill). */
+  children?: ComponentChildren;
 }
 
-export function PlayerCard({ p, now, onRemoved }: PlayerCardProps): JSX.Element {
-  const working = useWorking(p.id);
-  const summary = useScoutSummary(p, working);
-  const jobText = cardJobText(store.syncProgress.value, store.analysisProgress.value, p.id);
-  const idle = idleStatus(p.lastAnalysisAt !== undefined, store.busy.value || store.otherTabBusy.value);
-  const titleId = `scout-card-${p.id}`;
+export function PlayerCard({ profile, games, now, onAdd, children }: PlayerCardProps): JSX.Element {
+  const players = store.scoutProfiles.value;
+  const onRemoved = (): void => navigate(href('scout'), { replace: true });
   return (
-    <article class="card scout-card" aria-labelledby={titleId} data-profile-id={p.id}>
-      <header class="scout-card-head">
-        <h2 id={titleId}>{p.name}</h2>
-        <p class="scout-accounts">{cardAccountLine(p.accounts, p.lastSyncAt, now, working)}</p>
-      </header>
-      <p class={`scout-status${jobText ? ' is-busy' : ''}`}>
-        {jobText ? (
-          <>
-            <Spinner label="" size={14} />
-            {jobText}
-          </>
-        ) : idle ? (
-          idle
-        ) : summary ? (
-          summaryText(summary)
-        ) : (
-          <Skeleton width="60%" height={14} />
-        )}
-      </p>
-      <div class="scout-card-actions">
-        <a class="btn filled sm scout-review" href={href('scout', p.id)} aria-label={`Review ${p.name}`}>
-          Review <span aria-hidden="true">→</span>
-        </a>
-        {summary && summary.drills > 0 ? (
-          <a
-            class="btn sm"
-            href={href('train', undefined, { scout: p.id, from: 'scout' })}
-            aria-label={`Prep drill: ${p.name}`}
-            onClick={unlockForSession}
-          >
-            Prep drill <span aria-hidden="true">→</span>
-          </a>
-        ) : null}
-        <MoreMenu class="scout-card-more" label={`More actions for ${p.name}`} items={scoutMenuItems(p, () => onRemoved(p))} />
+    <section class="card player-card" aria-labelledby="player-title">
+      <div class="card-title-row">
+        <h2 id="player-title">Player</h2>
+        <MoreMenu label={`More actions for ${profile.name}`} items={scoutMenuItems(profile, onRemoved)} />
       </div>
-    </article>
+      {players.length > 1 ? (
+        <select class="player-select" aria-label="Player" value={profile.id} onChange={e => navigate(href('scout', e.currentTarget.value), { replace: true })}>
+          {players.map(p => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <p class="player-name">{profile.name}</p>
+      )}
+      <p class="muted small">{reportSubtitle(profile.accounts, games, profile.lastSyncAt, now)}</p>
+      {children}
+      <button type="button" class="link small player-add" onClick={onAdd}>
+        Scout a player
+      </button>
+    </section>
   );
 }

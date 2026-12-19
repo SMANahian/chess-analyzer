@@ -174,7 +174,7 @@ export async function choosePreset(page: Page, preset: 'Quick' | 'Standard' | 'T
   await page.goto('/#/settings');
   // The radios are visually hidden inside their labels (a segmented control): click the label.
   await page
-    .locator('label.segmented-option')
+    .locator('.segmented label')
     .filter({ hasText: new RegExp(`^${preset}`) })
     .click();
   await expect(page.getByRole('radio', { name: new RegExp(`^${preset}`) })).toBeChecked();
@@ -211,6 +211,8 @@ async function squareCenter(board: Locator, square: string): Promise<{ x: number
 
 /** Plays a move by clicking its from- and to-square (standard UCI; promotions need the picker). */
 export async function clickMove(page: Page, board: Locator, uci: string): Promise<void> {
+  // Mouse clicks go to coordinates: the whole board in view first, clear of the sticky header.
+  await board.evaluate(el => el.scrollIntoView({ block: 'center' }));
   for (const square of [uci.slice(0, 2), uci.slice(2, 4)]) {
     const p = await squareCenter(board, square);
     await page.mouse.click(p.x, p.y);

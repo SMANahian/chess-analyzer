@@ -20,13 +20,7 @@ import { inOpening, type Family } from '../components/leakView';
 export const accountsLine = (accounts: readonly Account[]): string =>
   accounts.map(a => `${a.username} on ${platformName(a.platform)}`).join(' · ');
 
-/** The card's line under the name: "ForkStorm433 on Lichess · synced 2 h ago" (no sync time while a job runs). */
-export function cardAccountLine(accounts: readonly Account[], lastSyncAt: number | undefined, now: number, working: boolean): string {
-  const base = accountsLine(accounts) || 'Games from PGN files';
-  return lastSyncAt && !working ? `${base} · synced ${relativeTime(lastSyncAt, now)}` : base;
-}
-
-/** The report's subtitle: "ForkStorm433 on Lichess · 412 games · synced 2 h ago". */
+/** The player card's line: "ForkStorm433 on Lichess · 412 games · synced 2 h ago". */
 export function reportSubtitle(accounts: readonly Account[], games: number, lastSyncAt: number | undefined, now: number): string {
   return [accountsLine(accounts), plural(games, 'game'), lastSyncAt ? `synced ${relativeTime(lastSyncAt, now)}` : 'not synced yet']
     .filter(Boolean)
@@ -60,47 +54,7 @@ export function theirMistakes(ms: readonly Mistake[], now: number, f: ScoutFilte
 /** Whether "They play" or the search narrows the list. */
 export const isFiltered = (f: ScoutFilters): boolean => f.color !== 'both' || f.query.trim() !== '';
 
-export interface ScoutSummary {
-  games: number;
-  mistakes: number;
-  /** Listed mistakes with a computed punishment: the prep drill's positions. */
-  drills: number;
-}
-
-export function scoutSummary(games: number, listed: readonly Pick<Mistake, 'refutation'>[]): ScoutSummary {
-  return { games, mistakes: listed.length, drills: listed.filter(m => m.refutation).length };
-}
-
-/** The card's status line once analyzed: "412 games · 21 mistakes · 18 to drill". */
-export function summaryText(s: ScoutSummary): string {
-  return [plural(s.games, 'game'), plural(s.mistakes, 'mistake'), s.drills > 0 ? `${formatCount(s.drills)} to drill` : '']
-    .filter(Boolean)
-    .join(' · ');
-}
-
 // ── Jobs and states ─────────────────────────────────────────────────────
-
-/**
- * The card's line while their job runs: "Downloading their games · 120", "Analyzing · 42%",
- * "Lichess asked us to pause"; null when no job of theirs runs.
- */
-export function cardJobText(
-  sync: Pick<SyncProgress, 'profileId' | 'phase' | 'added' | 'account'> | null,
-  analysis: Pick<AnalysisProgress, 'profileId' | 'phase' | 'weightDone' | 'weightTotal'> | null,
-  profileId: string,
-): string | null {
-  if (sync?.profileId === profileId) {
-    if (sync.phase === 'running') return sync.added > 0 ? `Downloading their games · ${formatCount(sync.added)}` : 'Downloading their games';
-    if (sync.phase === 'cooldown') return `${sync.account ? platformName(sync.account.platform) : 'The site'} asked us to pause`;
-  }
-  if (analysis?.profileId === profileId) {
-    if (analysis.phase === 'preparing') return 'Analyzing';
-    if (analysis.phase === 'evaluating') {
-      return analysis.weightTotal > 0 ? `Analyzing · ${formatPercent(Math.min(1, analysis.weightDone / analysis.weightTotal))}` : 'Analyzing';
-    }
-  }
-  return null;
-}
 
 /** Whether a download or an analysis of this profile is running (a paused download counts). */
 export function isWorking(
@@ -131,12 +85,6 @@ export function scoutState({ rows, working, busy, analyzed, filtered }: ScoutSta
   if (working) return 'working';
   if (!analyzed) return busy ? 'queued' : 'not-analyzed';
   return filtered ? 'filtered-out' : 'none-found';
-}
-
-/** The card's status line without a running job: queued, never analyzed, or null (show the summary). */
-export function idleStatus(analyzed: boolean, busy: boolean): string | null {
-  if (analyzed) return null;
-  return busy ? 'Queued' : 'Not analyzed yet';
 }
 
 // ── Their openings ──────────────────────────────────────────────────────

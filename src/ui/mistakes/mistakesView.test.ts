@@ -16,13 +16,11 @@ import {
   learnMove,
   learnWrongText,
   listState,
-  mistakesSubtitle,
   moreFiltersText,
   neighbourAfter,
   pageKey,
   presentSpeeds,
   rankRows,
-  readFiltersHidden,
   rowContexts,
   rowLine2,
   rowSpeech,
@@ -32,7 +30,6 @@ import {
   statusBanner,
   stepKey,
   stepRow,
-  writeFiltersHidden,
   type RankRow,
 } from './mistakesView';
 
@@ -241,16 +238,11 @@ describe('row text', () => {
 });
 
 describe('copy', () => {
-  it('labels the sort, the buckets and the page', () => {
+  it('labels the sort, the buckets and the games link', () => {
     expect(sortLabel('impact')).toBe('Biggest impact first');
     expect(sortLabel('due')).toBe('Due for review first');
     expect(bucketOption('active', 37)).toBe('Active (37)');
     expect(bucketOption('ignored', 1)).toBe('My repertoire (1)');
-    expect(mistakesSubtitle(37, 400, 2)).toBe('37 recurring mistakes in 400 games · 2 filters');
-    expect(mistakesSubtitle(1, 1, 0)).toBe('1 recurring mistake in 1 game');
-    // Before the first analysis the count would be a false 0; without games the info column speaks.
-    expect(mistakesSubtitle(0, 3, 0, false)).toBe('3 games');
-    expect(mistakesSubtitle(0, 0, 1)).toBe('');
     expect(gamesLinkText(7, 9)).toBe('7 of 9 games ↓');
   });
   it('names the status of a mistake outside the active list in a word or two', () => {
@@ -300,35 +292,6 @@ describe('Quiz', () => {
     expect(betterMoves(FEN, 'c6a5', ['h7h6', 'a7a6'])).toEqual(['5…Na5', '5…h6']);
     expect(autoNextText(3000)).toBe('Next mistake in 3 seconds.');
     expect(autoNextText(1000)).toBe('Next mistake in 1 second.');
-  });
-});
-
-describe('filters column', () => {
-  it('remembers Hide filters for the tab and survives storage errors', () => {
-    const data = new Map<string, string>();
-    const storage = {
-      getItem: (k: string) => data.get(k) ?? null,
-      setItem: (k: string, v: string) => void data.set(k, v),
-      removeItem: (k: string) => void data.delete(k),
-    };
-    expect(readFiltersHidden(storage)).toBe(false);
-    writeFiltersHidden(storage, true);
-    expect(data.get('ca:filtersHidden')).toBe('1');
-    expect(readFiltersHidden(storage)).toBe(true);
-    writeFiltersHidden(storage, false);
-    expect(readFiltersHidden(storage)).toBe(false);
-    const broken = {
-      getItem: (): string => {
-        throw new Error('denied');
-      },
-      setItem: (): void => {
-        throw new Error('denied');
-      },
-      removeItem: (): void => undefined,
-    };
-    expect(readFiltersHidden(broken)).toBe(false);
-    expect(() => writeFiltersHidden(broken, true)).not.toThrow();
-    expect(readFiltersHidden(undefined)).toBe(false);
   });
 });
 

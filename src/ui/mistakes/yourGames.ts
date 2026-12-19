@@ -1,20 +1,11 @@
-// Pure helpers for the Your games card: the accounts typed in the fields, whether they
-// differ from the saved ones, the status line under each field, and the question before a save that
-// removes an account's games.
-import type { Account, OnlinePlatform, StoredGame } from '../../core/types';
-import { platformName, plural, relativeTime } from '../components/format';
+// Pure helpers for Your games and the Scout a player form: the accounts typed in the fields, the
+// question before a save that removes an account's games, and the PGN games line.
+import type { Account, StoredGame } from '../../core/types';
+import { platformName, plural } from '../components/format';
 
 export interface AccountFields {
   lichess: string;
   chesscom: string;
-}
-
-/** The saved accounts as field values ('' for a site without one). */
-export function fieldsOf(accounts: readonly Account[]): AccountFields {
-  return {
-    lichess: accounts.find(a => a.platform === 'lichess')?.username ?? '',
-    chesscom: accounts.find(a => a.platform === 'chesscom')?.username ?? '',
-  };
 }
 
 /** The accounts the fields describe (blank fields left out, names trimmed). */
@@ -23,30 +14,6 @@ export function accountsOf(fields: AccountFields): Account[] {
   if (fields.lichess.trim()) out.push({ platform: 'lichess', username: fields.lichess.trim() });
   if (fields.chesscom.trim()) out.push({ platform: 'chesscom', username: fields.chesscom.trim() });
   return out;
-}
-
-/** Whether the fields name other accounts than the saved ones (capitals and spaces don't count). */
-export function fieldsChanged(fields: AccountFields, saved: AccountFields): boolean {
-  const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
-  return !same(fields.lichess, saved.lichess) || !same(fields.chesscom, saved.chesscom);
-}
-
-/**
- * The line under a site's field: "400 games · synced 2 h ago", "No games yet" before the first
- * download, or nothing without an account on that site (the empty field says so).
- */
-export function accountStatusText(
-  platform: OnlinePlatform,
-  accounts: readonly Account[],
-  games: readonly Pick<StoredGame, 'platform'>[],
-  lastSyncAt: number | undefined,
-  now: number,
-): string {
-  if (!accounts.some(a => a.platform === platform)) return '';
-  const count = games.filter(g => g.platform === platform).length;
-  const synced = lastSyncAt ? `synced ${relativeTime(lastSyncAt, now)}` : '';
-  if (count === 0) return synced ? `No games yet · ${synced}` : 'No games yet';
-  return synced ? `${plural(count, 'game')} · ${synced}` : plural(count, 'game');
 }
 
 export interface RemovalQuestion {

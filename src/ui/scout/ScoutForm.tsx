@@ -1,6 +1,6 @@
-// The "Scout a player" form card (OM:12 add panel): an optional name and their usernames.
+// The "Scout a player" card in Scout's left column: an optional name and their usernames.
 // Submitting checks the accounts with the sites (store.addScout), which starts their download and
-// analysis (their most recent store.SCOUT_GAMES games), then opens their report. Errors read as in
+// analysis (their most recent store.SCOUT_GAMES games), then shows that player. Errors read as in
 // Connect.
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -25,11 +25,13 @@ const SITES: readonly { platform: OnlinePlatform; id: string; label: string }[] 
 export interface ScoutFormProps {
   /** Closes the form; null when it can't be closed (no players yet). */
   onCancel: (() => void) | null;
-  /** Each new value moves focus to the first field (+ Scout a player was pressed). */
+  /** Each new value moves focus to the first field (Scout a player was pressed). */
   focusRequest: number;
+  /** After the player was added and shown. */
+  onAdded?(): void;
 }
 
-export function ScoutForm({ onCancel, focusRequest }: ScoutFormProps): JSX.Element {
+export function ScoutForm({ onCancel, focusRequest, onAdded }: ScoutFormProps): JSX.Element {
   const [name, setName] = useState('');
   const [fields, setFields] = useState<AccountFields>({ lichess: '', chesscom: '' });
   const [pending, setPending] = useState(false);
@@ -62,7 +64,9 @@ export function ScoutForm({ onCancel, focusRequest }: ScoutFormProps): JSX.Eleme
     setError(null);
     try {
       const profile = await store.addScout({ name: name.trim() || undefined, accounts });
-      if (mounted.current) navigate(href('scout', profile.id));
+      if (!mounted.current) return;
+      navigate(href('scout', profile.id), { replace: true });
+      onAdded?.();
     } catch (err) {
       if (!mounted.current) return;
       const f = friendlyError(err);
@@ -75,11 +79,11 @@ export function ScoutForm({ onCancel, focusRequest }: ScoutFormProps): JSX.Eleme
     error?.kind === 'empty' || (error?.kind === 'site' && error.error.platform === platform);
 
   return (
-    <section class="card scout-form" aria-labelledby="scout-form-title">
-      <div class="scout-form-head">
+    <section class="card scout-form" id={SCOUT_FORM_ID} aria-labelledby="scout-form-title">
+      <div class="card-title-row">
         <h2 id="scout-form-title">Scout a player</h2>
         {onCancel ? (
-          <button type="button" class="btn subtle sm" disabled={pending} onClick={onCancel}>
+          <button type="button" class="btn subtle xs" disabled={pending} onClick={onCancel}>
             Close
           </button>
         ) : null}
@@ -124,7 +128,7 @@ export function ScoutForm({ onCancel, focusRequest }: ScoutFormProps): JSX.Eleme
           </div>
         ))}
         {error ? (
-          <p class="error-box" id={ERROR_ID} role="alert">
+          <p class="error" id={ERROR_ID} role="alert">
             {error.kind === 'empty' ? (
               EMPTY_ACCOUNTS
             ) : (
@@ -134,8 +138,8 @@ export function ScoutForm({ onCancel, focusRequest }: ScoutFormProps): JSX.Eleme
             )}
           </p>
         ) : null}
-        <div class="scout-form-actions">
-          <button type="submit" class="btn filled" disabled={pending}>
+        <div>
+          <button type="submit" class="btn filled sm" disabled={pending}>
             {pending ? (
               <>
                 <Spinner label="" size={16} /> Checking account…

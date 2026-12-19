@@ -1,128 +1,102 @@
-// A scouted player's report (`#/scout/<id>?m=<shortId>`): the Mistakes workspace seen from
-// your side — the board shows the position after their habit, oriented to your color, with the green
-// punishment arrow. "Their games" and the report's own filters fill the column; "Their games from this
-// position" and "Their openings" sit under it. The report reads their data again while their job runs.
+// A scouted player on Scout (`#/scout/<id>?m=<shortId>`): the Mistakes workspace seen from your side —
+// the board shows the position after their habit, oriented to your color, with the green punishment
+// arrow. The left column holds the player (with Prep drill), their job and the report's own filters; their
+// games from the position and their openings sit under the card. It reads their data again while
+// their job runs.
 import type { JSX } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { Mistake, StoredGame } from '../../core/types';
 import * as store from '../../state/store';
-import { useAction, useMediaQuery, useNow } from '../components/hooks';
-import { MoreMenu } from '../components/MoreMenu';
-import { SkeletonBoard, SkeletonRows } from '../components/Skeleton';
-import { pageNote } from '../components/shellSlots';
+import { PageHead, SetupFold } from '../components/BoardPage';
+import { Segmented } from '../components/forms';
+import { useAction, useNow } from '../components/hooks';
+import { ProgressCard } from '../components/ProgressCard';
 import { GamesCard } from '../mistakes/GamesCard';
-import { GamesFiltersSheet } from '../mistakes/GamesFiltersSheet';
-import { FiltersToggle, ModeTray, useFiltersHidden } from '../mistakes/HeadControls';
-import { PHONE_QUERY, countsOf, jobState, plainRows } from '../mistakes/mistakesView';
+import { countsOf, jobState, plainRows, sortLabel } from '../mistakes/mistakesView';
 import { StateCard } from '../mistakes/StateCard';
-import { MistakeWorkspace, type Mode } from '../mistakes/Workspace';
+import { MistakeWorkspace, MODES, type Mode } from '../mistakes/Workspace';
 import { href, navigate, type Route } from '../router';
 import { unlockForSession } from '../sound';
-import { scoutMenuItems } from './PlayerCard';
-import {
-  NO_SCOUT_FILTERS,
-  isFiltered,
-  isWorking,
-  reportSubtitle,
-  scoutState,
-  theirMistakes,
-  viewFilters,
-  type ScoutFilters,
-  type ScoutState,
-} from './scoutView';
+import { PlayerCard } from './PlayerCard';
+import { ScoutForm } from './ScoutForm';
+import { NO_SCOUT_FILTERS, isFiltered, isWorking, scoutState, theirMistakes, viewFilters, type ScoutFilters, type ScoutState } from './scoutView';
 import { TheirFilters } from './TheirFilters';
-import { TheirGamesCard } from './TheirGamesCard';
 import { TheirOpenings } from './TheirOpenings';
 import { useScout, type ScoutData } from './useScout';
 
+/** The player Scout showed last in this tab (`#/scout` opens it again). */
+export const lastScoutId: { current: string | null } = { current: null };
+
+const NO_MISTAKES: Mistake[] = [];
+const NO_GAMES: StoredGame[] = [];
+
 export function ScoutReport({ route, profileId }: { route: Route; profileId: string }): JSX.Element {
   const { data, error, reload } = useScout(profileId);
-  const exists = store.profiles.value.some(p => p.id === profileId);
-  // A removed player can't come back: no Try again then, only the way back.
-  if (error && (!data || !exists)) return <ReportError message={error} onRetry={exists ? reload : undefined} />;
-  if (!data) return <ReportSkeleton />;
-  return <Report route={route} data={data} />;
+  useEffect(() => {
+    lastScoutId.current = profileId;
+  }, [profileId]);
+  if (error && !data) return <ReportError message={error} onRetry={reload} />;
+  return <Report route={route} profileId={profileId} data={data} />;
 }
 
-function ReportError({ message, onRetry }: { message: string; onRetry?: () => void }): JSX.Element {
+function ReportError({ message, onRetry }: { message: string; onRetry(): void }): JSX.Element {
   return (
-    <div class="mistakes-page scout-report">
-      <section class="card scout-error" aria-labelledby="scout-error-title">
-        <h1 id="scout-error-title">Couldn’t open this report</h1>
+    <div class="start-page">
+      <section class="card system-card" aria-labelledby="scout-error-title">
+        <h1 id="scout-error-title">Couldn’t open this player</h1>
         <p>{message}</p>
-        <div class="mistakes-empty-actions">
-          <a class="btn filled" href={href('scout')}>
-            Back to Scout
-          </a>
-          {onRetry ? (
-            <button type="button" class="btn" onClick={onRetry}>
-              Try again
-            </button>
-          ) : null}
-        </div>
+        <button type="button" class="btn" onClick={onRetry}>
+          Try again
+        </button>
       </section>
     </div>
   );
 }
 
-function ReportSkeleton(): JSX.Element {
-  return (
-    <div class="mistakes-page scout-report" aria-busy="true">
-      <div class="scout-skeleton-head">
-        <span class="skeleton" style={{ width: '14rem', height: '2rem' }} />
-        <span class="skeleton" style={{ width: '20rem', maxWidth: '100%', height: '1rem' }} />
-      </div>
-      <div class="scout-skeleton">
-        <SkeletonBoard />
-        <SkeletonRows rows={5} label="Loading the report" />
-      </div>
-    </div>
-  );
-}
-
-function Report({ route, data }: { route: Route; data: ScoutData }): JSX.Element {
-  const { profile, mistakes, games } = data;
+/** `data` is null while the player's games are first read: the page shows, without a list yet. */
+function Report({ route, profileId, data }: { route: Route; profileId: string; data: ScoutData | null }): JSX.Element | null {
+  const profile = data?.profile ?? store.profiles.value.find(p => p.id === profileId);
+  const mistakes = data?.mistakes ?? NO_MISTAKES;
+  const games = data?.games ?? NO_GAMES;
   const now = useNow(60_000);
-  const narrow = useMediaQuery(PHONE_QUERY);
   const [mode, setMode] = useState<Mode>('learn');
   const [filters, setFilters] = useState<ScoutFilters>(NO_SCOUT_FILTERS);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const filtersHidden = useFiltersHidden();
+  // > 0: the Scout a player form shows (each new value focuses its first field).
+  const [adding, setAdding] = useState(0);
   const [run, running] = useAction();
 
   const sync = store.syncProgress.value;
   const analysis = store.analysisProgress.value;
-  const working = isWorking(sync, analysis, profile.id);
-  const job = jobState(sync, analysis, profile.id, 'their');
   const all = useMemo(() => theirMistakes(mistakes, now), [mistakes, now]);
   const listed = useMemo(() => theirMistakes(mistakes, now, filters), [mistakes, now, filters]);
   const rows = useMemo(() => plainRows(listed, mistakes), [listed, mistakes]);
   const gamesById = useMemo(() => new Map(games.map(g => [g.key, g])), [games]);
+  if (!profile) return null;
+  const working = isWorking(sync, analysis, profile.id);
+  const job = jobState(sync, analysis, profile.id, 'their');
   const drillable = all.some(m => m.refutation);
-  const state = scoutState({
-    rows: rows.length,
-    working,
-    busy: store.busy.value || store.otherTabBusy.value,
-    analyzed: profile.lastAnalysisAt !== undefined,
-    filtered: isFiltered(filters),
-  });
+  const state = data
+    ? scoutState({
+        rows: rows.length,
+        working,
+        busy: store.busy.value || store.otherTabBusy.value,
+        analyzed: profile.lastAnalysisAt !== undefined,
+        filtered: isFiltered(filters),
+      })
+    : 'working';
 
   const asked = route.query.m;
   const byId = asked !== undefined ? mistakes.find(m => m.shortId === asked) : undefined;
-  const missing = asked !== undefined && !byId;
+  const missing = data !== null && asked !== undefined && !byId;
   const selected = byId ?? (asked === undefined ? (rows[0]?.m ?? null) : null);
   const row = selected ? rows.find(r => r.m.id === selected.id) : undefined;
   const counts = row ? { k: row.k, n: row.n } : selected ? countsOf(selected, viewFilters(filters), now) : { k: 0, n: 0 };
-  const select = (shortId: string | null): void =>
-    navigate(href('scout', profile.id, shortId ? { m: shortId } : undefined), { replace: true });
+  const select = (shortId: string | null): void => navigate(href('scout', profile.id, shortId ? { m: shortId } : undefined), { replace: true });
 
-  const patchFilters = (patch: Partial<ScoutFilters>): void => setFilters(f => ({ ...f, ...patch }));
-  const learn = mode === 'learn';
-  const activeFilters = (filters.color !== 'both' ? 1 : 0) + (filters.query.trim() ? 1 : 0);
-  const onRemoved = (): void => {
-    pageNote.value = { text: `${profile.name} removed.`, path: '/scout' };
-    navigate(href('scout'), { replace: true });
+  const closeForm = (): void => {
+    setAdding(0);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.player-add')?.focus());
   };
-
   const placeholder = missing ? (
     <StateCard
       title="This mistake isn’t in their list."
@@ -132,19 +106,35 @@ function Report({ route, data }: { route: Route; data: ScoutData }): JSX.Element
         </button>
       }
     />
-  ) : (
+  ) : data ? (
     <ScoutStateCard
       state={state}
       analyzing={running}
       onAnalyze={() => void run(() => store.refresh(profile.id))}
       onClear={() => setFilters(NO_SCOUT_FILTERS)}
     />
-  );
+  ) : null;
 
-  const columnCards = (
+  const side = (
     <>
-      <TheirGamesCard profile={profile} games={games} />
-      <TheirFilters value={filters} onChange={patchFilters} />
+      <PageHead title="Scout">
+        <Segmented<Mode> label="Mode" hideLabel options={MODES} value={mode} onChange={setMode} />
+      </PageHead>
+      <SetupFold label="Player and filters">
+        {adding > 0 ? (
+          <ScoutForm onCancel={closeForm} focusRequest={adding} onAdded={() => setAdding(0)} />
+        ) : (
+          <PlayerCard profile={profile} games={games.length} now={now} onAdd={() => setAdding(n => n + 1)}>
+            {drillable ? (
+              <a class="btn block" href={href('train', undefined, { scout: profile.id, from: 'scout' })} onClick={unlockForSession}>
+                Prep drill
+              </a>
+            ) : null}
+          </PlayerCard>
+        )}
+        <ProgressCard profileId={profile.id} />
+        <TheirFilters value={filters} onChange={patch => setFilters(f => ({ ...f, ...patch }))} />
+      </SetupFold>
     </>
   );
   const lower =
@@ -156,34 +146,7 @@ function Report({ route, data }: { route: Route; data: ScoutData }): JSX.Element
     ) : null;
 
   return (
-    <div class="mistakes-page scout-report">
-      <a class="btn subtle sm scout-back" href={href('scout')}>
-        <span aria-hidden="true">←</span> All players
-      </a>
-      <header class="setup-head">
-        <div class="setup-title">
-          <h1>{profile.name}</h1>
-          <p class="page-sub">{reportSubtitle(profile.accounts, games.length, profile.lastSyncAt, now)}</p>
-        </div>
-        <div class="setup-actions">
-          <ModeTray mode={mode} onChange={setMode} />
-          {learn ? (
-            <FiltersToggle
-              narrow={narrow}
-              hidden={filtersHidden.hidden}
-              onToggle={filtersHidden.toggle}
-              onOpenSheet={() => setSheetOpen(true)}
-              active={activeFilters}
-            />
-          ) : null}
-          {drillable ? (
-            <a class="btn filled" href={href('train', undefined, { scout: profile.id, from: 'scout' })} onClick={unlockForSession}>
-              Prep drill <span aria-hidden="true">→</span>
-            </a>
-          ) : null}
-          <MoreMenu label={`More actions for ${profile.name}`} items={scoutMenuItems(profile, onRemoved)} />
-        </div>
-      </header>
+    <div class="scout-page">
       <MistakeWorkspace
         subject="scout"
         profileId={profile.id}
@@ -193,13 +156,13 @@ function Report({ route, data }: { route: Route; data: ScoutData }): JSX.Element
         onSelect={select}
         mode={mode}
         tab="active"
-        filters={learn && !narrow ? columnCards : null}
-        filtersHidden={filtersHidden.hidden}
+        side={side}
         ranking={{
           title: 'Their mistakes',
+          controls: <span class="muted small">{sortLabel('impact')}</span>,
           loading: state === 'working',
-          resetKey: `${filters.color}|${filters.query}`,
-          // No bucket select here: an empty list would be an empty card under the state card.
+          resetKey: `${profile.id}|${filters.color}|${filters.query}`,
+          // An empty list would be an empty card next to the state card.
           hidden: rows.length === 0 && state !== 'working',
         }}
         sort="impact"
@@ -209,11 +172,6 @@ function Report({ route, data }: { route: Route; data: ScoutData }): JSX.Element
         lower={lower}
         now={now}
       />
-      {narrow ? (
-        <GamesFiltersSheet open={sheetOpen} onClose={() => setSheetOpen(false)} shown={listed.length} hasGames={games.length > 0}>
-          {columnCards}
-        </GamesFiltersSheet>
-      ) : null}
     </div>
   );
 }
@@ -225,7 +183,7 @@ interface ScoutStateCardProps {
   onClear(): void;
 }
 
-/** The info column while their list is empty: one line and at most one button. */
+/** The card under the board while their list is empty: one line and at most one button. */
 function ScoutStateCard({ state, analyzing, onAnalyze, onClear }: ScoutStateCardProps): JSX.Element | null {
   switch (state) {
     case 'queued':

@@ -1,16 +1,12 @@
-// "Your games from this position (N)" under the workspace (OM "Recent encounters"): the
-// games that reached the position under the filters, newest first, with your score split between the
-// habit and other moves. The Scout report shows "Their games from this position".
+// "Games from this position (N)" under the info card (OM "Recent encounters"): the games that
+// reached the position under the filters, newest first, in a list that scrolls, with your score split
+// between the habit and other moves. Each row links to the game at the position.
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
 import { filterOccurrences } from '../../core/filters';
 import type { Mistake, Occurrence, StoredGame, ViewFilters } from '../../core/types';
 import { formatPercent, gameUrl, localDate, moveLabel, parseGameKey, plural, speedName } from '../components/format';
 import { GameLink } from '../components/GameLink';
 import { scoreSplit, type ScorePart } from '../components/leakView';
-
-/** Rows shown before "Show all N games". */
-export const GAMES_SHOWN = 6;
 
 const RESULT: Readonly<Record<Occurrence['o'], string>> = { win: 'Won', loss: 'Lost', draw: 'Draw', unknown: 'Result unknown' };
 
@@ -39,48 +35,48 @@ export interface GamesCardProps {
 }
 
 export function GamesCard({ scout, m, filters, games }: GamesCardProps): JSX.Element {
-  const [all, setAll] = useState(false);
   const visits = gameVisits(m, filters);
-  const shown = all ? visits : visits.slice(0, GAMES_SHOWN);
   const habit = moveLabel(m.fen, m.move);
   const split = scoreLine(scout ? 'Their' : 'Your', habit, scoreSplit(m, filters));
   return (
     <section class="card mistake-games" id="mistake-games" tabIndex={-1} aria-labelledby="mistake-games-title">
-      <div class="card-head">
-        <h2 id="mistake-games-title">
-          {scout ? 'Their games from this position' : 'Your games from this position'} ({visits.length})
-        </h2>
-        {split ? <p>{split}</p> : null}
+      <div class="card-title-row">
+        <h2 id="mistake-games-title">Games from this position ({visits.length})</h2>
+        <span class="muted small">Newest first</span>
       </div>
+      {split ? <p class="muted small">{split}</p> : null}
       {visits.length === 0 ? (
         <p class="muted small">No games match the filters.</p>
       ) : (
         <ul class="games-list">
-          {shown.map(o => {
+          {visits.map(o => {
             const game = games.get(o.g);
             const ref = game ?? parseGameKey(o.g);
             const isHabit = o.m === m.move;
+            const played = (
+              <>
+                {scout ? 'They played ' : 'You played '}
+                <span class={`move${isHabit ? (scout ? ' move-theirs' : ' move-habit') : ''}`}>{moveLabel(m.fen, o.m)}</span>
+              </>
+            );
             return (
               <li key={o.g}>
-                <span class="game-when">
+                <span>
                   {localDate(o.t)} · {speedName(o.s)}
-                  {game ? ` · vs ${game.opponent}` : ''} · <span class="game-result">{RESULT[o.o]}</span>
+                  {game ? ` · vs ${game.opponent}` : ''} · {RESULT[o.o]}
                 </span>
-                <span class="game-played">
-                  {scout ? 'They played ' : 'You played '}
-                  <span class={`move${isHabit ? (scout ? ' move-theirs' : ' move-habit') : ''}`}>{moveLabel(m.fen, o.m)}</span>
-                </span>
-                {ref && gameUrl(ref) ? <GameLink game={ref} ply={m.ply} color={m.color} /> : null}
+                {ref && gameUrl(ref) ? (
+                  <GameLink game={ref} ply={m.ply} color={m.color}>
+                    {played}
+                  </GameLink>
+                ) : (
+                  <span class="game-played">{played}</span>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-      {visits.length > GAMES_SHOWN ? (
-        <button type="button" class="btn subtle sm games-more" aria-expanded={all} onClick={() => setAll(x => !x)}>
-          {all ? 'Show fewer' : `Show all ${visits.length} games`}
-        </button>
-      ) : null}
     </section>
   );
 }

@@ -13,9 +13,8 @@ import {
   type ViewMistake,
 } from '../../core/types';
 import { colorName, formatCount, formatPercent, localDate, moveLabel, plural, relativeTime, shortLine } from '../components/format';
-import { groupByParent, habitLabel, lineText, punishmentOf, statusBadge, tabList, viewOfMistake, type LeakTab } from '../components/leakView';
+import { SEVERITY_WORD, groupByParent, habitLabel, lineText, punishmentOf, statusBadge, tabList, viewOfMistake, type LeakTab } from '../components/leakView';
 import type { NextTargetKind } from '../components/NextButton';
-import { SEVERITY_WORD } from '../components/SeverityPill';
 
 // ── Paging ──────────────────────────────────────────────────────────────
 
@@ -288,17 +287,6 @@ export function costText(m: Pick<Mistake, 'fen' | 'move' | 'bestMove' | 'playedL
 export const checkedTip = (m: Pick<Mistake, 'evalDepth' | 'engine' | 'updatedAt'>, now: number): string =>
   `Stockfish depth ${m.evalDepth} · checked ${relativeTime(m.updatedAt, now)} · ${m.engine}`;
 
-/**
- * The page subtitle: "37 recurring mistakes in 400 games · 2 filters"; just "400 games" before the
- * first analysis, and nothing without games (the info column says so).
- */
-export function mistakesSubtitle(count: number, games: number, activeFilters: number, analyzed = true): string {
-  if (games === 0) return '';
-  if (!analyzed) return plural(games, 'game');
-  const base = `${plural(count, 'recurring mistake')} in ${plural(games, 'game')}`;
-  return activeFilters > 0 ? `${base} · ${plural(activeFilters, 'filter')}` : base;
-}
-
 /** "7 of 9 games ↓": the info card's link to the games list. */
 export const gamesLinkText = (k: number, n: number): string => `${formatCount(k)} of ${plural(n, 'game')} ↓`;
 
@@ -415,26 +403,3 @@ export function presentSpeeds(games: readonly Pick<StoredGame, 'speed'>[]): Spee
 
 /** "More filters · 2 active": the active filters inside the disclosure (all but Color). */
 export const moreFiltersText = (active: number): string => (active > 0 ? `More filters · ${formatCount(active)} active` : 'More filters');
-
-/** Phone mode of the workspace: the Games and filters sheet and the ranking strip. */
-export const PHONE_QUERY = '(max-width: 800px)';
-
-export const FILTERS_HIDDEN_KEY = 'ca:filtersHidden';
-
-/** The Hide filters choice for this tab (sessionStorage; false when storage is unavailable). */
-export function readFiltersHidden(storage: Pick<Storage, 'getItem'> | undefined): boolean {
-  try {
-    return storage?.getItem(FILTERS_HIDDEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function writeFiltersHidden(storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined, hidden: boolean): void {
-  try {
-    if (hidden) storage?.setItem(FILTERS_HIDDEN_KEY, '1');
-    else storage?.removeItem(FILTERS_HIDDEN_KEY);
-  } catch {
-    // Storage disabled: the choice lasts until the page is left.
-  }
-}

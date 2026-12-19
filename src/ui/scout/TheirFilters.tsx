@@ -1,5 +1,5 @@
-// The report's Filters card: "They play" and the search. Local to the report (never the
-// global Mistakes filters); the list is always sorted by impact.
+// Scout's Filters card: the search and "They play". Local to the player (never the global
+// Mistakes filters); the list is always sorted by impact.
 import type { JSX } from 'preact';
 import type { ViewFilters } from '../../core/types';
 import { Segmented } from '../components/forms';
@@ -17,13 +17,13 @@ export function TheirFilters({ value, onChange }: TheirFiltersProps): JSX.Elemen
       <div class="card-title-row">
         <h2 id="their-filters-title">Filters</h2>
         {isFiltered(value) ? (
-          <button type="button" class="link small" aria-label="Clear the filters" onClick={() => onChange({ color: 'both', query: '' })}>
+          <button type="button" class="link small" onClick={() => onChange({ color: 'both', query: '' })}>
             Clear
           </button>
         ) : null}
       </div>
-      <Segmented<ViewFilters['color']> label="They play" options={COLOR_OPTIONS} value={value.color} onChange={color => onChange({ color })} />
       <SearchBox query={value.query} label="Search move or opening" onSearch={query => onChange({ query })} />
+      <Segmented<ViewFilters['color']> label="They play" full options={COLOR_OPTIONS} value={value.color} onChange={color => onChange({ color })} />
     </section>
   );
 }

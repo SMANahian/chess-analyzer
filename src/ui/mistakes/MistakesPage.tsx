@@ -1,48 +1,27 @@
-// Mistakes (`#/leaks`, `#/leaks/<shortId>`): your recurring mistakes in the OpenMoves
-// "Review mistakes" workspace. The URL holds the selection (replace navigation) and the bucket
-// (`?tab=`); `?opening=&color=` set the filters and `?games=` brings Your games into view, then go.
+// Mistakes (`#/leaks`, `#/leaks/<shortId>`): your recurring mistakes on the board page, as OpenMoves'
+// Review mistakes. The URL holds the selection (replace navigation) and the list (`?tab=`);
+// `?opening=&color=` set the filters and `?games=` brings Your games into view, then go.
 import '../styles/mistakes.css';
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { Profile } from '../../core/types';
+import type { Profile, ViewFilters } from '../../core/types';
 import * as store from '../../state/store';
-import { Choice } from '../components/forms';
-import { useAction, useMediaQuery, useNow } from '../components/hooks';
-import {
-  LEAK_TABS,
-  clearedFilters,
-  filterChipList,
-  monthsOfSince,
-  parseLeakTab,
-  sinceForMonths,
-  sinceNeedsReanchor,
-  tabList,
-  type LeakTab,
-} from '../components/leakView';
+import { AnalysisSettings } from '../components/AnalysisSettings';
+import { PageHead, SetupFold } from '../components/BoardPage';
+import { Segmented } from '../components/forms';
+import { useAction, useNow } from '../components/hooks';
+import { clearedFilters, filterChipList, monthsOfSince, parseLeakTab, sinceForMonths, sinceNeedsReanchor, tabList, type LeakTab } from '../components/leakView';
 import { href, navigate, type PageProps, type Route } from '../router';
 import { FiltersPanel } from './FiltersPanel';
 import { GamesCard } from './GamesCard';
-import { GamesFiltersSheet } from './GamesFiltersSheet';
-import { FiltersToggle, ModeTray, useFiltersHidden } from './HeadControls';
-import {
-  EMPTY_BUCKET,
-  bucketOption,
-  countsOf,
-  jobState,
-  listState,
-  mistakesSubtitle,
-  PHONE_QUERY,
-  presentSpeeds,
-  rankRows,
-  type ListState,
-} from './mistakesView';
+import { BUCKET_LABEL, EMPTY_BUCKET, SORT_OPTION_LABEL, countsOf, jobState, listState, presentSpeeds, rankRows, sortLabel, type ListState } from './mistakesView';
 import { StateCard } from './StateCard';
-import { MistakeWorkspace, type Mode } from './Workspace';
-import { YourGamesCard, type GamesRequest } from './YourGamesCard';
+import { MistakeWorkspace, MODES, type Mode } from './Workspace';
+import { YourGames, useGamesRequest, type GamesRequest } from './YourGamesCard';
 
 export default function MistakesPage({ route }: PageProps): JSX.Element | null {
   const self = store.selfProfile.value;
-  // Without an own profile the shell shows "Connect your games first" instead of this page.
+  // Without an own profile the shell shows "No games yet" instead of this page.
   return self ? <Mistakes route={route} self={self} /> : null;
 }
 
@@ -74,34 +53,42 @@ function useQueryRequests(route: Route, onGames: (kind: GamesRequest['kind']) =>
   }, [opening, color, games]);
 }
 
+const SORTS = Object.keys(SORT_OPTION_LABEL) as ViewFilters['sort'][];
+
+/** The list's order, right of its title. */
+function SortSelect({ sort }: { sort: ViewFilters['sort'] }): JSX.Element {
+  return (
+    <select class="sort-select" aria-label="Sort" value={sort} onChange={e => store.setFilters({ sort: e.currentTarget.value as ViewFilters['sort'] })}>
+      {SORTS.map(s => (
+        <option key={s} value={s}>
+          {sortLabel(s)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function Mistakes({ route, self }: PageProps & { self: Profile }): JSX.Element {
   const now = useNow(60_000);
-  const narrow = useMediaQuery(PHONE_QUERY);
   const tab = parseLeakTab(route.query.tab);
   const [mode, setMode] = useState<Mode>('learn');
-  const filtersHidden = useFiltersHidden();
   const [request, setRequest] = useState<GamesRequest | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [run, running] = useAction();
 
   const askGames = (kind: GamesRequest['kind']): void => {
     setMode('learn');
     setRequest(r => ({ kind, n: (r?.n ?? 0) + 1 }));
-    if (narrow) setSheetOpen(true);
-    else filtersHidden.reveal();
   };
   useQueryRequests(route, askGames);
   useRollingSince(now);
-  useEffect(() => {
-    if (!narrow) setSheetOpen(false);
-  }, [narrow]);
+  useGamesRequest(request);
 
   const all = store.mistakes.value;
   const visible = store.visibleMistakes.value;
   const games = store.games.value;
   const f = store.filters.value;
   const present = useMemo(() => presentSpeeds(games), [games]);
-  const chips = filterChipList(f, present, now);
+  const filtered = filterChipList(f, present, now).length > 0 || f.query.trim() !== '';
   const rows = useMemo(() => rankRows(tab, visible, all, now), [tab, visible, all, now]);
   const gamesById = useMemo(() => new Map(games.map(g => [g.key, g])), [games]);
   const job = jobState(store.syncProgress.value, store.analysisProgress.value, self.id, 'your');
@@ -111,7 +98,7 @@ function Mistakes({ route, self }: PageProps & { self: Profile }): JSX.Element {
     games: games.length,
     analyzed: self.lastAnalysisAt !== undefined,
     working: job.working,
-    filtered: chips.length > 0 || f.query.trim() !== '',
+    filtered,
   });
 
   const byId = route.id !== undefined ? store.getMistakeByShortId(route.id) : undefined;
@@ -122,22 +109,12 @@ function Mistakes({ route, self }: PageProps & { self: Profile }): JSX.Element {
 
   const tabQuery = (t: LeakTab): Record<string, string> | undefined => (t === 'active' ? undefined : { tab: t });
   const select = (shortId: string | null): void => navigate(href('leaks', shortId ?? undefined, tabQuery(tab)), { replace: true });
-  const hidden = filtersHidden.hidden;
-
   const bucketCounts: Record<LeakTab, number> = {
     active: visible.length,
     mastered: tabList(all, 'mastered', now).length,
     ignored: tabList(all, 'ignored', now).length,
     snoozed: tabList(all, 'snoozed', now).length,
   };
-  const showSelect = (
-    <Choice<LeakTab>
-      label="Show"
-      value={tab}
-      options={LEAK_TABS.map(t => ({ value: t, label: bucketOption(t, bucketCounts[t]) }))}
-      onChange={t => navigate(href('leaks', undefined, tabQuery(t)), { replace: true })}
-    />
-  );
 
   const analyzeMine = (): void => void run(() => (self.accounts.length > 0 ? store.refresh() : store.analyze()));
   const clearFilters = (): void => store.setFilters({ ...clearedFilters(f), query: '' });
@@ -161,45 +138,22 @@ function Mistakes({ route, self }: PageProps & { self: Profile }): JSX.Element {
     />
   );
 
-  const learn = mode === 'learn';
-  const subtitle = mistakesSubtitle(visible.length, games.length, chips.length, self.lastAnalysisAt !== undefined);
-  const filtersCards = (
+  const side = (
     <>
-      <YourGamesCard request={narrow ? null : request} />
-      <FiltersPanel now={now} />
+      <PageHead title="Mistakes">
+        <Segmented<Mode> label="Mode" hideLabel options={MODES} value={mode} onChange={setMode} />
+      </PageHead>
+      <SetupFold label="Games and filters" openRequest={request?.n ?? 0}>
+        <YourGames />
+        <FiltersPanel now={now} tab={tab} counts={bucketCounts} onTab={t => navigate(href('leaks', undefined, tabQuery(t)), { replace: true })} />
+        <AnalysisSettings openRequest={request?.kind === 'settings' ? request.n : 0} />
+      </SetupFold>
     </>
   );
   const lower = selected && games.length > 0 ? <GamesCard scout={false} m={selected} filters={f} games={gamesById} /> : null;
 
   return (
     <div class="mistakes-page">
-      <header class="setup-head">
-        <div class="setup-title">
-          <h1>Recurring mistakes</h1>
-          {subtitle ? <p class="page-sub">{subtitle}</p> : null}
-        </div>
-        <div class="setup-actions">
-          <ModeTray
-            mode={mode}
-            onChange={m => {
-              setMode(m);
-              setRequest(null);
-            }}
-          />
-          {learn ? (
-            <FiltersToggle
-              narrow={narrow}
-              hidden={hidden}
-              onToggle={filtersHidden.toggle}
-              onOpenSheet={() => {
-                setRequest(null);
-                setSheetOpen(true);
-              }}
-              active={chips.length}
-            />
-          ) : null}
-        </div>
-      </header>
       <MistakeWorkspace
         subject="self"
         profileId={self.id}
@@ -209,12 +163,11 @@ function Mistakes({ route, self }: PageProps & { self: Profile }): JSX.Element {
         onSelect={select}
         mode={mode}
         tab={tab}
-        filters={learn && !narrow ? filtersCards : null}
-        filtersHidden={hidden}
+        side={side}
         ranking={{
-          title: 'Your mistakes',
-          controls: showSelect,
-          empty: state === 'empty-bucket' && tab !== 'active' ? <p>{EMPTY_BUCKET[tab]}</p> : undefined,
+          title: tab === 'active' ? 'Your mistakes' : BUCKET_LABEL[tab],
+          controls: <SortSelect sort={f.sort} />,
+          empty: state === 'empty-bucket' && tab !== 'active' ? <p class="muted">{EMPTY_BUCKET[tab]}</p> : undefined,
           loading: state === 'working',
           resetKey: `${tab}|${JSON.stringify(f)}`,
           hidden: all.length === 0 && state !== 'working',
@@ -226,20 +179,6 @@ function Mistakes({ route, self }: PageProps & { self: Profile }): JSX.Element {
         lower={lower}
         now={now}
       />
-      {narrow ? (
-        <GamesFiltersSheet
-          open={sheetOpen}
-          onClose={() => {
-            setSheetOpen(false);
-            setRequest(null);
-          }}
-          shown={visible.length}
-          hasGames={games.length > 0}
-        >
-          <YourGamesCard request={request} />
-          <FiltersPanel now={now} />
-        </GamesFiltersSheet>
-      ) : null}
     </div>
   );
 }
@@ -254,8 +193,8 @@ interface ListStateCardProps {
 }
 
 /**
- * The info column while the list is empty: one line and one button. A running job speaks
- * over the board and in the ranking instead, and an empty bucket in the ranking.
+ * The card under the board while the list is empty: one line and one button. A running job speaks
+ * over the board and in the list instead, and an empty list in the list.
  */
 function ListStateCard({ state, onOpenGames, onSettings, onAnalyze, analyzing, onClear }: ListStateCardProps): JSX.Element | null {
   switch (state) {
@@ -265,7 +204,7 @@ function ListStateCard({ state, onOpenGames, onSettings, onAnalyze, analyzing, o
           title="No games yet."
           actions={
             <button type="button" class="btn filled" onClick={onOpenGames}>
-              Open Your games
+              Add your games
             </button>
           }
         />
@@ -287,7 +226,7 @@ function ListStateCard({ state, onOpenGames, onSettings, onAnalyze, analyzing, o
           title="No recurring mistakes found."
           actions={
             <button type="button" class="btn" onClick={onSettings}>
-              Analysis settings
+              Advanced settings
             </button>
           }
         />

@@ -133,6 +133,14 @@ a {
   box-shadow: var(--shadow);
   padding: 1rem 1.1rem;
 }
+/* A card's heading with what belongs beside it (a count, ⋯, a link). */
+.card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+}
 /* One heading for every card, and a larger one for what the board asks. */
 .card h2,
 .card > summary {

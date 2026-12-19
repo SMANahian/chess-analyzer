@@ -1,7 +1,8 @@
-// The Mistakes workspace (OM src/practice/DepartureBoard.tsx, GameQuiz.tsx): the filters
-// column, then Prev / "Mistake N of M" / Next, the board, the info card (or the Quiz card) and the
-// ranking, with the lower cards under them. Shared by your mistakes and a scouted player's report
-// (`subject`). The page owns the data, the selection (the URL) and the mode.
+// The Mistakes workspace (OM src/practice/DepartureBoard.tsx, GameQuiz.tsx) on the board page: the
+// page's column on the left; the board, the moves under it, Prev / "Mistake N of M" / Next and the
+// info card (or the Quiz card) in the middle, with the games under them; the list on the right. Shared
+// by your mistakes and a scouted player's report (`subject`). The page owns the data, the selection
+// (the URL) and the mode.
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { sanOf } from '../../core/chess';
@@ -10,11 +11,12 @@ import * as store from '../../state/store';
 import type { BoardController, BoardMark } from '../components/Board';
 import { isShortcut } from '../components/gestures';
 import { shortcutsOn } from '../components/keyboard';
+import { BoardPage } from '../components/BoardPage';
+import type { SegmentedOption } from '../components/forms';
 import { changeStatus, type StatusAction } from '../components/leakActions';
 import { tabOf, type LeakTab } from '../components/leakView';
 import { useLineCursor } from '../components/LineView';
 import { nextTargetKind } from '../components/NextButton';
-import { JobSurfaceShown } from '../components/notices';
 import { useBoardSound } from '../sound';
 import { BoardColumn } from './BoardColumn';
 import { boardModelOf, type BoardModel, type Subject } from './boardModel';
@@ -27,6 +29,12 @@ import { StateCard } from './StateCard';
 
 export type Mode = 'learn' | 'quiz';
 
+/** The page's mode switch (Learn | Quiz), at the top of its left column. */
+export const MODES: readonly SegmentedOption<Mode>[] = [
+  { value: 'learn', label: 'Learn' },
+  { value: 'quiz', label: 'Quiz' },
+];
+
 /** How long a move that isn't one of the lines stays on the Learn board (red) before it goes back. */
 export const LEARN_FLASH_MS = 600;
 /** A quiz answer still being checked after this long says so ("Checking 6…g5 with Stockfish…"). */
@@ -34,7 +42,7 @@ const SLOW_CHECK_MS = 300;
 
 export interface RankingSlot {
   title: string;
-  /** Under the title (the Show select). */
+  /** Right of the title (the sort order). */
   controls?: ComponentChildren;
   /** What the card says without rows (an empty bucket); the states otherwise speak in the info column. */
   empty?: ComponentChildren;
@@ -60,10 +68,8 @@ export interface MistakeWorkspaceProps {
   mode: Mode;
   /** The bucket the rows come from ('active' for a scouted player). */
   tab: LeakTab;
-  /** The filters column's cards; null: no column (Quiz, phones). */
-  filters: ComponentChildren | null;
-  /** Hide filters: the column stays in the page (aria-controls) but hidden, and the board grid widens. */
-  filtersHidden?: boolean;
+  /** The column left of the board: the page's title, the mode switch and its setup. */
+  side: ComponentChildren;
   ranking: RankingSlot;
   sort: ViewFilters['sort'];
   analyzing: boolean;
@@ -71,7 +77,7 @@ export interface MistakeWorkspaceProps {
   boardStatus?: string | null;
   /** In place of the info card while no mistake is shown (states). */
   placeholder?: ComponentChildren;
-  /** The cards under the workspace (Learn only). */
+  /** Under the info card (Learn only): the games from the position. */
   lower?: ComponentChildren;
   now: number;
 }
@@ -79,8 +85,7 @@ export interface MistakeWorkspaceProps {
 type Keyed<T> = { key: string; value: T };
 
 export function MistakeWorkspace(props: MistakeWorkspaceProps): JSX.Element {
-  const { subject, profileId, rows, selected, counts, onSelect, mode, tab, filters, filtersHidden = false, ranking, sort, analyzing, boardStatus, placeholder, lower, now } =
-    props;
+  const { subject, profileId, rows, selected, counts, onSelect, mode, tab, side, ranking, sort, analyzing, boardStatus, placeholder, lower, now } = props;
   const quiz = mode === 'quiz';
   const sound = useBoardSound();
   const controller = useRef<BoardController | null>(null);
@@ -241,7 +246,7 @@ export function MistakeWorkspace(props: MistakeWorkspaceProps): JSX.Element {
 
   // Scout: Quiz asks only mistakes with a computed punishment (as prep drills do).
   const askable = !quiz || subject === 'self' || !!selected?.refutation;
-  const side = (() => {
+  const card = (() => {
     if (!selected || !model) return placeholder ?? null;
     if (!askable) return <StateCard title="No punishments yet." />;
     if (quiz) {
@@ -284,42 +289,30 @@ export function MistakeWorkspace(props: MistakeWorkspaceProps): JSX.Element {
   // a change of this prop would put the position back before the answer's mark is seen).
   const interactive = quiz ? !!model && askable : playable;
   return (
-    <div
-      class="review-workspace"
-      data-filters={filters && !filtersHidden ? '' : undefined}
-      data-mode={mode}
-      data-subject={subject}
-      data-short-id={selected?.shortId}
-    >
-      {filters ? (
-        <aside
-          id="review-filters"
-          class="review-filters"
-          aria-label={subject === 'self' ? 'Your games and filters' : 'Their games and filters'}
-          hidden={filtersHidden}
-          tabIndex={-1}
-        >
-          {/* Hidden, its job card shows nothing: the notice it would stand for stays a toast. */}
-          <JobSurfaceShown.Provider value={!filtersHidden}>{filters}</JobSurfaceShown.Provider>
-        </aside>
-      ) : null}
-      <div class="review-main">
-        <div class="mistake-board-grid">
-          <PositionNav index={index} total={list.length} onPrev={() => go(-1)} onNext={() => go(1)} positionKey={key} />
-          <BoardColumn
-            model={model}
-            cursor={model ? cursor : null}
-            mode={mode}
-            flipped={flipped}
-            onFlip={() => setFlipped(f => !f)}
-            interactive={interactive}
-            onMove={uci => (quiz ? void onQuizMove(uci, false) : onLearnMove(uci, false))}
-            mark={mark}
-            controller={controller}
-            status={boardStatus}
-          />
-          <div class="mistake-side">{side}</div>
-          {quiz || ranking.hidden ? null : (
+    <div class="review-workspace" data-mode={mode} data-subject={subject} data-short-id={selected?.shortId}>
+      <BoardPage
+        sticky={false}
+        side={side}
+        board={
+          <>
+            <BoardColumn
+              model={model}
+              cursor={model ? cursor : null}
+              mode={mode}
+              flipped={flipped}
+              interactive={interactive}
+              onMove={uci => (quiz ? void onQuizMove(uci, false) : onLearnMove(uci, false))}
+              mark={mark}
+              controller={controller}
+              status={boardStatus}
+            />
+            <PositionNav index={index} total={list.length} onPrev={() => go(-1)} onNext={() => go(1)} positionKey={key} />
+            {card}
+          </>
+        }
+        below={quiz ? null : lower}
+        panel={
+          ranking.hidden ? null : (
             <RankingList
               title={ranking.title}
               rows={rows}
@@ -327,16 +320,14 @@ export function MistakeWorkspace(props: MistakeWorkspaceProps): JSX.Element {
               selectedId={selected?.id ?? null}
               onSelect={onSelect}
               sort={sort}
-              analyzing={analyzing}
               controls={ranking.controls}
               empty={ranking.empty}
               loading={ranking.loading}
               resetKey={ranking.resetKey}
             />
-          )}
-        </div>
-        {quiz ? null : lower}
-      </div>
+          )
+        }
+      />
     </div>
   );
 }

@@ -22,7 +22,6 @@ import {
   monthsOfSince,
   openingFamily,
   openingOptions,
-  outcomeBadge,
   parseLeakTab,
   scoreSplit,
   scoutBoardLabel,
@@ -160,13 +159,6 @@ describe('copy', () => {
         expect(statusBadge(mistake({ snoozedUntil: at + 30 * DAY }), 'snoozed').text).toBe('Until 2027-01-17');
       });
     }
-  });
-  it('badges the last real-game outcome', () => {
-    expect(outcomeBadge(mistake())).toEqual({ tone: 'warn', text: 'Still playing it' });
-    expect(outcomeBadge(mistake({ lastOutcome: 'fixed', fixedStreak: 1 }))?.text).toBe('Fixed last game');
-    expect(outcomeBadge(mistake({ lastOutcome: 'fixed', fixedStreak: 3 }))?.text).toBe('Fixed last 3 games');
-    expect(outcomeBadge(mistake({ lastOutcome: 'other-bad' }))).toEqual({ tone: 'neutral', text: 'Not fixed' });
-    expect(outcomeBadge(mistake({ lastOutcome: 'unknown' }))).toBeNull();
   });
   it('links to the Lichess analysis board with underscores, from Black when asked', () => {
     expect(lichessAnalysisUrl('8/8/8/8/8/8/8/K6k w - - 0 1')).toBe('https://lichess.org/analysis/8/8/8/8/8/8/8/K6k_w_-_-_0_1');

@@ -83,13 +83,6 @@
   color: var(--danger);
 }
 
-/* ---- links to a game ---------------------------------------------------------------- */
-.game-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
 /* ---- progress ----------------------------------------------------------------------- */
 .progress {
   position: relative;
@@ -339,15 +332,10 @@ dialog h2 {
 }
 
 /* ---- analysis settings -------------------------------------------------------------- */
-.analysis-settings-body,
-.settings-advanced-body {
+.analysis-settings-body {
   display: grid;
   gap: 0.75rem;
   padding: 0.25rem 0 0.5rem;
-}
-.settings-advanced > summary {
-  padding: 0.3rem 0;
-  font-size: 0.93rem;
 }
 .reanalyze {
   display: flex;

@@ -932,16 +932,22 @@ describe('PGN import', () => {
     expect(store.games.value.filter(g => g.platform !== 'lichess' || g.sourceId === 'Xk3jP9qa')).toHaveLength(4);
   });
 
-  it('refuses to import into the example report, which must not mix with real games', async () => {
+  it('your own file replaces the example report (they never mix); the example itself takes no games', async () => {
     const example = await repo.createProfile({ name: 'Demo Player', kind: 'self', accounts: [], aliases: [], demo: true }, NOW);
     await store.init();
     expect(store.selfProfile.value).toMatchObject({ id: example.id, demo: true });
     const refused = new Error('The example report can’t take your games.');
-    await expect(store.importPgn(new Blob([fixture('games.pgn')]), { aliases: ['SMA-Nahian'] })).rejects.toThrow(refused);
     await expect(store.importPgn(new Blob([fixture('games.pgn')]), { profileId: example.id })).rejects.toThrow(refused);
     expect(await repo.getGames(example.id)).toEqual([]);
     expect(await repo.getProfile(example.id)).toEqual(example);
     expect(store.syncProgress.value).toBeNull();
+
+    await store.importPgn(new Blob([fixture('games.pgn')]), { aliases: ['SMA-Nahian'] });
+    await store.__jobsIdle();
+    expect(await repo.getProfile(example.id)).toBeFalsy();
+    expect(store.selfProfile.value?.id).not.toBe(example.id);
+    expect(store.selfProfile.value?.demo).toBeFalsy();
+    expect(store.games.value.length).toBeGreaterThan(0);
   });
 });
 

@@ -2,9 +2,7 @@
 import type { JSX } from 'preact';
 import type { Mistake, Severity } from '../../core/types';
 import { badgeClass, type BadgeTone } from './Badge';
-
-export const SEVERITY_GLYPH: Readonly<Record<Severity, string>> = { inaccuracy: '?!', mistake: '?', blunder: '??' };
-export const SEVERITY_WORD: Readonly<Record<Severity, string>> = { inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' };
+import { SEVERITY_GLYPH, SEVERITY_WORD } from './leakView';
 
 const SEVERITY_TONE: Readonly<Record<Severity, BadgeTone>> = { blunder: 'danger', mistake: 'due', inaccuracy: 'neutral' };
 

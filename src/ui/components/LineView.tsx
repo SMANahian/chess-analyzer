@@ -11,14 +11,16 @@ export interface LineViewProps {
   /** Index of the move whose position the board shows (none when undefined). */
   current?: number;
   onSelect?(index: number): void;
-  /** Colour of the first move: the best move (green) or the habit (blue). */
+  /** Colour of the lead move: the best move (green) or the habit (red). */
   lead?: 'best' | 'habit';
+  /** Index of the lead move (default 0: the first). */
+  leadAt?: number;
   /** Accessible name of the list, e.g. "Best line". */
   label: string;
   maxPlies?: number;
 }
 
-export function LineView({ startFen, ucis, current, onSelect, lead, label, maxPlies = 12 }: LineViewProps): JSX.Element {
+export function LineView({ startFen, ucis, current, onSelect, lead, leadAt = 0, label, maxPlies = 12 }: LineViewProps): JSX.Element {
   const moves = useMemo(() => lineMoves(startFen, ucis.slice(0, maxPlies)), [startFen, ucis, maxPlies]);
   if (moves.length === 0) return <p class="line line-empty muted small">No moves to show.</p>;
   return (
@@ -28,7 +30,7 @@ export function LineView({ startFen, ucis, current, onSelect, lead, label, maxPl
           {m.prefix ? <span class="line-no">{m.prefix}</span> : null}
           <button
             type="button"
-            class={`line-move${m.index === 0 && lead ? ` move-${lead}` : ''}`}
+            class={`line-move${m.index === leadAt && lead ? ` move-${lead}` : ''}`}
             aria-current={m.index === current ? 'step' : undefined}
             aria-label={`${m.prefix}${m.san}: show this position`}
             onClick={() => onSelect?.(m.index)}
