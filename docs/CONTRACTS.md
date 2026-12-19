@@ -39,7 +39,6 @@ export interface Settings {
   newPerDay: number;          // new positions per day, 0–20, default 5
   replayPlies: number;        // kept for backups and the migration below; the UI no longer reads it
   autoSync: boolean;          // sync on open when the last sync is older than 6 h, default true
-  theme: 'system' | 'light' | 'dark';   // default 'system'
   newStart: StartMode;        // how a new position starts, default 'replay3'
   reviewStart: StartMode;     // how a review starts, default 'replay3'
   playbackSpeed: number;      // one of PLAYBACK_SPEEDS, default 1
@@ -773,10 +772,7 @@ storage is not an error).
 | Key | Storage | Owner | Holds |
 |---|---|---|---|
 | `ca:filters` | localStorage | `state/store.ts` | the view filters (JSON) |
-| `ca:theme` | localStorage | `ui/theme.ts` | the theme preference, read by `index.html` before the first paint |
-| `ca:visits` | localStorage | `ui/components/visits.ts` | start of the previous and the current visit (JSON, for "Since last visit" in the Practice overview) |
 | `ca:shortcuts` | localStorage | `ui/components/keyboard.ts` | `off` when single-key shortcuts are turned off |
-| `ca:filtersHidden` | sessionStorage | the Mistakes workspace (`src/ui`) | whether the filters column is hidden, per browser tab |
 | `ca:lichessCooldownUntil` | localStorage | `sources/http.ts` | ms until which no Lichess request is made (shared by every tab) |
 
 `clearData()` removes every `ca:` key from both storages, including keys not listed here, and keeps only
@@ -793,7 +789,7 @@ name used only for the redirect.
 
 | Hash | Tab | Renders |
 |---|---|---|
-| `#/` | Practice | No own profile: **Connect**. Own profile, including the example: **Practice overview**, with the first-run state while the first job runs. |
+| `#/` | Practice | No own profile: **Connect**. Own profile, including the example: **Practice**, the board page: the first question of a mixed session (or why there is none), Progress, Practice settings and ▸ Your games; the job card while a job runs. |
 | `#/?settings=1` | Practice | No profile: Connect with ▸ Analysis settings open. With a profile: redirects to `#/leaks?games=settings`. The param is stripped (replace). |
 | `#/?deleted=1` | Practice | Connect with the status line "All Chess Analyzer data was deleted from this browser." The param is stripped. |
 | `#/?lichess=A&chesscom=B` (also `./?lichess=` before the hash) | Practice | Deep link, handled by `store.init()`. |
@@ -804,17 +800,17 @@ name used only for the redirect.
 | `#/train?scout=<profileId>` | Scout | Prep drill: their mistakes that have a punishment. |
 | `#/train?scout=<profileId>&leak=<shortId>` | Scout | One prep position (built from `store.loadScout`). |
 | any `train` URL + `&start=warmup\|watch\|replay1\|replay3\|direct` | — | Start mode for the first card (also used by tests). |
-| any `train` URL + `&from=home\|leaks\|scout` | — | Where Finish and End session go (default `home`). `leaks` goes to `#/leaks/<shortId>` (or `#/leaks`). `scout` goes to `#/scout/<profileId>`, with `?m=<shortId>` for one prep position. |
+| any `train` URL + `&from=home\|leaks\|scout` | — | Where Finish goes (default `home`). `leaks` goes to `#/leaks/<shortId>` (or `#/leaks`). `scout` goes to `#/scout/<profileId>`, with `?m=<shortId>` for one prep position. |
 | `#/leaks` | Mistakes | Workspace with the first visible mistake selected. Keeps `?tab=active\|mastered\|ignored\|snoozed` and `?opening=&color=`: the store sets the filters, then the params are stripped. |
-| `#/leaks?games=1\|settings\|pgn` | Mistakes | Opens Your games and stores nothing. On desktop it shows the filters column and scrolls to the card; on phones it opens the sheet at the card. `settings` also opens ▸ Analysis settings; `pgn` focuses **Upload a PGN file**. The param is stripped (replace). |
+| `#/leaks?games=1\|settings\|pgn` | Mistakes | Brings Your games (left column; on phones ▸ Games and filters opens) into view and focuses it, and stores nothing. `settings` opens ▸ Analysis settings instead; `pgn` focuses **Upload PGN**. The param is stripped (replace). |
 | `#/leaks/<shortId>` | Mistakes | Workspace with that mistake selected. An unknown id shows the info card "This mistake isn’t in your list." |
 | `#/openings?side=white\|black&moves=e2e4,c7c5` | Openings | Explorer (navigation uses replace). |
 | `#/scout` | Scout | Players, and the "+ Scout a player" form. |
 | `#/scout/<profileId>?m=<shortId>` | Scout | Report workspace; `m` selects a mistake. |
 | `#/data` | — | Your data. |
 | `#/settings` | — | A `useEffect` redirects (replace) to `#/leaks?games=settings` with an own profile, or to `#/?settings=1` without one. It renders nothing in the meantime and never navigates during render. |
-| `#/about` | — | Help. |
+| `#/about` | — | Redirects (replace) to `#/` (the old Help page). |
 | anything else | — | "Page not found". |
 
-`leaks`, `openings` and `train` (except `?scout=`) need an own profile. Without one they show "Connect your
-games first" with **Get started**, which goes to `#/`. Scout and `#/train?scout=` never need an own profile.
+`leaks`, `openings` and `train` (except `?scout=`) need an own profile. Without one they show "No games yet"
+with **Go to Practice**, which goes to `#/`. Scout and `#/train?scout=` never need an own profile.

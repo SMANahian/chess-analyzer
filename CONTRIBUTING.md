@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports are most useful with the diagnostics attached: **Help › I found a bug › Copy diagnostics**.
+Bug reports are most useful with the diagnostics attached: **Your data › Report a problem › Copy diagnostics**.
 They hold your settings and the app’s state, but no games.
 
 ## Setup
@@ -9,7 +9,7 @@ Node.js 22.12 or newer.
 
 ```sh
 npm install        # also builds public/data/openings.json
-npm run dev        # http://localhost:5173; #/dev is the component gallery (development only)
+npm run dev        # http://localhost:5173
 ```
 
 ## Checks
@@ -53,18 +53,20 @@ caller. The algorithms are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### The UI
 
-- **Shell:** `src/ui/app.tsx` renders the header with the tool tabs (the session topbar during
-  practice), banners, the footer, toasts, dialogs, the boot and error screens, and the page for the
-  route. `src/ui/router.ts` parses the hash (`#/leaks/<id>?…`).
-- **Pages:** one folder per page in `src/ui/`: `practice/`, `mistakes/`, `openings/`, `scout/`, `data/`,
-  `help/`. The page module default-exports a component taking `PageProps` and imports its stylesheet,
-  `src/ui/styles/<page>.css` (the trainer adds `trainer.css`; Scout reuses `mistakes.css`). A page never
-  styles another page’s classes. Logic goes into small pure helpers with unit tests (`practiceView.ts`,
-  `mistakesView.ts`, …).
+- **Shell:** `src/ui/app.tsx` renders the header (brand, tool tabs, Your data, and the page’s Sound
+  button), the footer, toasts, dialogs, the boot and error screens, and the page for the route.
+  `src/ui/router.ts` parses the hash (`#/leaks/<id>?…`).
+- **Pages:** one folder per page in `src/ui/`: `practice/`, `mistakes/`, `openings/`, `scout/`, `data/`.
+  The page module default-exports a component taking `PageProps` and imports its stylesheet,
+  `src/ui/styles/<page>.css` (Scout reuses `mistakes.css`). A page never styles another page’s classes.
+  Practice, Mistakes, Scout and Openings share one board layout (`components/BoardPage.tsx`): settings
+  on the left, the board in the middle, the panel on the right. Logic goes into small pure helpers with
+  unit tests (`practiceView.ts`, `mistakesView.ts`, …).
 - **Shared:** components and helpers in `src/ui/components/` (its [README.md](src/ui/components/README.md)
-  lists every module and the shell slots). The global styles (`tokens.css`, `base.css`, `layout.css`,
-  `components.css`, `board.css`) are imported once by `src/main.tsx`; colors and sizes come from the
-  tokens, which also define the dark theme.
+  lists every module, the shell slots and the rules for controls and text). The global styles
+  (`tokens.css`, `base.css`, `controls.css`, `layout.css`, `components.css`, `board.css`) are imported
+  once by `src/main.tsx`; colors and sizes come from the tokens, which follow the system’s light or dark
+  setting.
 - Pages read the store’s signals and call its actions. Actions may reject: call them through
   `runAction` or `useAction` (`components/hooks.ts`).
 
@@ -99,9 +101,9 @@ caller. The algorithms are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   Dexie `version()` with an upgrade, never by editing a released one.
 - **TypeScript** is strict. Avoid `any`; where it is unavoidable, add a comment explaining why. Prefer
   small, focused functions, and comment only the non-obvious reasons.
-- **UI text:** short and plain: a heading, the controls and the data, no explanatory sentences
-  (explanations go in Help). US English, sentence case, curly apostrophes, no exclamation marks; say
-  “mistake” and “position”.
+- **UI text:** short and plain: a heading, the controls and the data. At most one short sentence under a
+  heading; a fact someone may want goes in a `Tip` (ⓘ). One name per thing, the same on every page.
+  US English, sentence case, curly apostrophes, no exclamation marks; say “mistake” and “position”.
 - **Board UI:** `@lichess-org/chessground` 10.x (the unscoped `chessground` package is deprecated).
 - **Content-Security-Policy:** the build adds a CSP `<meta>` to `index.html` (`scripts/vite-plugins.ts`).
   Inline `<script>`s in `index.html` are allowed by a hash computed at build time, so edit them freely;

@@ -162,7 +162,7 @@ before children, under the default filters (no book choices, no borderline mista
 | One prep position | `?scout=<profileId>&leak=<shortId>` | that position | `reviewStart` | if new or due |
 
 `&start=<mode>` overrides the first position’s start mode; `&from=home|leaks|scout` says where Finish
-and End session go. Prep drills grade the scouted player’s own review states, so they never touch your
+goes. Prep drills grade the scouted player’s own review states, so they never touch your
 schedule.
 
 **Start modes** (`routePlan`, frozen per position; both default to `replay3`):
@@ -213,13 +213,13 @@ per session. Near the end of the queue the gap shrinks.
 | hard after a hint or one wrong move | 2 positions if missed, 3 if shown | nothing |
 | good, easy, or hard only for a playable move | — | — |
 
-Each position counts once in the session’s tally, by its first attempt: Missed (any wrong move),
-Shown (guided, a hint or the answer shown) or Recalled. When a round runs out, a completion card offers
-Finish and the next sessions; one-position sessions end with Finish. Progress is saved per position, so
-End session leaves at once; a header or footer link asks “End this session?” first.
+When a round runs out, the task panel says “Session finished”, how many positions were practiced and
+when the next review is due, with links to the next sessions; a one-position session ends with Finish,
+back where it started. Progress is saved per position; leaving through a tab or a link after an answer
+asks “End this session?” first.
 
-The Practice overview’s counts (due, new, up to date) and the Practice tab’s due badge come from one
-filter pass, `store.practiceCounts` (`computePracticeCounts`).
+The counts under Progress (due, new, up to date) come from one filter pass, `store.practiceCounts`
+(`computePracticeCounts`).
 
 ## Scout
 
@@ -243,7 +243,7 @@ openings (engine-free). The prep drill asks you to find the punishment.
 | meta | key | — (settings, jobs, flags) |
 
 `navigator.storage.persist()` is requested after the first analysis. When storage is not persistent
-and there is no backup from the last 14 days, the Practice overview offers one (Safari deletes site
+and there is no backup from the last 14 days, Practice offers one under Progress (Safari deletes site
 data after 7 days without a visit unless the app is installed).
 
 Backups (`db/backup.ts`) are JSON files of every table except the eval cache: the analysis trusts cached
