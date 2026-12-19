@@ -249,11 +249,12 @@ test('re-analysis from an empty eval cache reproduces every verdict, with any nu
 
   /** Empties the eval cache, re-analyses with `workers` engines, returns the verdicts. */
   const reanalyse = async (workers: string): Promise<string[]> => {
-    // The old Settings address opens Analysis settings in Mistakes' left column.
+    // The old Settings address opens Analysis settings in Mistakes' left column (by #/leaks?games=settings,
+    // which Mistakes strips once it has acted on it, so either address is fine).
     await page.goto('/#/settings');
-    await expect(page).toHaveURL(/#\/leaks\?games=settings$/);
     const settings = page.locator('.board-side details.analysis-settings');
     await expect(settings).toHaveAttribute('open', '');
+    await expect(page).toHaveURL(/#\/leaks(\?games=settings)?$/);
     await settings.getByLabel('Engine workers').fill(workers);
     await expect.poll(async () => (await savedSettings(page)).engineWorkers ?? 0).toBe(Number(workers));
     await clearEvalCache(page);

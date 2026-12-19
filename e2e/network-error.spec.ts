@@ -53,10 +53,11 @@ test.describe('Lichess game export unreachable', () => {
     expect((await dbAll<{ lastAnalysisAt?: number }>(page, 'profiles'))[0]?.lastAnalysisAt).toBeUndefined();
 
     await failed.getByRole('link', { name: 'Upload PGN instead' }).click();
-    await expect(page).toHaveURL(/#\/leaks\?games=pgn$/);
     const upload = page.locator('#games-pgn');
     const button = upload.getByRole('button', { name: 'Upload PGN', exact: true });
     await expect(button).toBeFocused();
+    // Mistakes strips ?games=pgn once it has acted on it (a replace), so either address is fine.
+    await expect(page).toHaveURL(/#\/leaks(\?games=pgn)?$/);
     await chooseFile(page, button, fixturePath('upload.pgn'));
     await upload.getByRole('button', { name: 'Import games' }).click();
     await expect(page.locator('.toast')).toContainText(`Imported ${manifest.pgn.count} games`);
