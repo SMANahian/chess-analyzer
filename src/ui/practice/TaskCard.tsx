@@ -125,8 +125,7 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
                 onClick={() => send({ type: 'hint' })}
                 disabled={busy}
               >
-                {hintLevel === 0 ? 'Hint' : 'Show move'}{' '}
-                <kbd aria-hidden="true">H</kbd>
+                {hintLevel === 0 ? 'Hint' : 'Show move'}
               </button>
               {hintLevel === 0 ? (
                 <button type="button" class="btn subtle" onClick={() => send({ type: 'show' })} disabled={busy}>
