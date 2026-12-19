@@ -1,0 +1,166 @@
+/* The board: chessground with lichess.org's brown squares, highlights and coordinates, as on
+   OpenMoves (src/board/training-board.css). */
+.board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  /* Keeps the overlays' z-index (promotion, tap to skip) inside the board. */
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.board-ground {
+  width: 100%;
+  aspect-ratio: 1;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The frame is on the squares: chessground sizes them to whole device pixels, a little short of the
+   wrapper. The squares on lichess.org (the library's own dark ones are greyer). */
+.board cg-board {
+  overflow: hidden;
+  border-radius: 7px;
+  background: conic-gradient(var(--sq-dark) 25%, var(--sq-light) 0 50%, var(--sq-dark) 0 75%, var(--sq-light) 0) 0 0 / 25% 25%;
+  box-shadow: var(--shadow);
+}
+.board:focus-visible {
+  outline: none;
+}
+.board:focus-visible cg-board {
+  outline: 2px solid var(--mine);
+  outline-offset: 3px;
+}
+
+/* Feedback squares (Board `mark`, through chessground's highlight.custom). */
+.board cg-board square.feedback-wrong {
+  background: #d63131a6;
+}
+.board cg-board square.feedback-right {
+  background: #22953a91;
+}
+.board cg-board square.feedback-hint,
+.board cg-board square.feedback-other {
+  background: #3876d480;
+}
+
+/* Like lichess.org: ranks at the top right of their squares, files at the bottom left. Always rendered
+   and hidden by the setting, so toggling never rebuilds the board. */
+.board[data-coordinates='false'] .cg-wrap coords {
+  display: none;
+}
+.board .cg-wrap coords {
+  font: 700 clamp(8px, 1.8cqw, 12px) / 1.4 var(--font);
+  opacity: 1;
+  text-align: left;
+  text-transform: none;
+}
+.board .cg-wrap coords.ranks {
+  top: 1px;
+  right: 0;
+  left: auto;
+  width: 0.9em;
+}
+.board .cg-wrap coords.files {
+  bottom: 0;
+  left: 0;
+  height: 1.4em;
+}
+.board .cg-wrap coords coord {
+  flex: 1 1 0;
+  transform: none;
+}
+.board .cg-wrap coords.files coord {
+  padding-left: 4px;
+}
+/* Each label takes the other square's colour. White: h1 is light, so rank 1 (on the h-file) and file a
+   (on a1, dark) alternate from there; black is the mirror image. */
+.board .cg-wrap.orientation-white coords.ranks coord:nth-child(odd),
+.board .cg-wrap.orientation-white coords.files coord:nth-child(even),
+.board .cg-wrap.orientation-black coords.ranks coord:nth-child(even),
+.board .cg-wrap.orientation-black coords.files coord:nth-child(odd) {
+  color: #946f51;
+}
+.board .cg-wrap.orientation-white coords.ranks coord:nth-child(even),
+.board .cg-wrap.orientation-white coords.files coord:nth-child(odd),
+.board .cg-wrap.orientation-black coords.ranks coord:nth-child(odd),
+.board .cg-wrap.orientation-black coords.files coord:nth-child(even) {
+  color: var(--sq-light);
+}
+
+/* ---- tap to skip a replay ----------------------------------------------------------- */
+.board-skip {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.board-skip-hit {
+  position: absolute;
+  inset: 0;
+}
+.board-skip-chip {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 0.5rem;
+  background: rgb(20 19 17 / 0.8);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.board-skip:focus-visible {
+  outline: 3px solid var(--mine);
+  outline-offset: 2px;
+}
+
+/* ---- promotion ---------------------------------------------------------------------- */
+.promo.cg-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #0005;
+}
+.promo-choice {
+  width: 16%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #aaa;
+  border-radius: 50%;
+  background: #f5f4f0;
+  cursor: pointer;
+}
+.promo-choice:hover {
+  background: #c9e2b3;
+}
+.promo-choice:focus-visible {
+  outline: 3px solid var(--mine);
+  outline-offset: 2px;
+}
+.promo.cg-wrap .promo-choice piece {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .board cg-board square.selected,
+  .board cg-board square.feedback-wrong,
+  .board cg-board square.feedback-right {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}

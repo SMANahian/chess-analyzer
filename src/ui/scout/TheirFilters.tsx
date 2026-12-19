@@ -1,0 +1,29 @@
+// Scout's Filters card: the search and "They play". Local to the player (never the global
+// Mistakes filters); the list is always sorted by impact.
+import type { JSX } from 'preact';
+import type { ViewFilters } from '../../core/types';
+import { Segmented } from '../components/forms';
+import { COLOR_OPTIONS, SearchBox } from '../mistakes/FiltersPanel';
+import { isFiltered, type ScoutFilters } from './scoutView';
+
+export interface TheirFiltersProps {
+  value: ScoutFilters;
+  onChange(patch: Partial<ScoutFilters>): void;
+}
+
+export function TheirFilters({ value, onChange }: TheirFiltersProps): JSX.Element {
+  return (
+    <section class="card filters-card" aria-labelledby="their-filters-title">
+      <div class="card-title-row">
+        <h2 id="their-filters-title">Filters</h2>
+        {isFiltered(value) ? (
+          <button type="button" class="link small" onClick={() => onChange({ color: 'both', query: '' })}>
+            Clear
+          </button>
+        ) : null}
+      </div>
+      <SearchBox query={value.query} label="Search move or opening" onSearch={query => onChange({ query })} />
+      <Segmented<ViewFilters['color']> label="They play" full options={COLOR_OPTIONS} value={value.color} onChange={color => onChange({ color })} />
+    </section>
+  );
+}

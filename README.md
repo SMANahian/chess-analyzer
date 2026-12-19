@@ -1,219 +1,148 @@
 # Chess Analyzer
 
-Local chess opening analysis and training app built with FastAPI, SQLite, Stockfish, and a single-page frontend.
+Finds the opening moves you keep repeating that Stockfish says lose winning chances, and drills the
+better moves with spaced repetition.
 
-It lets you:
+### [Open the app →](https://smanahian.github.io/chess-analyzer/)
 
-- upload PGNs for white and black separately
-- sync games from Lichess and Chess.com
-- find recurring opening mistakes with Stockfish
-- analyze games in background batches with live progress
-- keep synced games usable while more games are still being fetched
-- practice those positions in the browser
-- pause analysis and continue later from the last checkpoint
-- mark mistakes as mastered
-- export and restore full local backups
+[![CI](https://github.com/SMANahian/chess-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/SMANahian/chess-analyzer/actions/workflows/ci.yml)
+[![Deploy](https://github.com/SMANahian/chess-analyzer/actions/workflows/pages.yml/badge.svg)](https://github.com/SMANahian/chess-analyzer/actions/workflows/pages.yml)
 
-## Requirements
+![Practice: a new position with its answer shown as a green arrow, beside Progress and Practice settings](docs/images/trainer.png)
 
-- Python 3.8+
-- Stockfish available through one of:
-  - `STOCKFISH_PATH`
-  - a system `stockfish` install
+![Mistakes: a recurring mistake with your move and the better move as arrows, the filters and the ranking](docs/images/mistakes.png)
 
-Install Stockfish if needed:
+## How it works
 
-```bash
-# macOS
-brew install stockfish
+1. Load your Lichess or Chess.com games (or both), upload a PGN, or open the example report.
+2. Stockfish, running in your browser, checks every position in your first 10 moves where you played
+   the same move in at least two games.
+3. Practice the better moves. Spaced repetition brings each position back at growing intervals.
 
-# Ubuntu / Debian
-sudo apt install stockfish
-```
+- **Practice**: due reviews and new positions, one at a time on the board, graded automatically.
+- **Mistakes**: each recurring mistake with the better move, what your move allows, your games and filters.
+- **Openings**: your moves from any position with games and score, and your openings by name.
+- **Scout**: another player’s recurring mistakes from your side, with the punishing reply and a prep drill.
+- **Your data**: backup, restore, PGN export and delete.
 
-## Quick Start
+## Privacy
 
-```bash
-git clone https://github.com/SMANahian/chess-analyzer.git
-cd chess-analyzer
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .
-chess-analyzer
-```
+Your games, mistakes and progress stay in your browser: no account, no server, no analytics. The
+usernames you enter are sent to Lichess and Chess.com, which serve the public games. The app is static
+files on GitHub Pages, which sees your IP address like any web host.
 
-Published install:
+## FAQ
 
-```bash
-pipx install chess-analyzer
-```
+**Why is this move flagged?**
+You played it in the same position in at least two games, and Stockfish finds a move that keeps at
+least 5% more winning chances, measured as on Lichess. “7 of 9 games” means you reached the position
+in 9 games and played this move in 7. A move that reaches a named opening and costs less than 10% is a
+book choice, listed under Openings instead. Mark a move you play on purpose “It’s my repertoire”.
 
-Installer script:
+**Why is the first analysis slow?**
+Stockfish runs on your device, with up to four engines on a computer and two on a phone. Keep the tab
+open: progress is saved, and an interrupted analysis resumes. Later updates only check new positions.
+The Quick depth in Analysis settings is faster.
 
-```bash
-curl -sSL https://raw.githubusercontent.com/SMANahian/chess-analyzer/main/install.sh | bash
-```
+**Where is my data, and how do I back it up?**
+In this browser only. **Your data › Create backup** saves a file that **Restore backup…** loads in any
+browser. Safari deletes a site’s data after 7 days without a visit unless the app is on your Home Screen.
 
-The CLI starts a local server on `http://127.0.0.1:8765` and opens the browser automatically.
-
-You can also run it directly as a module:
-
-```bash
-python -m chess_analyzer --no-browser --port 8765
-```
-
-## Features
-
-- Opening-focused analysis over the first `OPENING_PLIES_LIMIT` plies
-- Recurring-mistake detection based on position plus played move
-- ECO opening tagging for common opening families
-- Incremental sync for Lichess and Chess.com with streamed PGN merges
-- Practice mode with hints, streak tracking, and session history
-- Batched background analysis with partial results published after each batch
-- Sync-linked analysis so newly fetched games can become usable before sync completes
-- Resume support for cancelled or incomplete analysis runs
-- Dark mode by default, with a persisted light-mode toggle
-- Local backup export/import for PGNs, mistakes, sync config, and practice data
-
-## Configuration
-
-Environment variables:
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `CHESS_ANALYZER_DATA` | `~/.chess-analyzer` | Local data directory |
-| `ANALYSIS_DEPTH` | `6` | Stockfish depth for fast opening triage |
-| `OPENING_PLIES_LIMIT` | `16` | Opening plies kept per game |
-| `MISTAKE_THRESHOLD_CP` | `120` | Minimum centipawn loss to keep |
-| `MIN_PAIR_OCCURRENCES` | `2` | Minimum repeat count for a mistake |
-| `MULTIPV` | `2` | Number of top engine lines checked |
-| `TOP_MOVE_THRESHOLD_CP` | `35` | Range for acceptable top moves |
-| `MATE_SCORE_CP` | `10000` | Mate score normalization |
-| `MAX_GAMES_PER_UPLOAD` | `1000` | Upload cap per color |
-| `MAX_FILE_SIZE_MB` | `10` | PGN upload limit |
-| `SYNC_BATCH_SIZE` | `100` | Remote sync chunk size before merging and publishing progress |
-| `LICHESS_SYNC_MAX_GAMES` | `1000` | Max Lichess games fetched per sync |
-| `CHESSCOM_SYNC_MAX_GAMES` | `1000` | Max Chess.com games fetched per sync |
-| `ANALYSIS_BATCH_GAMES` | `20` | Games processed before publishing partial results |
-| `ANALYSIS_BATCH_POSITION_LIMIT` | `60` | Repeated positions evaluated per batch |
-| `ANALYSIS_MAX_CANDIDATES` | `250` | Global recurring candidates considered in full analysis |
-| `STOCKFISH_PATH` | auto-detected | Engine binary path |
-| `STOCKFISH_THREADS` | `min(2, cpu_count - 1)` | Engine thread count |
-| `STOCKFISH_HASH_MB` | unset | Engine hash size |
-
-CLI flags:
-
-```bash
-chess-analyzer --host 127.0.0.1 --port 8765 --no-browser
-```
-
-Developer mode:
-
-```bash
-chess-analyzer --dev-mode
-```
-
-This exposes a live log page in the web UI for sync, analysis, and API events.
-
-## Data Storage
-
-All persistent app data lives in a local SQLite database under:
-
-```text
-~/.chess-analyzer/chess_analyzer.db
-```
-
-That includes:
-
-- uploaded PGNs
-- analysis results and mastered mistakes
-- sync configuration and known remote game IDs
-- practice session history
-
-## Project Layout
-
-```text
-chess_analyzer/
-├── __main__.py
-├── analysis.py
-├── cli.py
-├── db.py
-├── engine.py
-├── fetcher.py
-├── opening.py
-├── server.py
-└── static/
-    ├── app.js
-    ├── index.html
-    ├── style.css
-    └── vendor/
-```
+**Does it work offline?**
+Yes, after the first visit: the app and the engine are cached, and it can be installed. Downloading new
+games needs a connection.
 
 ## Development
 
-Run the test suite:
-
-```bash
-python -m pip install -e '.[dev]'
-python -m unittest discover -s tests -v
+```sh
+git clone https://github.com/SMANahian/chess-analyzer.git
+cd chess-analyzer
+npm install                       # Node.js 22.12+; also builds public/data/openings.json
+npm run dev                       # http://localhost:5173
+npm test                          # unit tests (Vitest), including the real engine in Node
+npm run typecheck
+npm run build                     # static site in dist/, checked by scripts/check-dist.mjs
+npx playwright install chromium   # once
+npm run test:e2e                  # the production build in Chromium: real engine, mocked APIs
 ```
 
-Run the browser smoke tests:
+[CONTRIBUTING.md](CONTRIBUTING.md) has the code layout, conventions and maintenance scripts,
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) the algorithms and [docs/ENGINE.md](docs/ENGINE.md) the
+engine benchmark.
 
-```bash
-npm install
-npx playwright install chromium
-npm run test:e2e
+## Deployment
+
+`.github/workflows/pages.yml` builds `dist/` and deploys it to GitHub Pages once CI has passed for a push
+to `master` (or when run by hand), then checks that the site serves `index.html` and the engine’s
+`.wasm` as `application/wasm`. One-time setting: **Settings → Pages → Build and deployment → Source:
+GitHub Actions**.
+
+The build uses relative URLs, so `dist/` works on any static host or sub-path. GitHub Pages can’t send
+headers, so the Content-Security-Policy is a `<meta>` tag: scripts only from the site, network requests
+only to the site, Lichess and the Chess.com API.
+
+## Live smoke test
+
+CI never calls the real sites; the **Live smoke** workflow does. It onboards real accounts through the
+UI, waits for the analysis and attaches a summary (`live-summary.json`). It runs weekly, on pushes that
+touch the code it drives, and on demand (**Actions → Live smoke → Run workflow**, with the usernames and
+games per account). It fails only on errors (CORS or network failures, an unknown account, a crash, an
+unfinished analysis), never because an account has few games.
+
+```sh
+npm run build
+LIVE_LICHESS_USER=YourName LIVE_CHESSCOM_USER=YourName LIVE_GAMES=300 npm run test:live
+LIVE_MOCK=1 npm run test:live     # offline rehearsal against recorded responses
 ```
 
-Rebuild or inspect the app locally:
-
-```bash
-python -m chess_analyzer --no-browser
-```
-
-API docs are available at:
+## Project structure
 
 ```text
-http://127.0.0.1:8765/api/docs
+src/
+  core/          pure chess and domain logic: replay, aggregation, classification, win %, filters, SRS, PGN
+  sources/       Lichess and Chess.com clients, PGN file reader
+  engine/        UCI parser, Stockfish worker wrapper, engine pool
+  db/            IndexedDB schema (Dexie), repository, backup and restore
+  services/      sync, analysis scheduler, analysis, training, cross-tab jobs
+  state/         store.ts: signals and actions, the only API the UI uses
+  ui/
+    app.tsx      the shell: header and tool tabs, footer, routing, boot and error screens
+    practice/    Connect and the Practice page (the trainer)
+    mistakes/    the Mistakes workspace (also used by Scout reports)
+    openings/    the Openings explorer
+    scout/       scouted players and their reports
+    data/        Your data
+    components/  shared components (listed in its README.md)
+    styles/      design tokens, shared styles and the page stylesheets
+    audio/       board sounds, generated by scripts/render-board-sounds.mjs
+public/          vendored Stockfish 19 lite WASM (engine/), the example report (demo/), icons
+data/openings/   lichess-org/chess-openings TSVs (CC0), built into public/data/openings.json
+scripts/         build plugins (CSP, licenses), dist check, generators (openings, demo, fixtures,
+                 icons, sounds), engine update, benchmark
+e2e/             Playwright tests with mocked APIs (see e2e/README.md); e2e/live/ is the live smoke test
+docs/            ARCHITECTURE.md, CONTRACTS.md, ENGINE.md, legacy-v2-profile.md, README images
 ```
 
-## Packaging
+## Credits and licenses
 
-Build the distributable artifacts:
+- This repository’s source code is MIT-licensed ([LICENSE](LICENSE)).
+- The app as distributed bundles Stockfish (GPL-3.0), chessops and chessground (GPL-3.0-or-later), so
+  the **distributed app is subject to GPL-3.0**. MIT is GPL-compatible, and this repository is the
+  complete corresponding source.
+- Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
+- The interface design, some CSS and the board-sound generator are adapted from
+  [OpenMoves](https://github.com/OpenMoves/openmoves.github.io) by the same author.
+- Every component and its license: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The published app
+  ships the license texts in `THIRD-PARTY-LICENSES.md`, next to `index.html`.
 
-```bash
-python -m pip install -e '.[dev]'
-python -m build
-python -m twine check dist/*
-```
+Thanks to the Stockfish developers, [stockfish.js](https://github.com/nmrugg/stockfish.js), and the
+Lichess team for chessops, chessground, the openings dataset, the win-% model and an open API. Chess
+Analyzer is independent and not affiliated with Lichess or Chess.com.
 
-Smoke-test the wheel in a clean virtualenv:
+## Legacy v2 (Python)
 
-```bash
-python -m venv .pkg-venv
-source .pkg-venv/bin/activate
-pip install dist/*.whl
-python -m chess_analyzer --version
-```
-
-If you want the installer to pull an unreleased Git ref instead of PyPI:
-
-```bash
-CHESS_ANALYZER_INSTALL_SOURCE=git CHESS_ANALYZER_GIT_REF=main ./install.sh
-```
-
-## Notes
-
-- This app is intended to run locally.
-- The API no longer enables permissive cross-origin access.
-- Analysis jobs are queued and can be cancelled from the UI.
-- Analysis progress is tracked in supported games, not just final completion.
-- Partial mistakes are published while analysis is still running, so practice can start immediately.
-- The default analysis path is intentionally biased toward fast repeated-opening-blunder detection rather than deep engine accuracy.
-- Active mistakes, snoozed mistakes, and mastered positions are tracked separately.
-- Stockfish is expected to come from `STOCKFISH_PATH` or a system install.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+Up to version 2.1.0 this was a local Python/FastAPI app with a native Stockfish. Version 3 replaced it;
+the measurements behind that are in [docs/legacy-v2-profile.md](docs/legacy-v2-profile.md). The last v2
+code is at commit
+[`0511590`](https://github.com/SMANahian/chess-analyzer/tree/05115905d758c5d9d6bac6061089e115313d9fd5).
+Version 3 restores v2 backup files (**Your data › Restore backup…**).

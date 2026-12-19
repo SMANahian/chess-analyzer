@@ -1,0 +1,445 @@
+/* The shared components (src/ui/components). The controls are in controls.css. */
+
+/* ---- spinner ------------------------------------------------------------------------ */
+.spinner {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--accent);
+}
+.spinner svg {
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- the one badge: what kind of question this is ----------------------------------- */
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.badge.reason-new {
+  background: var(--mine-soft);
+  color: var(--mine);
+}
+.badge.reason-due {
+  background: var(--theirs-soft);
+  color: var(--theirs);
+}
+
+/* ---- a line of moves ---------------------------------------------------------------- */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.line-ply {
+  display: inline-flex;
+  align-items: baseline;
+}
+.line-no {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.line-move {
+  padding: 0.05rem 0.2rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+.line-move:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.line-move:disabled {
+  cursor: default;
+}
+.line-move[aria-current='step'] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.line-move.move-best {
+  color: var(--accent-strong);
+}
+.line-move.move-habit {
+  color: var(--danger);
+}
+
+/* ---- progress ----------------------------------------------------------------------- */
+.progress {
+  position: relative;
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.progress-fill.due {
+  background: var(--theirs);
+}
+.progress.indeterminate .progress-fill {
+  width: 35%;
+  border-radius: 999px;
+  animation: slide 1.2s ease-in-out infinite;
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/* A download or an analysis: its title, Cancel, one line of numbers, the bar. */
+.job {
+  display: grid;
+  gap: 0.45rem;
+}
+.job-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.job .job-title {
+  flex: 1;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.job-line {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* ---- toasts ------------------------------------------------------------------------- */
+.toast-region {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 30;
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+  width: min(26rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+  pointer-events: auto;
+}
+.toast-text {
+  flex: 1;
+  min-width: 0;
+}
+.toast-error .toast-text {
+  color: var(--danger);
+}
+@media (max-width: 800px) {
+  .toast-region {
+    right: 0.75rem;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    width: auto;
+    justify-items: stretch;
+  }
+}
+
+/* ---- dialogs (native <dialog>) ------------------------------------------------------ */
+dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100svh - 2rem);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.2);
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+.dialog-inner,
+.modal-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+dialog h2 {
+  font-size: 1.1rem;
+}
+.ask-body {
+  display: grid;
+  gap: 0.6rem;
+  color: var(--muted);
+}
+.ask-body ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.dialog-foot,
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: -0.4rem -0.4rem 0 0;
+}
+.modal-head .sr-only + .modal-close {
+  margin-left: auto;
+}
+
+/* ---- the ⋯ menu --------------------------------------------------------------------- */
+.more-menu {
+  position: relative;
+}
+.more-menu > [role='menu'] {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 20;
+  width: 13rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu-item:is(:hover, :focus) {
+  background: var(--surface-2);
+  outline: none;
+}
+.menu-item.danger-text {
+  color: var(--danger);
+}
+.menu-separator {
+  height: 1px;
+  margin: 0.25rem 0.5rem;
+  background: var(--border);
+}
+
+/* ---- typing a move ------------------------------------------------------------------ */
+.move-input {
+  display: grid;
+  gap: 0.3rem;
+}
+.move-input-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.move-input .input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+/* ---- a PGN file --------------------------------------------------------------------- */
+.pgn-import {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+}
+.pgn-import.is-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.pgn-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.name-picker {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+}
+.name-picker fieldset {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.name-picker legend {
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+}
+.name-option-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.name-colors {
+  display: flex;
+  gap: 1.25rem;
+}
+.name-picker-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* ---- analysis settings -------------------------------------------------------------- */
+.analysis-settings-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.25rem 0 0.5rem;
+}
+.reanalyze {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.reanalyze-status:empty {
+  display: none;
+}
+
+/* ---- keyboard shortcuts ------------------------------------------------------------- */
+.shortcuts-dialog {
+  display: grid;
+  gap: 1rem;
+}
+.shortcut-table {
+  display: grid;
+  gap: 1rem;
+}
+.shortcut-group h3 {
+  margin-bottom: 0.35rem;
+  font-size: 0.95rem;
+}
+.shortcut-group dl {
+  display: grid;
+  margin: 0;
+}
+.shortcut-row {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--border);
+}
+.shortcut-row dd {
+  margin: 0;
+}
+.shortcut-row.is-off {
+  color: var(--faint);
+}
+
+/* ---- delete all data, restore a backup ---------------------------------------------- */
+.delete-all-list,
+.restore-list {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.data-confirm .input {
+  margin-top: 0.25rem;
+}
+
+/* ---- loading placeholders ----------------------------------------------------------- */
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.skeleton-round {
+  border-radius: 50%;
+}
+.skeleton-rows {
+  display: grid;
+  gap: 0.75rem;
+}
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.skeleton-lines {
+  display: grid;
+  flex: 1;
+  gap: 0.35rem;
+}
+
+/* ---- the engine's score: text, not a chip ------------------------------------------- */
+.eval-chip {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.eval-chip.q-best {
+  color: var(--accent-strong);
+}
+.eval-chip.q-dubious {
+  color: var(--theirs);
+}
+.eval-chip.q-bad {
+  color: var(--danger);
+}
+
+/* ---- Your games (Mistakes' left column, Practice's fold) ---------------------------- */
+.your-games {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.your-games:focus {
+  outline: none;
+}
+.site-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.site-row .btn {
+  flex: none;
+}

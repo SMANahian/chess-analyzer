@@ -1,0 +1,298 @@
+/* Practice: Connect (a start page) and the board page (layout.css .board-page), as OpenMoves' Study:
+   the left column's Progress, settings and Your games; the path under the board; the question card. */
+
+/* ---- Connect ------------------------------------------------------------------------ */
+.connect-page {
+  max-width: 40rem;
+}
+.connect-card {
+  display: grid;
+  gap: 1rem;
+  outline: 2px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 0.15s;
+}
+.connect-card.is-dragging {
+  outline-color: var(--accent);
+}
+.connect-form {
+  display: grid;
+  gap: 0.85rem;
+}
+.connect-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+}
+/* "Use “X” on Chess.com": one link under the fields while only one is filled. */
+.connect-same {
+  justify-self: start;
+  margin-top: -0.35rem;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.connect-submit {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+.connect-error {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
+  font-size: 0.93rem;
+}
+.connect-error p {
+  margin: 0;
+}
+.connect-error-link {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+}
+/* Upload PGN and Restore backup…: one row of equal buttons, as OpenMoves' Upload PGN · Lichess link ·
+   Paste PGN. The name picker takes the row while it is open; the restore message gets its own line. */
+.connect-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.connect-choices > * {
+  flex: 1 1 9rem;
+}
+.connect-choices > .pgn-import {
+  justify-items: stretch;
+}
+.connect-choices > .pgn-import.is-picking {
+  flex-basis: 100%;
+  justify-items: start;
+}
+.connect-choices:has(> .pgn-import.is-picking) > :not(.pgn-import) {
+  display: none;
+}
+.connect-choices > .restore-msg {
+  flex-basis: 100%;
+  order: 1;
+}
+.connect-example {
+  justify-self: start;
+}
+/* The name picker replaces the card body until a file is imported or another is chosen. */
+.connect-card:has(.pgn-import.is-picking) > :not(.connect-choices) {
+  display: none;
+}
+@media (max-width: 600px) {
+  .connect-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .connect-submit {
+    justify-self: stretch;
+  }
+}
+
+/* ---- the left column ---------------------------------------------------------------- */
+.practice-progress,
+.drill-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.practice-progress p {
+  margin: 0;
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1.1rem;
+}
+.count strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.count.due strong {
+  color: var(--theirs);
+}
+.count.learned strong,
+.learned-text {
+  color: var(--accent);
+}
+.warn {
+  color: var(--theirs);
+  font-size: 0.92rem;
+}
+.warn .link {
+  color: inherit;
+  text-decoration: underline;
+}
+.storage-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  font-size: 0.9rem;
+}
+.storage-note p {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+.live-settings {
+  min-width: 0;
+}
+.live-settings > h2,
+.live-settings[open] > summary {
+  margin-bottom: 1rem;
+}
+.sound-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.sound-line > .choice {
+  flex: 1;
+  min-width: 0;
+}
+.sound-preview {
+  flex: none;
+  font-size: 0.85rem;
+}
+/* Your games: the accounts as rows of one card that opens (OM's Study). */
+.practice-games .your-games .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* ---- under the board ---------------------------------------------------------------- */
+.drill-path {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  line-height: 1.7;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.drill-path span {
+  overflow: auto;
+  max-height: 4.8rem;
+  overflow-wrap: anywhere;
+}
+.drill-path .link {
+  flex: none;
+}
+
+/* ---- the question ------------------------------------------------------------------- */
+.drill-task {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+  min-height: 11rem;
+}
+/* The live region (badge, heading, the line under it): part of the card's own column. */
+.drill-live {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: inherit;
+  width: 100%;
+  min-width: 0;
+}
+.drill-context {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.87rem;
+  white-space: nowrap;
+}
+.drill-context span[title] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card.drill-task h2 {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.drill-task p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.drill-task p .spinner {
+  vertical-align: -0.2em;
+  margin-right: 0.4rem;
+}
+/* "Playable · 6…Be7". */
+.playable-text {
+  color: var(--theirs);
+}
+.drill-task .schedule,
+.drill-task .watch-again {
+  font-size: 0.92rem;
+}
+.drill-task > .line {
+  width: 100%;
+}
+.drill-task .row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: auto;
+  min-height: 2.5rem;
+}
+.drill-task .row-actions.session-actions {
+  gap: 0.55rem;
+}
+.session-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+}
+.drill-task .replay-progress {
+  width: 100%;
+  margin: auto 0 1rem;
+}
+.drill-next {
+  width: 100%;
+  margin-top: auto;
+}
+/* The compact move field under the hint buttons, at the card's bottom. */
+.drill-task .move-entry {
+  width: 100%;
+  margin-top: auto;
+}
+.drill-task .row-actions ~ .move-entry {
+  margin-top: 0;
+}
+.move-entry-reveal {
+  display: none;
+}
+/* Touch: the field waits behind "Type a move", so the on-screen keyboard never opens by itself. */
+@media (hover: none) and (pointer: coarse) {
+  .move-entry:not(.open) .move-input {
+    display: none;
+  }
+  .move-entry:not(.open) .move-entry-reveal {
+    display: inline;
+    min-height: var(--touch, 2.75rem);
+  }
+}
+@media (min-width: 801px) {
+  .drill-task {
+    gap: 0.4rem;
+    min-height: 9.25rem;
+  }
+}

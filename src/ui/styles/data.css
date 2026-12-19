@@ -1,0 +1,110 @@
+/* Your data (#/data) and its dialogs (restore, delete all data), as OpenMoves' data.css. Imported by
+   the page and by DataDialog, so the dialogs and "Create backup" look the same from Connect and the
+   recovery screen. */
+
+/* ---- page: plain sections ruled off from each other, no card per action ------------------ */
+.data-section {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--border);
+}
+.data-section h2 {
+  font-size: 1.1rem;
+}
+.data-list {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+}
+.data-list div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 0.1rem 1rem;
+}
+.data-list dt {
+  font-weight: 650;
+}
+.data-list dd {
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* A row of buttons; what they report goes under all of them. */
+.data-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.data-buttons > .backup-control {
+  display: contents;
+}
+.data-buttons > .backup-control > p,
+.data-buttons > .restore-msg {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+/* "Create backup", "Export as PGN": the button, then its outcome. */
+.backup-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.backup-control p {
+  flex: 1 1 10rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.backup-control p:empty {
+  display: none;
+}
+
+/* The restore button's message (invalid file, a job running). */
+.restore-msg {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- dialogs --------------------------------------------------------------------------- */
+.data-dialog .ask-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+.data-dialog .ask-body p + p {
+  margin-top: 0;
+}
+.data-dialog .warn,
+.data-dialog .error {
+  margin: 0;
+}
+.restore-list,
+.data-dialog .delete-all-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.2rem;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+.data-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.data-confirm label {
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .data-list div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

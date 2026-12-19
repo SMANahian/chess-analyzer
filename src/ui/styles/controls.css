@@ -1,0 +1,567 @@
+/* Each control has one look on every page; a page picks a size and a variant and never restyles one.
+   Sizes: xs sits in a row, sm in a toolbar or a card's corner, md is the usual one. Variants: default;
+   filled is the main action (red when it deletes); light is switched on; subtle has no border. */
+
+/* ---- buttons ----------------------------------------------------------------------- */
+.btn {
+  --h: 2.55rem;
+  --px: 0.9rem;
+  --fs: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  flex: none;
+  max-width: 100%;
+  height: var(--h);
+  padding: 0 var(--px);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs);
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+.btn.sm {
+  --h: 2.1rem;
+  --px: 0.7rem;
+  --fs: 0.88rem;
+}
+.btn.xs {
+  --h: 1.6rem;
+  --px: 0.55rem;
+  --fs: 0.78rem;
+}
+.btn:hover {
+  background: var(--surface-2);
+}
+.btn.filled {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.btn.filled:hover {
+  background: var(--accent-strong);
+}
+.btn.light {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.btn.subtle {
+  border-color: transparent;
+  background: none;
+}
+.btn.subtle:hover {
+  background: var(--surface-2);
+}
+.btn.danger {
+  border-color: var(--danger);
+  background: none;
+  color: var(--danger);
+}
+.btn.danger:hover {
+  background: var(--danger-soft);
+}
+.btn.danger.filled {
+  border-color: transparent;
+  background: var(--danger);
+  color: var(--on-accent);
+}
+/* The same button, faded. */
+.btn:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.45;
+  cursor: default;
+}
+.btn.filled:is(:disabled, [aria-disabled='true']) {
+  background: var(--accent);
+}
+.btn.block {
+  width: 100%;
+}
+/* ‹ › under a board. */
+.btn.step {
+  font-size: 1.15rem;
+}
+/* A button that is only an icon: square. */
+.btn.icon {
+  width: var(--h);
+  padding: 0;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:disabled {
+  opacity: 0.45;
+  cursor: default;
+  text-decoration: none;
+}
+
+/* ---- text fields and lists --------------------------------------------------------- */
+.input,
+select {
+  --h: 2.1rem;
+  width: 100%;
+  height: var(--h);
+  min-width: 0;
+  padding: 0 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+.input.md {
+  --h: 2.55rem;
+  padding: 0 0.85rem;
+  font-size: 1rem;
+}
+textarea.input {
+  height: auto;
+  min-height: 6rem;
+  padding: 0.5rem 0.7rem;
+  font-family: var(--mono);
+  resize: vertical;
+}
+select {
+  width: auto;
+  max-width: 100%;
+  padding-right: 1.9rem;
+  appearance: none;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15' fill='none'%3E%3Cpath d='M4.93 5.43a.45.45 0 0 1 .64 0L7.5 7.36l1.93-1.93a.45.45 0 1 1 .64.64l-2.25 2.25a.45.45 0 0 1-.64 0L4.93 6.07a.45.45 0 0 1 0-.64Z' fill='%23868e96'/%3E%3C/svg%3E")
+    no-repeat right 0.45rem center / 1.1rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+:is(.input, select):focus {
+  border-color: var(--accent);
+  outline: none;
+}
+:is(.input, select)[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+:is(.input, select):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+.field-label {
+  font-weight: 600;
+}
+
+/* ---- checkboxes, radios, switches -------------------------------------------------- */
+input[type='checkbox']:not(.switch),
+input[type='radio'] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1px solid var(--faint);
+  border-radius: 0.25rem;
+  background: var(--surface);
+  cursor: pointer;
+}
+input[type='radio'] {
+  border-radius: 50%;
+}
+input[type='checkbox']:not(.switch):checked,
+input[type='radio']:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+input[type='checkbox']:not(.switch):checked::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  background: var(--on-accent);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+}
+input[type='checkbox']:not(.switch):indeterminate {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+input[type='checkbox']:not(.switch):indeterminate::before {
+  content: '';
+  width: 0.55rem;
+  height: 2px;
+  background: var(--on-accent);
+}
+input[type='radio']:checked::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--on-accent);
+}
+:is(input[type='checkbox'], input[type='radio']):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* A box with its label on the right. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.8rem;
+  cursor: pointer;
+}
+
+input.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 2.4rem;
+  height: 1.25rem;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--surface-3);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+input.switch::before {
+  content: '';
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+input.switch:checked {
+  background: var(--accent);
+}
+input.switch:checked::before {
+  transform: translateX(1.15rem);
+}
+input.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- one choice of a few ----------------------------------------------------------- */
+.segmented-field {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Floated, the legend is an ordinary grid item instead of sitting on the fieldset's border. */
+.segmented-field > legend {
+  float: left;
+  padding: 0;
+}
+.segmented {
+  display: inline-flex;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+}
+.segmented.full {
+  display: flex;
+  justify-self: stretch;
+}
+.segmented > label {
+  flex: 1 1 auto;
+  position: relative;
+  padding: 0.19rem 0.625rem;
+  border-radius: 0.25rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 550;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s;
+}
+.segmented > label:hover {
+  color: var(--text);
+}
+.segmented > label:has(:checked) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.1);
+}
+.segmented > label:has(:focus-visible) {
+  outline: 2px solid var(--mine);
+  outline-offset: 1px;
+}
+.segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+:disabled > .segmented > label {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- slider ------------------------------------------------------------------------ */
+input[type='range'] {
+  --pct: 50%;
+  width: 100%;
+  height: 1.2rem;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / var(--pct) 100% no-repeat, var(--surface-3);
+}
+input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / var(--pct) 100% no-repeat, var(--surface-3);
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: calc(3px - 0.5rem);
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+input[type='range']::-moz-range-thumb {
+  width: calc(1rem - 6px);
+  height: calc(1rem - 6px);
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+input[type='range']:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- settings rows ----------------------------------------------------------------- */
+/* A setting: its label left, its list right. */
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  min-height: 2.1rem;
+}
+.choice > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.range-field {
+  display: grid;
+  gap: 0.35rem;
+}
+.range-field > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.range-field output {
+  color: var(--accent);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- sections that fold ------------------------------------------------------------ */
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '';
+  flex: none;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin: 0 0.3rem 0.2rem;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform 0.12s;
+}
+details[open] > summary::after {
+  transform: translateY(0.2rem) rotate(225deg);
+}
+/* Advanced settings: groups inside one fold-out. */
+.settings > summary {
+  padding: 0.6rem 0;
+}
+.settings-body {
+  display: grid;
+  gap: 0.1rem;
+  padding-left: 0.85rem;
+  border-left: 1px solid var(--border);
+}
+.settings-body > details > summary {
+  padding: 0.45rem 0;
+  font-size: 0.93rem;
+}
+.settings-body > details > div {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.1rem 0 0.6rem;
+  font-size: 0.93rem;
+}
+
+/* ---- what opens next to its button: a menu, a tip ---------------------------------- */
+.menu,
+.tip-text {
+  margin: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+@supports (position-area: bottom) {
+  .menu,
+  .tip-text {
+    inset: auto;
+    margin: 0.35rem 0;
+    position-area: bottom span-all;
+    position-try-fallbacks: flip-block;
+  }
+  .menu {
+    position-area: bottom span-left;
+  }
+}
+.menu {
+  width: 11rem;
+  padding: 0.25rem;
+}
+.menu button,
+.menu a {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu :is(button, a):hover {
+  background: var(--surface-2);
+}
+.menu .danger-text {
+  color: var(--danger);
+}
+
+.tip-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: help;
+}
+/* A finger-sized target with the same look. */
+.tip-button::before {
+  content: '';
+  position: absolute;
+  inset: -0.6rem;
+}
+.tip-button:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+.tip-text {
+  max-width: min(18rem, calc(100vw - 2rem));
+  padding: 0.5rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 450;
+  line-height: 1.4;
+}
+/* A label with its tip. */
+.with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* ---- fingers: bigger targets, and 16px text fields, which iOS doesn't zoom into ----- */
+@media (max-width: 800px), (pointer: coarse) {
+  .btn {
+    --h: 2.75rem;
+  }
+  .btn.sm {
+    --h: 2.4rem;
+  }
+  .input,
+  select {
+    --h: 2.4rem;
+    font-size: 16px;
+  }
+  .input.md {
+    --h: 2.75rem;
+  }
+  .segmented > label {
+    padding-block: 0.4rem;
+  }
+  .check {
+    min-height: 44px;
+  }
+  input[type='checkbox']:not(.switch) {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+}

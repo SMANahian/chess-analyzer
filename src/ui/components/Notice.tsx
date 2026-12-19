@@ -1,0 +1,137 @@
+// Toasts. <NoticeHost/> (mounted once by the app) shows store.notice; pages raise one with
+// toast(kind, text, action?) from hooks.ts, e.g. toast('success', 'Snoozed for 30 days.', { label: 'Undo', run: undo }).
+// A job notice that a mounted ProgressCard of the same profile already shows is dropped. <UpdatePrompt/>
+// is the extra "new version" toast the shell puts in the host. No kind icons: the text says it.
+import type { ComponentChildren, JSX, Ref } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import * as store from '../../state/store';
+import { toastFocusOf } from './hooks';
+import { Icon } from './Icon';
+import { jobSurfaces, noticeCoveredBy } from './notices';
+import { updatePromptVisible } from './shell';
+import { leaveGuard } from './shellSlots';
+
+/** Errors stay until dismissed; others fade after a while (longer when there is an action to take). */
+const AUTO_HIDE_MS = { plain: 6000, withAction: 10000 } as const;
+
+export interface ToastViewProps {
+  kind: store.Notice['kind'];
+  children: ComponentChildren;
+  action?: { label: string; run(): void };
+  onClose?(): void;
+}
+
+/** Presentational toast (also used for the "update available" prompt). */
+export function ToastView({ kind, children, action, onClose, actionRef }: ToastViewProps & { actionRef?: Ref<HTMLButtonElement> }): JSX.Element {
+  return (
+    <div class={`toast toast-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
+      <div class="toast-text">{children}</div>
+      {action ? (
+        <button type="button" class="btn sm toast-action" ref={actionRef} onClick={() => action.run()}>
+          {action.label}
+        </button>
+      ) : null}
+      {onClose ? (
+        <button type="button" class="btn subtle icon sm toast-close" onClick={onClose} aria-label="Dismiss">
+          <Icon name="close" size={18} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Toast area; `children` are extra toasts shown above the store notice (e.g. the update prompt).
+ * Auto-hide pauses while the pointer is over a toast or focus is in one. A toast raised from the
+ * keyboard can take focus (toast(…, { focusAction: true })); closing it hands focus back.
+ */
+export function NoticeHost({ children }: { children?: ComponentChildren }): JSX.Element {
+  const raised = store.notice.value;
+  // A duplicate of what a mounted ProgressCard shows: cleared (in an effect, never during render).
+  const covered = noticeCoveredBy(raised, jobSurfaces.value);
+  const n = covered ? null : raised;
+  useEffect(() => {
+    if (covered && store.notice.peek() === raised) store.notice.value = null;
+  }, [covered, raised]);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const region = useRef<HTMLDivElement>(null);
+  const actionButton = useRef<HTMLButtonElement>(null);
+  const paused = hovered || focused;
+  useEffect(() => {
+    if (!n || n.kind === 'error' || paused) return;
+    const id = setTimeout(() => {
+      if (store.notice.value === n) close(false);
+    }, n.action ? AUTO_HIDE_MS.withAction : AUTO_HIDE_MS.plain);
+    return () => clearTimeout(id);
+  }, [n, paused]);
+  useEffect(() => {
+    if (n && toastFocusOf(n)?.focusAction) actionButton.current?.focus();
+  }, [n]);
+  /** Closes the store notice; when it held focus, focus goes back to the page instead of <body>. */
+  const close = (byUser = true): void => {
+    const current = store.notice.value;
+    const hadFocus = !!region.current?.contains(document.activeElement);
+    store.notice.value = null;
+    setFocused(false);
+    if (!hadFocus || !current) return;
+    const target = toastFocusOf(current)?.returnFocus?.() ?? document.getElementById('main');
+    if (target?.isConnected) target.focus({ preventScroll: !byUser });
+  };
+  return (
+    <div
+      class="toast-region"
+      aria-live="polite"
+      ref={region}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusIn={() => setFocused(true)}
+      onFocusOut={e => setFocused(!!e.relatedTarget && !!region.current?.contains(e.relatedTarget as Node))}
+    >
+      {children}
+      {n ? (
+        <ToastView
+          kind={n.kind}
+          onClose={() => close()}
+          actionRef={actionButton}
+          action={
+            n.action
+              ? {
+                  label: n.action.label,
+                  run: () => {
+                    close();
+                    n.action?.run();
+                  },
+                }
+              : undefined
+          }
+        >
+          {n.text}
+        </ToastView>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * "A new version is available." with [Reload], once a new service worker waits
+ * (main.tsx sets store.updateAvailable). Hidden while a job runs here or in another tab, and while a
+ * page would lose something by reloading (its leave guard is set). Closing it hides it until the next load.
+ */
+export function UpdatePrompt(): JSX.Element | null {
+  const [dismissed, setDismissed] = useState(false);
+  const apply = store.updateAvailable.value;
+  const visible = updatePromptVisible({
+    available: apply !== null,
+    dismissed,
+    busy: store.busy.value,
+    otherTabBusy: store.otherTabBusy.value,
+    wouldLose: leaveGuard.value !== null,
+  });
+  if (!visible || !apply) return null;
+  return (
+    <ToastView kind="info" action={{ label: 'Reload', run: () => apply() }} onClose={() => setDismissed(true)}>
+      A new version is available.
+    </ToastView>
+  );
+}

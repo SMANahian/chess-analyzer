@@ -1,0 +1,401 @@
+/* Mistakes and Scout: the cards of the board page (layout.css) — the setup on the left, the card under
+   the board, the games under it and the list on the right. */
+
+:where(.mistakes-page, .scout-page) .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* ---- left column ------------------------------------------------------------------- */
+.filters-card .more-filters > summary {
+  padding: 0.3rem 0;
+  font-size: 0.93rem;
+}
+.more-filters-body {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+.check-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.check-group > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.15rem;
+  padding: 0;
+}
+
+/* ---- under the board ---------------------------------------------------------------- */
+.line-row .line {
+  flex: 1;
+  min-width: 0;
+}
+.position-count {
+  font-weight: 700;
+}
+
+/* The card about the position (OM .departure-info). */
+.info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.1rem;
+}
+.games-link {
+  font-size: 0.95rem;
+}
+.info-status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.info-title h2,
+.quiz-live h2 {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+:is(.info-title, .quiz-live) h2:focus {
+  outline: none;
+}
+.learn-wrong {
+  margin-top: 0.2rem;
+  color: var(--danger);
+}
+.type-move > summary {
+  justify-content: flex-start;
+  width: fit-content;
+  padding-block: 0.35rem;
+  color: var(--accent-strong);
+  font-weight: 550;
+}
+.type-move .move-input {
+  margin-top: 0.35rem;
+}
+.info-facts {
+  color: var(--muted);
+}
+.info-moves {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+.info-moves > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem 0.9rem;
+}
+.info-moves dt {
+  flex: 0 0 5.5rem;
+  color: var(--muted);
+}
+.info-moves dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0;
+}
+.info-alt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+.move-link {
+  margin: 0 -0.2rem;
+  padding: 0.05rem 0.2rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.move-link.move-best {
+  color: var(--accent-strong);
+}
+.move-link.move-habit {
+  color: var(--danger);
+}
+.move-link:hover {
+  background: var(--surface-2);
+}
+.move-link.move-best[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.move-link.move-habit[aria-pressed='true'] {
+  background: var(--danger-soft);
+}
+.move-theirs {
+  color: var(--theirs);
+}
+.move-habit {
+  color: var(--danger);
+}
+.times,
+.info-moves .eval-chip {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.info-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Quiz. */
+.quiz-card > .badge {
+  align-self: flex-start;
+}
+.quiz-live {
+  display: grid;
+  gap: 0.35rem;
+}
+.quiz-live h2.quiz-correct {
+  color: var(--accent-strong);
+}
+.quiz-live h2.quiz-playable {
+  color: var(--theirs);
+}
+.quiz-live h2.quiz-wrong {
+  color: var(--danger);
+}
+
+/* A state in place of the card: one line, one button. */
+.mistakes-empty > p {
+  font-weight: 600;
+}
+.mistakes-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Games from the position (OM "Recent encounters"). */
+.mistake-games:focus {
+  outline: none;
+}
+.games-list {
+  max-height: min(42dvh, 24rem);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--border);
+}
+.games-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding: 0.7rem 0.35rem;
+  font-size: 0.94rem;
+}
+.games-list > li + li {
+  border-top: 1px solid var(--border);
+}
+.games-list :is(.game-link, .game-played) {
+  color: var(--accent-strong);
+  font-weight: 700;
+  text-decoration: none;
+}
+.games-list .game-link:hover {
+  text-decoration: underline;
+}
+
+/* ---- right column: the list (OM .position-ranking) ----------------------------------- */
+.ranking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.sort-select {
+  width: auto;
+  height: 1.9rem;
+  margin-right: -0.5rem;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.sort-select:hover {
+  border-color: var(--border);
+}
+.ranking-rows {
+  position: relative;
+  max-height: clamp(12rem, 100dvh - 10rem, 48rem);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-block: 1px solid var(--border);
+  overscroll-behavior: contain;
+}
+.ranking-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+.ranking-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.45rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.55rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.94rem;
+  text-align: left;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+.ranking-row:hover {
+  background: var(--surface-2);
+}
+.ranking-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.ranking-row:focus-visible {
+  outline: 2px solid var(--mine);
+}
+.ranking-row[data-depth='1'] {
+  padding-left: 1.4rem;
+}
+.ranking-row[data-depth='2'],
+.ranking-row[data-depth='3'] {
+  padding-left: 2.2rem;
+}
+.row-index {
+  align-self: start;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.row-main {
+  display: grid;
+  min-width: 0;
+}
+.row-line1 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.row-habit {
+  font-weight: 650;
+  white-space: nowrap;
+}
+.row-context {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.row-line2 {
+  color: var(--faint);
+  font-size: 0.85rem;
+}
+.row-line2 > span {
+  white-space: nowrap;
+}
+.row-line2 .tone-good {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.row-count {
+  color: var(--accent-strong);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.row-sev,
+.row-strip-meta {
+  display: none;
+}
+.ranking-more {
+  align-self: flex-start;
+}
+.ranking-empty {
+  color: var(--muted);
+}
+
+/* Phones: the list as a sideways strip under the card (OM :2068). */
+@media (max-width: 800px) {
+  .ranking-rows {
+    display: flex;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+  }
+  .ranking-rows > li {
+    flex: none;
+    max-width: 78%;
+    scroll-snap-align: start;
+  }
+  .ranking-rows > li + li {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+  .ranking-row {
+    height: 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    row-gap: 0.05rem;
+    padding-block: 0.45rem;
+  }
+  .ranking-row[data-depth] {
+    padding-left: 0.55rem;
+  }
+  /* .row-sev-sr: the severity word for screen readers; the strip shows it (.row-sev). */
+  .row-context,
+  .row-line2,
+  .ranking-row > .row-count,
+  .row-sev-sr {
+    display: none;
+  }
+  .row-sev,
+  .row-strip-meta {
+    display: block;
+  }
+  .row-sev {
+    color: var(--accent-strong);
+    font-size: 0.88rem;
+    font-weight: 650;
+  }
+  .row-strip-meta {
+    color: var(--faint);
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+  .row-habit {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (forced-colors: active) {
+  .ranking-row[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
