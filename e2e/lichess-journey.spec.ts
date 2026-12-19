@@ -216,7 +216,7 @@ test('Your data: create a backup, delete all data, restore it', async ({}, info)
   const file = info.outputPath('backup.json');
   await (await download).saveAs(file);
   // Said in place, with the file's name and size (no toast).
-  await expect(page.getByRole('region', { name: 'Back up' }).getByRole('status')).toHaveText(
+  await expect(page.getByRole('region', { name: 'Backup' }).getByRole('status')).toHaveText(
     /^Created chess-analyzer-backup-\d{4}-\d{2}-\d{2}\.json \(\d+(\.\d)? [KM]B\)\.$/,
   );
   await expect(page.locator('.toast')).toHaveCount(0);

@@ -1,11 +1,11 @@
-// Helpers for e2e/data.spec.ts and e2e/openings.spec.ts (P4): the example report opened through
-// Connect, what Your data and the restore dialog list for it, files to pick, and the moves and the
+// Helpers for e2e/data.spec.ts and e2e/openings.spec.ts (P4): the example report restored through
+// Your data, what Your data and the restore dialog list for it, files to pick, and the moves and the
 // mistake that Openings shows for it (worked out from public/demo/demo.json with the app's own code).
 import type { Page } from '@playwright/test';
 import { movesAfter } from '../../../src/core/openingTree';
 import type { Color, Mistake, StoredGame } from '../../../src/core/types';
 import { profileLine } from '../../../src/ui/data/inventory';
-import { expect, openApp } from '../app';
+import { chooseFile, expect, openApp } from '../app';
 import { demo } from '../fixtures';
 
 /** A file for chooseFile(). */
@@ -15,11 +15,12 @@ export interface PickedFile {
   buffer: Buffer;
 }
 
-/** Connect's "See an example report", then `hash`. */
+/** The example report's file restored through Your data › Restore backup… (which then goes to #/), then `hash`. */
 export async function openExample(page: Page, hash: string): Promise<void> {
-  await openApp(page);
-  await page.getByRole('button', { name: 'See an example report', exact: true }).click();
-  await expect(page.locator('.demo-banner')).toContainText('You’re looking at an example report', { timeout: 20_000 });
+  await openApp(page, '#/data');
+  await chooseFile(page, page.getByRole('button', { name: 'Restore backup…', exact: true }), exampleBackup());
+  await page.getByRole('dialog', { name: 'Restore this backup?' }).getByRole('button', { name: 'Restore backup', exact: true }).click();
+  await expect(page).toHaveURL(/#\/$/, { timeout: 20_000 });
   await page.goto(`/${hash}`);
 }
 

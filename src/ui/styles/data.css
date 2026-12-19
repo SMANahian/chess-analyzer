@@ -1,27 +1,17 @@
-/* Your data (#/data) and its dialogs (restore, delete all data), ported from OpenMoves' data.css.
-   Imported by the page and by the dialogs (Connect and the recovery screen use them too). */
+/* Your data (#/data) and its dialogs (restore, delete all data), as OpenMoves' data.css. Imported by
+   the page and by DataDialog, so the dialogs and "Create backup" look the same from Connect and the
+   recovery screen. */
 
-/* ── Page ───────────────────────────────────────────────────────────── */
-.data-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-.data-page .hero h1 {
-  margin-bottom: 0;
-}
-.data-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.data-card > h2 {
-  font-size: 1.1rem;
-}
-.data-actions {
+/* ---- page: plain sections ruled off from each other, no card per action ------------------ */
+.data-section {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  justify-items: start;
+  gap: 0.6rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--border);
+}
+.data-section h2 {
+  font-size: 1.1rem;
 }
 .data-list {
   display: grid;
@@ -39,22 +29,23 @@
 .data-list dd {
   margin: 0;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.data-list dd a {
-  margin-left: 0.5rem;
-  white-space: nowrap;
+/* A row of buttons; what they report goes under all of them. */
+.data-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
 }
-.data-danger {
-  margin-top: 1.25rem;
-  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
-  box-shadow: none;
+.data-buttons > .backup-control {
+  display: contents;
 }
-.data-danger > h2 {
-  color: var(--danger);
-}
-.data-card > .btn {
-  align-self: flex-start;
+.data-buttons > .backup-control > p,
+.data-buttons > .restore-msg {
+  order: 1;
+  flex: 1 0 100%;
 }
 
 /* "Create backup", "Export as PGN": the button, then its outcome. */
@@ -83,7 +74,7 @@
   order: 1;
 }
 
-/* ── Dialogs ────────────────────────────────────────────────────────── */
+/* ---- dialogs --------------------------------------------------------------------------- */
 .data-dialog .ask-body {
   display: flex;
   flex-direction: column;
@@ -117,9 +108,6 @@
 }
 
 @media (max-width: 640px) {
-  .data-actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .data-list div {
     grid-template-columns: minmax(0, 1fr);
   }

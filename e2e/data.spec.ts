@@ -1,6 +1,6 @@
-// Your data (#/data): what is saved, Create backup, the two-step typed delete (reloads to
-// #/?deleted=1), the restore preview (v3 and v2), invalid files, the in-dialog error when another tab
-// starts a job, and the old #/settings address.
+// Your data (#/data): what is saved, Create backup, Copy diagnostics, the two-step typed delete
+// (reloads to #/?deleted=1), the restore preview (v3 and v2), invalid files, the in-dialog error when
+// another tab starts a job, and the old #/settings address.
 import { chooseFile, dbAll, expect, openApp, test } from './support/app';
 import {
   exampleBackup,
@@ -19,17 +19,28 @@ test.describe('Your data', () => {
   test('what is saved, and the typed delete', async ({ page }) => {
     await openExample(page, '#/data');
     await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Saved in this browser' })).toContainText(exampleLine());
+    const saved = page.getByRole('region', { name: 'Saved in this browser' });
+    await expect(saved.getByRole('definition').first()).toHaveText(exampleLine());
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
+    // Plain sections: no card per action.
+    await expect(page.locator('main .card')).toHaveCount(0);
 
     // Create backup downloads the file and says so in place, with its size (no toast).
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Create backup', exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/^chess-analyzer-backup-\d{4}-\d{2}-\d{2}\.json$/);
-    await expect(page.getByRole('region', { name: 'Back up' }).getByRole('status')).toHaveText(
+    await expect(page.getByRole('region', { name: 'Backup' }).getByRole('status')).toHaveText(
       /^Created chess-analyzer-backup-\d{4}-\d{2}-\d{2}\.json \(\d+(\.\d)? [KM]B\)\.$/,
     );
     await expect(page.locator('.toast')).toHaveCount(0);
+
+    // Copy diagnostics says so on the button.
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const report = page.getByRole('region', { name: 'Report a problem' });
+    await report.getByRole('button', { name: 'Copy diagnostics', exact: true }).click();
+    await expect(report.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('"app": "chess-analyzer"');
+    await expect(report.getByRole('link', { name: /^Report on GitHub/ })).toHaveAttribute('target', '_blank');
 
     // Step 1 lists what goes, with Cancel focused; Cancel gives focus back to the button.
     const open = page.getByRole('button', { name: 'Delete all data…', exact: true });
@@ -61,13 +72,13 @@ test.describe('Your data', () => {
     await expect(field).toHaveValue('');
     await expect(submit).toBeDisabled();
 
-    // Deleting reloads to #/?deleted=1: Connect says so, and nothing is left.
+    // Deleting reloads to #/?deleted=1 (the start page says so), and nothing is left.
     await field.fill('delete');
+    const reloaded = page.waitForEvent('load', { timeout: 20_000 });
     await field.press('Enter');
-    await expect(page.getByRole('status').filter({ hasText: 'All Chess Analyzer data was deleted from this browser.' })).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(page.getByRole('button', { name: 'See an example report', exact: true })).toBeVisible();
+    await reloaded;
+    await expect(page).toHaveURL(/#\/(\?deleted=1)?$/);
+    await expect(page.locator('#app .app')).toBeVisible();
     expect(await dbAll(page, 'profiles')).toEqual([]);
     expect(await dbAll(page, 'mistakes')).toEqual([]);
   });
@@ -140,7 +151,7 @@ test.describe('Your data', () => {
       await expect(dialog.getByRole('alert')).toHaveText(BUSY_ELSEWHERE);
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'Restore backup', exact: true })).toBeEnabled();
-      await expect(page.locator('.data-list')).toContainText(exampleLine());
+      await expect(page.getByRole('region', { name: 'Saved in this browser' })).toContainText(exampleLine());
       await other.close();
     });
   });

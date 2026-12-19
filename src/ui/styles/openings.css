@@ -1,398 +1,169 @@
-/* Openings (#/openings): the explorer (board left, OpenMoves' Explore lines look, OM:08c), your
-   openings by name, book choices. Lists are OpenMoves .game-row rows; no tables. */
-.openings-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-.openings-page > .setup-head > .segmented {
-  flex: none;
-}
+/* Openings (#/openings): your openings left of the board and the moves from here right of it, as dense
+   tables in tabular figures. The board page's layout is in layout.css. */
 
-/* ── Explorer ───────────────────────────────────────────────────────── */
-.openings-grid {
+.openings-families,
+.openings-moves {
   display: grid;
-  grid-template-columns: minmax(16rem, min(calc(100dvh - 14rem), 34rem)) minmax(18rem, 1fr);
-  gap: 1rem 1.25rem;
-  align-items: start;
-}
-.openings-board {
-  display: grid;
+  justify-items: start;
   gap: 0.6rem;
-  min-width: 0;
 }
-.explorer-nav {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-.explorer {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  min-width: 0;
-}
-.explorer > h2 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.55rem;
-  font-size: 1.2rem;
+.openings-moves h2 {
   overflow-wrap: anywhere;
 }
-.explorer-eco {
-  color: var(--faint);
-  font-size: 0.85rem;
-  font-weight: 550;
+.openings-sub {
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
 }
-/* The path reads like OM:08c: the current move bold and green, no pill. */
-.explorer-path .line-move[aria-current='step'] {
-  background: none;
-  color: var(--accent-strong);
-  font-weight: 700;
-}
-.explorer-count {
-  color: var(--muted);
-  font-size: 0.93rem;
-}
-.explorer-moves-title {
-  margin-top: 0.35rem;
-  font-size: 0.95rem;
-}
-.next-moves {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-block: 1px solid var(--border);
-}
-/* Rows read like OpenMoves' button.game-row: the move in bold, the whole row its hit area (the button's
-   ::after covers it), hover on the row; Review → sits above that layer as its own link. */
-.move-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr) auto;
+/* One line and the button that helps: no openings yet, the names didn't load. */
+.openings-empty {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.75rem;
-  padding-block: 0.55rem;
+  gap: 0.5rem 0.75rem;
 }
-@supports (grid-template-columns: subgrid) {
-  /* One move column for every row, as wide as the longest move. */
-  .next-moves {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr) auto;
-    column-gap: 0.75rem;
-  }
-  .move-row {
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-  }
+
+/* ---- tables -------------------------------------------------------------------------- */
+.openings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
 }
-.move-row:hover {
+.openings-table :is(th, td) {
+  padding: 0.38rem 0.35rem;
+  font-weight: inherit;
+  text-align: left;
+  vertical-align: middle;
+}
+.openings-table thead th {
+  padding-top: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.openings-table tbody tr {
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.openings-table tbody tr:hover {
   background: var(--surface-2);
 }
-.move-btn {
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: 650;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.move-btn::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 6px;
-}
-.move-btn:focus-visible {
-  outline: none;
-}
-.move-btn:focus-visible::after {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-.move-stats {
-  color: var(--muted);
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-.move-flag {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem 0.6rem;
-  justify-self: end;
-  min-width: 0;
-}
-.move-review {
-  position: relative;
-  z-index: 1;
-  font-size: 0.9rem;
+.openings-table tbody th {
   font-weight: 600;
-  white-space: nowrap;
-}
-.explorer-empty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-/* ── Your openings ──────────────────────────────────────────────────── */
-.families {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-.family-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-block: 1px solid var(--border);
-}
-.family-row + .family-row {
-  border-top: 1px solid var(--border);
-}
-.family-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 5.5rem minmax(0, 1.6fr) 7rem;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-  padding: 0.6rem 0.35rem;
-  font-size: 0.94rem;
-}
-.family-toggle,
-.family-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 0;
-  font-weight: 600;
-  text-align: left;
   overflow-wrap: anywhere;
 }
-.family-toggle {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-.family-toggle::before {
-  content: '';
-  flex: none;
-  width: 0.4rem;
-  height: 0.4rem;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-  transition: transform 0.12s;
-}
-.family-toggle[aria-expanded='true']::before {
-  transform: rotate(45deg);
-}
-.family-toggle:hover {
-  color: var(--accent);
-}
-/* Rows without variations line up with the toggles' text. */
-.family-line > .family-name {
-  padding-left: 0.85rem;
-}
-.family-eco {
-  color: var(--faint);
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-.family-stats {
-  color: var(--muted);
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-.family-mistakes {
-  justify-self: end;
-  font-size: 0.9rem;
-  font-weight: 600;
+.openings-table .num {
+  text-align: right;
   white-space: nowrap;
 }
-.variation-rows {
-  list-style: none;
-  margin: 0 0 0.4rem;
-  padding: 0;
+/* A row's link reads as its text: the whole row is the target. */
+.openings-table tbody th > a {
+  color: inherit;
+  text-decoration: none;
 }
-.variation-row {
-  padding-block: 0.35rem;
+/* The family the board is in, and its variations under it. */
+.openings-table tr.current:not(.variation) {
+  background: var(--accent-soft);
 }
-.variation-row > .family-name {
-  padding-left: 1.7rem;
+.openings-table tr.current > th {
+  color: var(--accent-strong);
+}
+.openings-table tr.variation > :is(th, td) {
+  padding-block: 0.28rem;
+  font-size: 0.88rem;
+}
+.openings-table tr.variation > th {
+  padding-left: 1.1rem;
   font-weight: 450;
 }
-.families-more {
-  align-self: flex-start;
+.openings-table tr.variation.current > th {
+  font-weight: 600;
 }
-.families-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
+.openings-table tr.more {
+  border-top: 0;
+  cursor: auto;
+}
+.openings-table tr.more:hover {
+  background: none;
+}
+.openings-table tr.more > td {
+  padding-left: 1.1rem;
+}
+.openings-move {
+  font-weight: 650;
+  white-space: nowrap;
+}
+/* The results bar takes what the other columns leave; on a phone its heading wraps. */
+.openings-table .openings-bar-col {
+  width: 100%;
+  white-space: normal;
 }
 
-/* ── Book choices ───────────────────────────────────────────────────── */
-.book-choices > summary {
+/* ---- White wins, draws, Black wins: lichess.org's explorer bar ------------------------ */
+.results-bar {
+  --white: #fff;
+  --white-text: #333;
+  --draws: #a6a39c;
+  --draws-text: #1f1e1b;
+  --black: #4a4844;
+  --black-text: #fff;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  min-width: 3rem;
+  height: 1.2rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.72rem;
   font-weight: 600;
-  list-style: none;
-  cursor: pointer;
+  line-height: calc(1.2rem - 2px);
+  container-type: inline-size;
 }
-.book-choices > summary::-webkit-details-marker,
-.book-repertoire > summary::-webkit-details-marker {
-  display: none;
+.results-bar > span {
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
 }
-.book-choices > summary::after {
-  content: '';
-  width: 0.42rem;
-  height: 0.42rem;
-  margin: 0 0.35rem 0.2rem;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
+.results-bar > .white {
+  background: var(--white);
+  color: var(--white-text);
 }
-.book-choices[open] > summary::after {
-  margin-top: 0.35rem;
-  transform: rotate(225deg);
+.results-bar > .draws {
+  background: var(--draws);
+  color: var(--draws-text);
 }
-.book-choices > summary:hover,
-.book-choices[open] > summary {
-  color: var(--accent);
+.results-bar > .black {
+  background: var(--black);
+  color: var(--black-text);
 }
-.book-body {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
+/* A narrow bar keeps the numbers of its wide parts only, and a very narrow one none (its label has them). */
+@container (max-width: 9rem) {
+  .results-bar > .tight {
+    color: transparent;
+  }
 }
-.book-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-block: 1px solid var(--border);
+@container (max-width: 5rem) {
+  .results-bar > :is(.white, .draws, .black) {
+    color: transparent;
+  }
 }
-.book-row {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
-}
-.book-name,
-.book-count {
-  color: var(--muted);
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
-}
-.book-repertoire > summary {
-  color: var(--muted);
-  font-size: 0.9rem;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-}
-.book-repertoire > summary::before {
-  content: '▸ ';
-}
-.book-repertoire[open] > summary::before {
-  content: '▾ ';
-}
-.book-repertoire > .book-rows {
-  margin-top: 0.5rem;
+@media (prefers-color-scheme: dark) {
+  .results-bar {
+    --white: #dcd9d2;
+    --white-text: #1f1e1b;
+    --draws: #85827b;
+    --draws-text: #12110f;
+    --black: #0e0d0b;
+    --black-text: #ece9e2;
+  }
 }
 
-/* ── Narrow screens: one column (side switch, board, explorer, openings, book choices) ── */
-@media (max-width: 760px) {
-  .openings-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* Name, ECO and the mistakes link on the first line; the numbers under them. */
-  .family-line {
-    grid-template-columns: minmax(0, 1fr) 5.5rem 7rem;
-    grid-template-areas:
-      'name eco link'
-      'stats stats stats';
-    gap: 0.15rem 0.6rem;
-  }
-  .family-toggle,
-  .family-name {
-    grid-area: name;
-  }
-  .family-eco {
-    grid-area: eco;
-  }
-  .family-mistakes {
-    grid-area: link;
-  }
-  .family-stats {
-    grid-area: stats;
-    padding-left: 0.85rem;
-  }
-  .variation-row > .family-stats {
-    padding-left: 1.7rem;
-  }
-}
-@media (max-width: 520px) {
-  .family-line {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'name link'
-      'stats stats';
-  }
-  .family-eco {
-    display: none;
-  }
-  .next-moves,
-  .move-row {
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: 0.75rem;
-  }
-  .move-row {
-    min-height: var(--touch);
-    padding-block: 0.4rem;
-  }
-  @supports (grid-template-columns: subgrid) {
-    .move-row {
-      grid-template-columns: subgrid;
-    }
-  }
-  .move-stats {
-    font-size: 0.85rem;
-  }
-  .move-flag {
-    grid-column: 2;
-    justify-self: start;
-  }
-  .book-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .book-name {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .book-count {
-    justify-self: end;
-  }
-  .book-row > .btn {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-  .book-choices > summary {
-    min-height: var(--touch);
-  }
-}
-@media (forced-colors: active) {
-  .move-btn:focus-visible::after {
-    outline-color: Highlight;
+/* Finger-sized rows. */
+@media (pointer: coarse) {
+  .openings-table tbody :is(th, td),
+  .openings-table tr.variation > :is(th, td) {
+    padding-block: 0.65rem;
   }
 }

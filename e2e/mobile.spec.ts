@@ -124,7 +124,7 @@ for (const phone of PHONES) {
       await expectNoHorizontalScroll(page, width, 'Your data');
       await tools.getByRole('link', { name: /^Openings/ }).tap();
       await expect(page.getByRole('heading', { level: 1, name: 'Openings' })).toBeVisible();
-      await expect(page.locator('.next-moves .move-row').first()).toBeVisible();
+      await expect(page.locator('.openings-next tbody tr').first()).toBeVisible();
       await expectNoHorizontalScroll(page, width, 'Openings');
     });
   });

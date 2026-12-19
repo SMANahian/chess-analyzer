@@ -1,136 +1,185 @@
-// "Your openings as White": your games grouped by opening family and variation (openingsSummary +
-// groupFamilies), with your score and a link to the mistakes in each.
+// Your openings as White or Black (openingsSummary grouped by family), left of the board. A row takes
+// the board to the line most of those games played to reach that opening; the family the board is in
+// lists its variations under it.
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
-import { applyFilters, openingsSummary } from '../../core/filters';
+import { openingsSummary } from '../../core/filters';
 import type { OpeningBook } from '../../core/openings';
-import type { Color, ViewMistake } from '../../core/types';
+import type { Color } from '../../core/types';
 import * as store from '../../state/store';
-import { colorName, plural } from '../components/format';
-import { useNow } from '../components/hooks';
-import { groupFamilies, inOpening, type Family } from '../components/leakView';
-import { SkeletonRows } from '../components/Skeleton';
+import { colorName, formatCount, formatPercent } from '../components/format';
+import { groupFamilies, openingFamily, type Family } from '../components/leakView';
+import { isPlainLeftClick } from '../components/shell';
 import { href } from '../router';
-import { rowText, splitFamilies, variationName } from './openingsView';
+import { foldedRows, MIN_VARIATIONS, openingLines, variationName } from './openingsView';
 
 export interface FamiliesProps {
   side: Color;
   /** undefined while the book loads, null when it failed. */
   book: OpeningBook | null | undefined;
+  /** The name of the board's position (the deepest named one along its line). */
+  current: string | undefined;
+  /** The address of the explorer at a line. */
+  lineHref(path: readonly string[]): string;
+  onGo(path: readonly string[]): void;
   onRetry(): void;
 }
 
-const countIn = (ms: readonly ViewMistake[], name: string): number => ms.filter(m => inOpening(m, name)).length;
-
-/** Keyed by side by the page, so open families and "Show more" start over on the other side. */
-export function Families({ side, book, onRetry }: FamiliesProps): JSX.Element {
+/** Keyed by side by the page, so "Show more" starts over on the other side. */
+export function Families({ side, book, current, lineHref, onGo, onRetry }: FamiliesProps): JSX.Element {
   const games = store.games.value;
   const plies = store.settings.value.openingPlies;
-  const now = useNow(60_000);
+  const played = useMemo(() => games.filter(g => g.color === side).length, [games, side]);
   const rows = useMemo(() => (book ? openingsSummary(games, book, plies) : []), [games, book, plies]);
   const families = useMemo(() => groupFamilies(rows.filter(r => r.color === side)), [rows, side]);
-  // Mistakes under your filters, whatever the colour and opening filters say (the links set those).
-  const counted = useMemo(
-    () => applyFilters(store.mistakes.value, { ...store.filters.value, opening: null, color: side }, now),
-    [store.mistakes.value, store.filters.value, side, now],
-  );
-  const total = useMemo(() => games.filter(g => g.color === side).length, [games, side]);
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const lines = useMemo(() => (book ? openingLines(games, side, book, plies) : new Map<string, string[]>()), [games, side, book, plies]);
   const [showAll, setShowAll] = useState(false);
-  const { main, rest } = splitFamilies(families);
-  const shown = showAll ? families : main;
 
-  const toggle = (name: string): void => {
-    const next = new Set(open);
-    if (next.has(name)) next.delete(name);
-    else next.add(name);
-    setOpen(next);
-  };
-
-  let body: JSX.Element;
-  if (book === undefined) body = <SkeletonRows rows={4} label="Loading the openings book" />;
-  else if (book === null) {
-    body = (
-      <div class="families-error">
+  if (games.length === 0) {
+    return (
+      <div class="openings-empty">
+        <p class="muted">No games yet.</p>
+        <a class="btn sm" href={href('home')}>
+          Go to Practice
+        </a>
+      </div>
+    );
+  }
+  if (played === 0) return <p class="muted">No games as {colorName(side)}.</p>;
+  if (book === undefined) {
+    return (
+      <p class="muted" role="status">
+        Loading…
+      </p>
+    );
+  }
+  if (book === null) {
+    return (
+      <div class="openings-empty">
         <p class="error">Couldn’t load opening names.</p>
         <button type="button" class="btn sm" onClick={onRetry}>
           Try again
         </button>
       </div>
     );
-  } else if (families.length === 0) body = <p class="muted">No named openings yet.</p>;
-  else {
-    body = (
-      <>
-        <ol class="family-rows">
-          {shown.map(f => (
-            <FamilyRow key={f.name} f={f} total={total} side={side} counted={counted} open={open.has(f.name)} onToggle={() => toggle(f.name)} />
-          ))}
-        </ol>
-        {rest.length > 0 ? (
-          <button type="button" class="link small families-more" onClick={() => setShowAll(x => !x)}>
-            {showAll ? 'Show fewer' : `Show ${rest.length} more`}
-          </button>
-        ) : null}
-      </>
-    );
   }
-  return (
-    <section class="card families" aria-labelledby="families-title">
-      <h2 id="families-title">Your openings as {colorName(side)}</h2>
-      {body}
-    </section>
-  );
-}
+  if (families.length === 0) return <p class="muted">No named openings yet.</p>;
 
-interface FamilyRowProps {
-  f: Family;
-  total: number;
-  side: Color;
-  counted: readonly ViewMistake[];
-  open: boolean;
-  onToggle(): void;
-}
-
-function FamilyRow({ f, total, side, counted, open, onToggle }: FamilyRowProps): JSX.Element {
-  const expandable = f.variations.length > 1 || f.variations[0]?.name !== f.name;
-  const listId = `variations-${side}-${f.name.replace(/[^A-Za-z0-9]+/g, '-')}`;
+  const family = current ? openingFamily(current) : undefined;
+  // The family the board is in stays listed when the others are folded away.
+  const folded = foldedRows(families).filter(f => f.name !== family);
+  const shown = showAll ? families : families.filter(f => !folded.includes(f));
   return (
-    <li class="family-row">
-      <div class="family-line">
-        {expandable ? (
-          <button type="button" class="family-toggle" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={onToggle}>
-            {f.name}
-          </button>
-        ) : (
-          <span class="family-name">{f.name}</span>
-        )}
-        <span class="family-eco">{f.eco}</span>
-        <span class="family-stats">{rowText(f.games, total, f.score)}</span>
-        <MistakesLink name={f.name} side={side} count={countIn(counted, f.name)} />
-      </div>
-      {open && expandable ? (
-        <ul id={listId} class="variation-rows">
-          {f.variations.map(v => (
-            <li key={v.name} class="family-line variation-row">
-              <span class="family-name">{variationName(f.name, v.name)}</span>
-              <span class="family-eco">{v.eco}</span>
-              <span class="family-stats">{rowText(v.games, total, v.score)}</span>
-              <MistakesLink name={v.name} side={side} count={countIn(counted, v.name)} />
-            </li>
+    <div class="card openings-families">
+      <table class="openings-table">
+        <caption class="sr-only">Your openings as {colorName(side)}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Opening</th>
+            <th scope="col" class="num">
+              Games
+            </th>
+            <th scope="col" class="num">
+              Score
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map(f => (
+            <FamilyRows key={f.name} f={f} lines={lines} current={current} open={f.name === family} lineHref={lineHref} onGo={onGo} />
           ))}
-        </ul>
+        </tbody>
+      </table>
+      {folded.length > 0 ? (
+        <button type="button" class="link small" onClick={() => setShowAll(x => !x)}>
+          {showAll ? 'Show fewer' : `Show ${formatCount(folded.length)} more`}
+        </button>
       ) : null}
-    </li>
+    </div>
   );
 }
 
-function MistakesLink({ name, side, count }: { name: string; side: Color; count: number }): JSX.Element {
-  if (count === 0) return <span class="family-mistakes" />;
+interface FamilyRowsProps {
+  f: Family;
+  lines: ReadonlyMap<string, string[]>;
+  current: string | undefined;
+  /** The board is in this family: its variations show under it. */
+  open: boolean;
+  lineHref(path: readonly string[]): string;
+  onGo(path: readonly string[]): void;
+}
+
+function FamilyRows({ f, lines, current, open, lineHref, onGo }: FamilyRowsProps): JSX.Element {
+  const [showAll, setShowAll] = useState(false);
+  // A variation with the family's own name is the family's row.
+  const variations = open ? f.variations.filter(v => v.name !== f.name) : [];
+  const folded = foldedRows(variations, MIN_VARIATIONS).filter(v => v.name !== current);
+  const shown = showAll ? variations : variations.filter(v => !folded.includes(v));
   return (
-    <a class="family-mistakes" href={href('leaks', undefined, { opening: name, color: side })} aria-label={`${plural(count, 'mistake')} in ${name}`}>
-      {plural(count, 'mistake')}
-      <span aria-hidden="true"> →</span>
-    </a>
+    <>
+      <Row name={f.name} label={f.name} games={f.games} score={f.score} path={lines.get(f.name)} current={open} lineHref={lineHref} onGo={onGo} />
+      {shown.map(v => (
+        <Row
+          key={v.name}
+          variation
+          name={v.name}
+          label={variationName(f.name, v.name)}
+          games={v.games}
+          score={v.score}
+          path={lines.get(v.name)}
+          current={v.name === current}
+          lineHref={lineHref}
+          onGo={onGo}
+        />
+      ))}
+      {folded.length > 0 ? (
+        <tr class="variation more">
+          <td colSpan={3}>
+            <button type="button" class="link small" onClick={() => setShowAll(x => !x)}>
+              {showAll ? 'Show fewer' : `Show ${formatCount(folded.length)} more`}
+            </button>
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+interface RowProps {
+  name: string;
+  label: string;
+  games: number;
+  score: number;
+  path: readonly string[] | undefined;
+  current: boolean;
+  variation?: boolean;
+  lineHref(path: readonly string[]): string;
+  onGo(path: readonly string[]): void;
+}
+
+/** The whole row goes to the line; its link is what the keyboard and "Open in new tab" use. */
+function Row({ name, label, games, score, path, current, variation, lineHref, onGo }: RowProps): JSX.Element {
+  const cls = [variation ? 'variation' : '', current ? 'current' : ''].filter(Boolean).join(' ');
+  return (
+    <tr
+      class={cls || undefined}
+      onClick={e => {
+        if (!path || !isPlainLeftClick(e)) return;
+        e.preventDefault();
+        onGo(path);
+      }}
+    >
+      <th scope="row">
+        {path ? (
+          <a href={lineHref(path)} aria-current={current ? 'true' : undefined} aria-label={variation ? name : undefined}>
+            {label}
+          </a>
+        ) : (
+          label
+        )}
+      </th>
+      <td class="num">{formatCount(games)}</td>
+      <td class="num">{formatPercent(score)}</td>
+    </tr>
   );
 }
