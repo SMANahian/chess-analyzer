@@ -11,11 +11,6 @@ import { keyParts, shortcutGroups, type Shortcut } from './shortcuts';
 
 const open = signal(false);
 
-/** Opens the dialog (Help and the footer may offer a button for it). */
-export function openShortcutsDialog(): void {
-  open.value = true;
-}
-
 /** The keys of one row, each key name in a <kbd>. */
 export function ShortcutKeys({ keys }: { keys: string }): JSX.Element {
   return (
@@ -30,15 +25,14 @@ export function ShortcutKeys({ keys }: { keys: string }): JSX.Element {
   );
 }
 
-/** The shortcut table grouped by place (also used by Help → Keyboard shortcuts). */
-export function ShortcutTable({ headingLevel = 3 }: { headingLevel?: 2 | 3 }): JSX.Element {
+/** The shortcut table grouped by place. */
+function ShortcutTable(): JSX.Element {
   const on = shortcutsOn.value;
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
     <div class="shortcut-table">
       {shortcutGroups().map(g => (
         <section key={g.where} class="shortcut-group">
-          <Heading>{g.where}</Heading>
+          <h3>{g.where}</h3>
           <dl>
             {g.rows.map((row: Shortcut) => (
               <div key={`${row.keys}:${row.action}`} class={`shortcut-row${row.single && !on ? ' is-off' : ''}`}>
@@ -58,7 +52,7 @@ export function ShortcutTable({ headingLevel = 3 }: { headingLevel?: 2 | 3 }): J
   );
 }
 
-/** The "Single-key shortcuts" switch (also in Help and Practice › Advanced settings › Keyboard). */
+/** The "Single-key shortcuts" switch (also in Practice › Advanced settings › Keyboard). */
 export function SingleKeyToggle(): JSX.Element {
   return (
     <Toggle

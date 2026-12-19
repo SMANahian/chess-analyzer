@@ -42,7 +42,7 @@ export function useLeaveGuard(active: boolean): { request: LeaveRequest | null; 
     };
   }, [active]);
 
-  // The page is going away (Back, End session): settle an open question without navigating again.
+  // The page is going away (Back, a tab, a link): settle an open question without navigating again.
   useLayoutEffect(
     () => () => {
       pending.current?.resolve(false);

@@ -26,7 +26,7 @@ export function demoMistake(shortId: string): Mistake {
 /**
  * Opens the example report through Connect's "See an example report", then reloads, so that the
  * trainer routes the tests open next start from a page that finished starting up with the example
- * stored. The overview's counts show once its positions are loaded.
+ * stored. Practice opens on its first question once the positions are loaded.
  */
 export async function openExample(page: Page): Promise<void> {
   await openApp(page);
@@ -34,16 +34,16 @@ export async function openExample(page: Page): Promise<void> {
   // The start-up splash shows first: wait for Connect itself.
   await expect(button).toBeVisible({ timeout: 30_000 });
   await button.click();
-  await expect(page.locator('.practice-counts')).toBeVisible({ timeout: 30_000 });
+  await expect(taskCard(page)).toHaveAttribute('data-short-id', /./, { timeout: 30_000 });
   await page.reload();
-  await expect(page.locator('.practice-counts')).toBeVisible({ timeout: 30_000 });
+  await expect(taskCard(page)).toHaveAttribute('data-short-id', /./, { timeout: 30_000 });
 }
 
 /** A move as the trainer writes it ('6…e5'). */
 export const moveText = (fen: string, uci: string): string => moveLabel(fen, uci);
 
 export const taskCard = (page: Page): Locator => page.locator('section.drill-task');
-export const trainerBoard = (page: Page): Locator => page.locator('.drill-board .board');
+export const trainerBoard = (page: Page): Locator => page.locator('.practice-page .board-col .board');
 
 /** Waits for the task card to reach a phase of the card loop (data-phase: ask, turn, auto, done…). */
 export async function waitForPhase(page: Page, phase: string, timeout = 20_000): Promise<void> {

@@ -344,8 +344,6 @@ export const cleanSolve = (a: Attempt): boolean => !a.guided && a.failures === 0
 
 export type Tally = 'recalled' | 'shown' | 'missed';
 
-export const TALLY_LABELS: Readonly<Record<Tally, string>> = { recalled: 'Recalled', shown: 'Shown', missed: 'Missed' };
-
 /** One per position, by its first attempt: Missed after any failure, Shown after help or guidance, else Recalled. */
 export function tallyOf(a: Attempt): Tally {
   if (a.failures > 0) return 'missed';
@@ -395,18 +393,6 @@ export function scheduleText(s: Schedule, now: number): string {
     case 'retry-unscored':
     case 'unscored':
       return 'Not scored.';
-  }
-}
-
-/** The completion card's per-position "next due": "in 1 day", "in 10 minutes" or "not scored". */
-export function nextDueText(s: Schedule, now: number): string {
-  switch (s.kind) {
-    case 'graded':
-      return untilText(s.due, now);
-    case 'retry-failed':
-      return 'in 10 minutes';
-    default:
-      return 'not scored';
   }
 }
 

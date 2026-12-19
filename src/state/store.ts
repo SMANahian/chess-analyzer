@@ -1183,8 +1183,8 @@ function clearAppStorage(): void {
 
 /**
  * Deletes everything: jobs are cancelled, every table (settings and the eval cache included) is
- * cleared, and so is every `ca:` key in localStorage and sessionStorage (filters, visits,
- * shortcuts, filtersHidden, …) except `ca:lichessCooldownUntil`.
+ * cleared, and so is every `ca:` key in localStorage and sessionStorage (filters, shortcuts, …) except
+ * `ca:lichessCooldownUntil`.
  */
 export async function clearData(): Promise<void> {
   cancelJobs();

@@ -9,21 +9,6 @@
 }
 
 /* ---- left column ------------------------------------------------------------------- */
-.your-games {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.your-games:focus {
-  outline: none;
-}
-.site-row {
-  display: flex;
-  gap: 0.5rem;
-}
-.site-row .btn {
-  flex: none;
-}
 .filters-card .more-filters > summary {
   padding: 0.3rem 0;
   font-size: 0.93rem;

@@ -48,7 +48,8 @@ export function useGamesRequest(request: GamesRequest | null): void {
   }, [request?.n]);
 }
 
-export function YourGames(): JSX.Element | null {
+/** `job`: the running job's card here (Practice shows it beside the board instead). */
+export function YourGames({ job = true }: { job?: boolean }): JSX.Element | null {
   const self = store.selfProfile.value;
   if (!self) return null;
   const pgn = self.demo ? '' : pgnText(store.games.value);
@@ -58,8 +59,8 @@ export function YourGames(): JSX.Element | null {
       {SITES.map(site => (
         <SiteCard key={`${self.id}:${site.platform}`} {...site} />
       ))}
-      <ProgressCard profileId={self.id} />
-      <PgnImport id="games-pgn" buttonLabel="Upload PGN" buttonClass="btn block" />
+      {job ? <ProgressCard profileId={self.id} /> : null}
+      <PgnImport id="games-pgn" buttonClass="btn block" />
       {pgn ? <p class="muted small">{pgn}</p> : null}
     </div>
   );

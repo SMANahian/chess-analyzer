@@ -158,7 +158,7 @@ export function seenElements(page: Page, selector: string): Promise<string[]> {
 export function firstCancelOutsideJobCard(page: Page): Promise<string | null> {
   return page.getByRole('button', { name: 'Cancel' }).evaluateAll(buttons => {
     const first = buttons[0];
-    return !first || first.closest('.progress-card') ? null : first.outerHTML.slice(0, 300);
+    return !first || first.closest('.job') ? null : first.outerHTML.slice(0, 300);
   });
 }
 
@@ -211,8 +211,15 @@ async function squareCenter(board: Locator, square: string): Promise<{ x: number
 
 /** Plays a move by clicking its from- and to-square (standard UCI; promotions need the picker). */
 export async function clickMove(page: Page, board: Locator, uci: string): Promise<void> {
-  // Mouse clicks go to coordinates: the whole board in view first, clear of the sticky header.
-  await board.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  // Mouse clicks go to coordinates: the whole board in view first, clear of the sticky header. Then two
+  // frames, so the scroll event reaches chessground, which keeps the board's bounds until a scroll.
+  await board.evaluate(
+    el =>
+      new Promise<void>(resolve => {
+        el.scrollIntoView({ block: 'center' });
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
   for (const square of [uci.slice(0, 2), uci.slice(2, 4)]) {
     const p = await squareCenter(board, square);
     await page.mouse.click(p.x, p.y);

@@ -1,31 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { START_FEN, playUci, posFromFen, posKey } from '../../core/chess';
 import { REVEAL_AFTER_OPTIONS, type Grade, type Mistake, type MoveVerdict, type ReviewState, type RevealAfter, type StartMode } from '../../core/types';
-import {
-  advanceDelay,
-  afterVerdict,
-  cardSpec,
-  cleanSolve,
-  fenAfterStep,
-  flaggedKeysOf,
-  gradeAttempt,
-  isGraded,
-  newAttempt,
-  nextDueText,
-  playbackDelay,
-  practiceCards,
-  replayDelay,
-  revealThreshold,
-  routePlan,
-  scheduleText,
-  tallyOf,
-  untilText,
-  warmupAccepts,
-  withHelp,
-  type Attempt,
-  type AutoStep,
-  type TurnStep,
-} from './trainFlow';
+import { advanceDelay, afterVerdict, cardSpec, cleanSolve, fenAfterStep, flaggedKeysOf, gradeAttempt, isGraded, newAttempt, playbackDelay, practiceCards, replayDelay, revealThreshold, routePlan, scheduleText, tallyOf, untilText, warmupAccepts, withHelp, type Attempt, type AutoStep, type TurnStep } from './trainFlow';
 
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -371,11 +347,6 @@ describe('schedule and timing copy', () => {
     expect(scheduleText({ kind: 'retry-unscored' }, NOW)).toBe('Not scored.');
     expect(scheduleText({ kind: 'retry-failed' }, NOW)).toBe('You’ll see this again in 10 minutes.');
     expect(scheduleText({ kind: 'unscored' }, NOW)).toBe('Not scored.');
-  });
-  it('nextDueText for the completion rows', () => {
-    expect(nextDueText({ kind: 'graded', grade: 'good', due: NOW + 24 * 60 * MINUTE }, NOW)).toBe('in 1 day');
-    expect(nextDueText({ kind: 'retry-failed' }, NOW)).toBe('in 10 minutes');
-    expect(nextDueText({ kind: 'first-look' }, NOW)).toBe('not scored');
   });
   it('advanceDelay: a chosen delay wins; Automatic waits 800 ms after Recalled, 1350 ms otherwise', () => {
     expect(advanceDelay(0, 'recalled')).toBe(800);

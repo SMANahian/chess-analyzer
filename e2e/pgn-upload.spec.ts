@@ -8,7 +8,7 @@ test('PGN upload with the name picker', async ({ page, net }) => {
   const set = manifest.pgn;
   await choosePreset(page, 'Quick');
   await openApp(page);
-  await chooseFile(page, page.getByRole('button', { name: 'Upload a PGN file', exact: true }), fixturePath('upload.pgn'));
+  await chooseFile(page, page.getByRole('button', { name: 'Upload PGN', exact: true }), fixturePath('upload.pgn'));
 
   // The most frequent name (the file's owner) comes first and is pre-selected.
   const picker = page.getByRole('group', { name: /Which of these is you\?/ });
@@ -20,7 +20,7 @@ test('PGN upload with the name picker', async ({ page, net }) => {
   await page.getByRole('button', { name: 'Import games' }).click();
 
   await expect(page.locator('.toast')).toHaveText(`Imported ${set.count} games · ${set.skipped} skipped (variants or no moves).`);
-  await expect(page.getByRole('heading', { level: 1, name: set.hero, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice', exact: true })).toBeVisible();
   const self = await waitForAnalysis(page);
   expect(self).toMatchObject({ name: set.hero, aliases: [set.hero.toLowerCase()], accounts: [] });
 
@@ -34,7 +34,7 @@ test('PGN upload with the name picker', async ({ page, net }) => {
     // Quick: triage depth 8, confirm depth 10.
     expect(mistakes.get(plantedShortId(p)), p.move_san).toMatchObject({ move: p.move_uci, severity: 'blunder', count: p.times_played, evalDepth: 10 });
   }
-  await expect(page.locator('.page-sub')).toHaveText(`Imported from PGN · ${set.count} games`);
+  await expect(page.locator('#your-games')).toContainText(`Imported from PGN · ${set.count} games`);
   // A local file: no request left the page.
   expect(net.requests).toEqual([]);
 });

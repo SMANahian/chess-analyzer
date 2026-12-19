@@ -10,7 +10,6 @@ import type { AnalysisProgress, SourceErrorKind, SyncProgress } from '../../core
 import { errorLine, friendlyError } from './errors';
 import { formatCountdown, formatCount, formatEta, formatPercent, plural, platformName } from './format';
 import { toast, useNow } from './hooks';
-import { Icon } from './Icon';
 import { useJobSurface } from './notices';
 import { ProgressBar } from './Progress';
 import { safeRead } from './safe';
@@ -177,7 +176,7 @@ const WORDED: ReadonlySet<SourceErrorKind> = new Set(['not-found', 'closed', 'ra
 /**
  * Pure: a failed download in the app's error copy, like Connect's alert and the store's notice, rather
  * than the source's raw message ("Could not reach lichess.org" → "Couldn’t reach Lichess. Check your
- * connection or ad-blocker."). Any other error keeps its message: the box's title says "Something went wrong".
+ * connection or ad-blocker."). Any other error keeps its message.
  */
 export function syncErrorLine(sync: Pick<SyncProgress, 'error' | 'errorKind' | 'account'>): string {
   const message = sync.error ?? '';
@@ -239,16 +238,6 @@ async function runRetry(target: RetryTarget): Promise<void> {
   } catch {
     // Errors surface through syncProgress / analysisProgress.
   }
-}
-
-/** Which first-run step is running: download, finding positions, Stockfish (the card no longer lists them). */
-export type JobStep = 0 | 1 | 2;
-
-export function jobStep(sync: SyncProgress | null, analysis: AnalysisProgress | null): JobStep | null {
-  if (sync?.phase === 'running' || sync?.phase === 'cooldown') return 0;
-  if (analysis?.phase === 'preparing') return 1;
-  if (analysis?.phase === 'evaluating') return 2;
-  return null;
 }
 
 /**
@@ -322,7 +311,7 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
           </button>
           {done.suggestPgn ? (
             <a class="btn sm subtle" href={href('leaks', undefined, { games: 'pgn' })}>
-              Upload a PGN file instead
+              Upload PGN instead
             </a>
           ) : null}
           <button type="button" class="btn sm subtle" onClick={() => setDismissed(done.key)}>

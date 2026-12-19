@@ -22,8 +22,3 @@ export function SkeletonRows({ rows = 5, label = 'Loading' }: { rows?: number; l
     </div>
   );
 }
-
-/** A square board placeholder of the board's size. */
-export function SkeletonBoard(): JSX.Element {
-  return <div class="skeleton skeleton-board" aria-hidden="true" />;
-}

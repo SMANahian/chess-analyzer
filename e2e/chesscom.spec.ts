@@ -7,8 +7,8 @@ import { manifest, plantedBlunders, plantedShortId } from './support/fixtures';
 test('Chess.com sync from the monthly archives', async ({ page, net }) => {
   const set = manifest.chesscom;
   await onboard(page, { chesscom: set.hero });
-  // Practice switches to the overview at once: the player's name heads it.
-  await expect(page.getByRole('heading', { level: 1, name: set.hero, exact: true })).toBeVisible();
+  // Connect gives way to Practice's board page at once.
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice', exact: true })).toBeVisible();
   const self = await waitForAnalysis(page);
   // The display spelling comes from the profile URL (the API's username is lower-case).
   expect(self.accounts).toEqual([{ platform: 'chesscom', username: set.hero }]);
@@ -37,9 +37,11 @@ test('Chess.com sync from the monthly archives', async ({ page, net }) => {
     });
   }
 
-  // The UI shows them: the overview's fact line, then Mistakes lists the planted habits.
+  // The UI shows them: Your games names the account and its games, then Mistakes lists the planted habits.
   await page.reload();
-  await expect(page.locator('.page-sub')).toContainText(`${set.hero} on Chess.com · ${set.count} games`);
+  const chesscom = page.locator('#your-games .site-card').filter({ hasText: 'Chess.com' });
+  await expect(chesscom).toContainText(`${set.count} games`);
+  await expect(chesscom.getByLabel('Chess.com username')).toHaveValue(set.hero);
   await page.goto('/#/leaks');
   await expect(page.locator('.ranking [data-short-id]').first()).toBeVisible();
   for (const p of blunders) await expect(page.locator(`.ranking [data-short-id="${plantedShortId(p)}"]`)).toContainText(p.move_san);

@@ -11,7 +11,7 @@ import { formatCount, formatPercent } from '../components/format';
 import { useNow } from '../components/hooks';
 import { fromKeyboard } from '../components/leakActions';
 import { isPlainLeftClick } from '../components/shell';
-import { SEVERITY_GLYPH } from '../components/SeverityPill';
+import { SEVERITY_GLYPH } from '../components/leakView';
 import { href } from '../router';
 import { mistakesByMove, positionLine, resultsAfter, resultShares, resultsLabel, shareText, type Results } from './openingsView';
 

@@ -21,7 +21,7 @@ test('offline after the first load: app shell, engine and example report from th
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Your repeated opening mistakes' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your games' })).toBeVisible();
   // (A page load without the cache would fail outright while offline.)
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 
@@ -45,7 +45,7 @@ test('offline after the first load: app shell, engine and example report from th
 
   // The example report, and a move it has never seen checked live by the app's engine pool.
   await page.getByRole('button', { name: 'See an example report', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: demo.profiles.find(p => p.kind === 'self')!.name, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice', exact: true })).toBeVisible();
   const leak = applyFilters(demo.mistakes, DEFAULT_FILTERS, Date.now())[0]!;
   const known = new Set([leak.move, leak.bestMove, ...leak.acceptable]);
   const fresh = legalMoves(leak.fen).find(m => !known.has(m.uci))!;

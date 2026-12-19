@@ -1,24 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mistake, ReviewState, SessionCard } from '../../core/types';
 import { afterVerdict, newAttempt, withHelp, type Attempt } from '../components/trainFlow';
-import {
-  advance,
-  hasRetries,
-  insertRetry,
-  isGuided,
-  isSinglePosition,
-  retriesLeft,
-  retryFor,
-  retryGrade,
-  scoredKind,
-  sessionKindOf,
-  settle,
-  startModeFor,
-  startQueue,
-  type Queue,
-  type QueueItem,
-  type SessionKind,
-} from './sessionQueue';
+import { advance, hasRetries, insertRetry, isGuided, isSinglePosition, retryFor, retryGrade, scoredKind, sessionKindOf, settle, startModeFor, startQueue, type Queue, type QueueItem, type SessionKind } from './sessionQueue';
 
 const NOW = 1_800_000_000_000;
 
@@ -138,15 +121,6 @@ describe('retries', () => {
     // Inserting twice for the same position does nothing the second time.
     const once = insertRetry(learn(4), { gap: 1, policy: 'full' });
     expect(insertRetry({ ...once, current: once.current }, { gap: 1, policy: 'full' }).upcoming).toHaveLength(4);
-  });
-
-  it('counts the retries left, the current one until it is finished', () => {
-    let q = finish(learn(2), A.guided());
-    expect(retriesLeft(q, false)).toBe(1);
-    q = advance(q);
-    expect(q.current?.retry).toBe('full');
-    expect(retriesLeft(q, false)).toBe(1);
-    expect(retriesLeft(q, true)).toBe(0);
   });
 
   it('the session ends when the round runs out', () => {

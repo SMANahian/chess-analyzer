@@ -109,17 +109,20 @@ main:focus {
     padding-inline: 0.45rem;
   }
 }
-/* The tools in one row, the page's controls at its end. */
+/* The tools in one row, the page's controls at its end; on the narrowest phones they wrap to a second row. */
 @media (max-width: 800px) {
   .topbar {
     position: static;
+    flex-wrap: wrap;
     height: auto;
     min-height: 3.5rem;
-    padding: 0.5rem 0.75rem;
-    gap: 0.35rem;
+    padding: 0.5rem;
+    gap: 0.25rem;
   }
   .tabs {
     flex: 1;
+    gap: 0.15rem;
+    padding: 2px;
   }
   .tabs a {
     display: inline-flex;
@@ -134,13 +137,24 @@ main:focus {
   }
   .page-controls {
     flex: none;
+    margin-left: auto;
+  }
+  .page-controls .btn {
+    justify-content: center;
+    min-width: 2.4rem;
+    min-height: 2.75rem;
+    padding-inline: 0.45rem;
   }
 }
 @media (max-width: 352px) {
   .topbar {
     padding-inline: 0.35rem;
   }
+  .tabs {
+    gap: 0;
+  }
   .tabs a {
+    padding-inline: 0.2rem;
     font-size: 0.86rem;
   }
 }

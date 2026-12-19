@@ -164,9 +164,9 @@ test.describe('#/settings', () => {
     await expect(page).toHaveURL(/#\/(\?settings=1)?$/);
   });
 
-  test('with a profile: Mistakes › Your games with Analysis settings open', async ({ page }) => {
+  test('with a profile: Mistakes with Analysis settings open in the left column', async ({ page }) => {
     await openExample(page, '#/settings');
-    await expect(page.locator('.your-games details.analysis-settings')).toHaveAttribute('open', '');
+    await expect(page.locator('.board-side details.analysis-settings')).toHaveAttribute('open', '');
     await expect(page).toHaveURL(/#\/leaks(\?games=settings)?$/);
   });
 });

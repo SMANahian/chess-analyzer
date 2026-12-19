@@ -4,26 +4,18 @@ import type { PracticeCounts } from '../../state/store';
 import {
   BACKUP_REMINDER_MS,
   accountsFrom,
-  browseHref,
-  browseStatus,
-  canUpdateGames,
   dataKnown,
   dropKind,
-  factsLine,
-  fixedInRecentGames,
+  finishedLine,
   otherTabJobFor,
-  progressFacts,
   progressPhase,
   sameNameOffer,
   settledState,
   sessionButtons,
   setAsideCount,
-  showsExtras,
   showsStorageNote,
-  sinceVisit,
   statusLine,
   statusParts,
-  subLine,
   type PhaseInput,
 } from './practiceView';
 
@@ -110,15 +102,6 @@ describe('statusLine', () => {
   });
 });
 
-describe('progressFacts', () => {
-  it('puts the status facts and the other facts on one line', () => {
-    expect(progressFacts(['Next review in 10 minutes'], '4 fixed in your recent games')).toBe('Next review in 10 minutes · 4 fixed in your recent games');
-    expect(progressFacts(['New positions are off', 'Next review in 1 hour'], '')).toBe('New positions are off · Next review in 1 hour');
-    expect(progressFacts([], 'Since last visit: 5 repeated')).toBe('Since last visit: 5 repeated');
-    expect(progressFacts([], '')).toBe('');
-  });
-});
-
 describe('progressPhase (first run and empty states)', () => {
   const input = (p: Partial<PhaseInput> = {}): PhaseInput => ({ trainable: 0, loading: false, running: false, games: 0, analyzed: false, setAside: 0, ...p });
 
@@ -143,11 +126,6 @@ describe('progressPhase (first run and empty states)', () => {
     expect(progressPhase(input({ games: 120 }))).toBe('not-analyzed');
     expect(progressPhase(input({ games: 120, analyzed: true }))).toBe('none-found');
     expect(progressPhase(input({ games: 120, analyzed: true, setAside: 3 }))).toBe('nothing-left');
-  });
-
-  it('shows Settings and Browse positions only once there is something to practice', () => {
-    expect(showsExtras('ready')).toBe(true);
-    for (const phase of ['loading', 'running', 'no-games', 'not-analyzed', 'none-found', 'nothing-left'] as const) expect(showsExtras(phase)).toBe(false);
   });
 });
 
@@ -203,35 +181,6 @@ describe('otherTabJobFor', () => {
     expect(otherTabJobFor('me', { busy: true, profileId: 'scout-1' })).toBe(false);
     expect(otherTabJobFor('me', { busy: false, profileId: null })).toBe(false);
     expect(otherTabJobFor('me', { busy: false, profileId: 'me' })).toBe(false);
-  });
-});
-
-describe('subLine', () => {
-  it('lists the accounts and the games', () => {
-    const accounts = [
-      { platform: 'lichess' as const, username: 'TestHero' },
-      { platform: 'chesscom' as const, username: 'testhero' },
-    ];
-    expect(subLine({ accounts: accounts.slice(0, 1) }, 120)).toBe('TestHero on Lichess · 120 games');
-    expect(subLine({ accounts }, 1)).toBe('TestHero on Lichess · testhero on Chess.com · 1 game');
-    expect(subLine({ accounts }, 0)).toBe('TestHero on Lichess · testhero on Chess.com');
-  });
-
-  it('names PGN imports and the example', () => {
-    expect(subLine({ accounts: [] }, 120)).toBe('Imported from PGN · 120 games');
-    expect(subLine({ accounts: [], demo: true }, 500)).toBe('Example report · 500 games');
-    expect(subLine({ accounts: [], demo: true }, 1500)).toBe('Example report · 1,500 games');
-  });
-
-  it('leaves out a count of 0 (no games yet, or still loading)', () => {
-    expect(subLine({ accounts: [], demo: true }, 0)).toBe('Example report');
-    expect(subLine({ accounts: [] }, 0)).toBe('Imported from PGN');
-  });
-
-  it('offers Update games only for accounts, never for the example', () => {
-    expect(canUpdateGames({ accounts: [{ platform: 'lichess', username: 'x' }] })).toBe(true);
-    expect(canUpdateGames({ accounts: [] })).toBe(false);
-    expect(canUpdateGames({ accounts: [{ platform: 'lichess', username: 'x' }], demo: true })).toBe(false);
   });
 });
 
@@ -298,74 +247,19 @@ function mistake(p: Partial<Mistake> = {}): Mistake {
   };
 }
 
-describe('sinceVisit', () => {
-  const since = NOW - 3 * DAY;
-
-  it('is empty without a previous visit', () => {
-    expect(sinceVisit([mistake({ lastOutcome: 'fixed' })], 0)).toEqual({ fixed: [], repeated: [] });
-  });
-
-  it('sorts mistakes met again after the visit into fixed and repeated, newest first', () => {
-    const fixedOld = mistake({ id: 'a', lastOutcome: 'fixed', lastPlayedAt: NOW - 2 * DAY, occurrences: [occ('g', NOW - 2 * DAY)] });
-    const fixedNew = mistake({ id: 'b', lastOutcome: 'fixed', lastPlayedAt: NOW - HOUR, occurrences: [occ('g', NOW - HOUR)] });
-    const repeated = mistake({ id: 'c', lastOutcome: 'habit' });
-    const before = mistake({ id: 'd', lastOutcome: 'fixed', lastPlayedAt: since - HOUR, occurrences: [occ('g', since - HOUR)] });
-    const other = mistake({ id: 'e', lastOutcome: 'other-bad' });
-    const book = mistake({ id: 'f', kind: 'book', lastOutcome: 'habit' });
-    const ignored = mistake({ id: 'g', status: 'ignored', lastOutcome: 'fixed' });
-    const result = sinceVisit([fixedOld, repeated, before, fixedNew, other, book, ignored], since);
-    expect(result.fixed.map(m => m.id)).toEqual(['b', 'a']);
-    expect(result.repeated.map(m => m.id)).toEqual(['c']);
-  });
-
-  it('counts a mistake as met again from its newest occurrence', () => {
-    const m = mistake({ lastOutcome: 'habit', lastPlayedAt: since - DAY, occurrences: [occ('g', NOW - HOUR, 'e7e5')] });
-    expect(sinceVisit([m], since).repeated).toHaveLength(1);
+describe('finishedLine', () => {
+  it('says how many were practiced, then what is due or when the next review is', () => {
+    expect(finishedLine(6, { dueReviews: 0, nextDue: NOW + 10 * 60_000 }, NOW)).toBe('6 positions practiced. Next review in 10 minutes.');
+    expect(finishedLine(1, { dueReviews: 2, nextDue: NOW }, NOW)).toBe('1 position practiced. 2 positions due.');
+    expect(finishedLine(3, { dueReviews: 0, nextDue: undefined }, NOW)).toBe('3 positions practiced.');
+    expect(finishedLine(4, null, NOW)).toBe('4 positions practiced.');
   });
 });
 
-describe('facts', () => {
-  it('counts listed positions whose latest game had the better move', () => {
-    const ms = [
-      mistake({ lastOutcome: 'fixed' }),
-      mistake({ lastOutcome: 'fixed', confidence: 'low' }),
-      mistake({ lastOutcome: 'fixed', kind: 'book' }),
-      mistake({ lastOutcome: 'fixed', count: 1 }),
-      mistake({ lastOutcome: 'fixed', status: 'mastered' }),
-      mistake({ lastOutcome: 'fixed', dormant: true }),
-      mistake({ lastOutcome: 'fixed', snoozedUntil: NOW + DAY }),
-      mistake({ lastOutcome: 'fixed', snoozedUntil: NOW - DAY }),
-      mistake({ lastOutcome: 'habit' }),
-    ];
-    expect(fixedInRecentGames(ms, NOW)).toBe(2);
-  });
-
+describe('setAsideCount', () => {
   it('counts what the player set aside', () => {
     const ms = [mistake(), mistake({ status: 'mastered' }), mistake({ status: 'ignored' }), mistake({ snoozedUntil: NOW + DAY }), mistake({ snoozedUntil: NOW - DAY })];
     expect(setAsideCount(ms, NOW)).toBe(3);
-  });
-
-  it('says it in numbers, leaving out what is zero', () => {
-    expect(factsLine(4, { fixed: 2, repeated: 5 })).toBe('4 fixed in your recent games · Since last visit: 2 fixed, 5 repeated');
-    expect(factsLine(0, { fixed: 0, repeated: 5 })).toBe('Since last visit: 5 repeated');
-    expect(factsLine(3, { fixed: 0, repeated: 0 })).toBe('3 fixed in your recent games');
-    expect(factsLine(1, null)).toBe('1 fixed in your recent games');
-    expect(factsLine(0, null)).toBe('');
-  });
-});
-
-describe('Browse positions', () => {
-  it('names each position’s state', () => {
-    expect(browseStatus(undefined, NOW)).toBe('new');
-    expect(browseStatus({ due: NOW - 1 }, NOW)).toBe('due');
-    expect(browseStatus({ due: NOW }, NOW)).toBe('due');
-    expect(browseStatus({ due: NOW + DAY }, NOW)).toBe('up-to-date');
-  });
-
-  it('links one position with its start override', () => {
-    expect(browseHref('abc0000001', undefined)).toBe('#/train?leak=abc0000001&from=home');
-    expect(browseHref('abc0000001', 'direct')).toBe('#/train?leak=abc0000001&start=direct&from=home');
-    expect(browseHref('abc0000001', 'warmup')).toBe('#/train?leak=abc0000001&start=warmup&from=home');
   });
 });
 

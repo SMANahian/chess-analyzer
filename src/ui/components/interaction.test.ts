@@ -1,47 +1,25 @@
-// Pure pieces of the UI's interaction fixes: confirmation guards, key handling, focus on navigation,
-// page titles, search debounce, memoised props and the status toasts.
+// Pure pieces of the UI's interaction fixes: key handling, focus on navigation, page titles, search
+// debounce and the status toasts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageTitle } from '../pageTitle';
 import { parseHash } from '../router';
-import { MIN_CONFIRM_MS, confirmStep, isDeliberateClick } from './buttons';
 import { CHARACTER_SHORTCUTS, isKeyShortcut } from './gestures';
 import { debounce } from './hooks';
 import { statusToastText } from './leakActions';
-import { shallowEqual } from './memo';
-import { NO_TRAINING, safeRead } from './safe';
+import { safeRead } from './safe';
 import { focusesMain } from './shell';
 
 const NOW = Date.UTC(2026, 9, 8, 12);
 
-describe('two-step delete (ConfirmButton)', () => {
-  it('a first click only arms it', () => {
-    expect(confirmStep(null, NOW, 1)).toBe('arm');
-  });
-  it('the second click of a double-click, or one right after arming, does nothing', () => {
-    expect(confirmStep(NOW, NOW + 120, 2)).toBe('ignore');
-    expect(confirmStep(NOW, NOW + 120, 1)).toBe('ignore');
-    expect(confirmStep(NOW, NOW + MIN_CONFIRM_MS - 1, 0)).toBe('ignore'); // auto-repeated Enter
-  });
-  it('a separate click later confirms (mouse or keyboard)', () => {
-    expect(confirmStep(NOW, NOW + MIN_CONFIRM_MS, 1)).toBe('confirm');
-    expect(confirmStep(NOW, NOW + 2000, 0)).toBe('confirm');
-  });
-  it('the dialog’s destructive button ignores clicks right after it opened and repeated clicks', () => {
-    expect(isDeliberateClick(NOW, NOW + 100, 1)).toBe(false);
-    expect(isDeliberateClick(NOW, NOW + 900, 2)).toBe(false);
-    expect(isDeliberateClick(NOW, NOW + 900, 1)).toBe(true);
-    expect(isDeliberateClick(NOW, NOW + 900, 0)).toBe(true);
-  });
-});
-
 describe('app shell', () => {
   it('reads through a failing view with a fallback instead of throwing', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fallback = { dueReviews: 0 };
     expect(
       safeRead(() => {
         throw new TypeError('Cannot read properties of null (reading "filter")');
-      }, NO_TRAINING),
-    ).toBe(NO_TRAINING);
+      }, fallback),
+    ).toBe(fallback);
     expect(safeRead(() => 7, 0)).toBe(7);
     err.mockRestore();
   });
@@ -97,12 +75,6 @@ describe('keyboard shortcuts', () => {
 });
 
 describe('mistake lists', () => {
-  it('memoised rows compare their props shallowly', () => {
-    const m = {};
-    expect(shallowEqual({ m, k: 1, href: '#/leaks/a' }, { m, k: 1, href: '#/leaks/a' })).toBe(true);
-    expect(shallowEqual({ m, k: 1 }, { m: {}, k: 1 })).toBe(false);
-    expect(shallowEqual<{ m: object; k: number; tab?: string }>({ m, k: 1 }, { m, k: 1, tab: 'mastered' })).toBe(false);
-  });
   it('names the mistake that moved after a status change, in one short sentence', () => {
     expect(statusToastText('mastered', '2…c4??', '3…Qa5?')).toBe('2…c4?? marked as mastered.');
     expect(statusToastText('restore', '2…c4??')).toBe('2…c4?? is active again.');

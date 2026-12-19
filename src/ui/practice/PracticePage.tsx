@@ -1,13 +1,15 @@
-// Practice (#/): Connect without an own profile, else the overview. In the main bundle.
-// `?settings=1` opens Connect's Analysis settings; with a profile, Analysis settings live in
-// Mistakes › Your games, so it redirects there.
+// Practice (#/), in the main bundle: Connect without an own profile, else practice starts on load
+// (PracticeSession). `?settings=1` opens Connect's Analysis settings; with a profile, Analysis settings
+// live in Mistakes › Your games, so it redirects there.
 import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { href, navigate, type PageProps } from '../router';
 import * as store from '../../state/store';
 import { Connect } from './Connect';
-import { Overview } from './Overview';
+import { PracticeSession } from './PracticeSession';
 import '../styles/practice.css';
+
+const MIXED: Readonly<Record<string, string>> = {};
 
 export default function PracticePage({ route }: PageProps): JSX.Element | null {
   const self = store.selfProfile.value;
@@ -17,5 +19,5 @@ export default function PracticePage({ route }: PageProps): JSX.Element | null {
   }, [toSettings]);
   if (!self) return <Connect route={route} />;
   if (toSettings) return null;
-  return <Overview key={self.id} profile={self} />;
+  return <PracticeSession key={self.id} query={MIXED} />;
 }

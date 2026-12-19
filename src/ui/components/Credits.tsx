@@ -1,4 +1,4 @@
-// The credits list (footer ▸ Credits, Help › Credits and licenses), rendered from siteInfo.CREDITS.
+// The credits list (footer ▸ Credits), rendered from siteInfo.CREDITS.
 // Licence files shipped with the build open in a new tab, so a running practice session stays put.
 import type { JSX } from 'preact';
 import { CREDITS, NOT_AFFILIATED, SHIPPED_LICENSES, shippedUrl, type Credit } from './siteInfo';

@@ -1,11 +1,12 @@
 // The trainer (#/train) on the example report: guided first looks and retries, the warm-up, skipping a
-// replay, the overview's session buttons, Next by keyboard, the completion card, the sound toggle and
-// sounds switched on mid-session, a resized board with reduced motion, the leave guard and End session.
+// replay, Next by keyboard and the finished card, the sound toggle and sounds switched on mid-session, a
+// resized board with reduced motion, the leave guard, and one position's Finish with its page note.
 import { sanOf } from '../src/core/chess';
 import { boardArrows, clickMove, expect, test } from './support/app';
 import {
   audioCounts,
   currentMistake,
+  demoMistakes,
   moveText,
   openExample,
   piecesOffBoard,
@@ -33,12 +34,8 @@ test.describe('practice', () => {
     await waitForPhase(page, 'done');
     // Green, without "Correct ·": the move was shown.
     await expect(page.locator('#task-heading')).toHaveText(moveText(first.fen, first.bestMove));
-    // A first look isn't scored: no schedule line; the stats count the retry to come.
+    // A first look isn't scored: no schedule line.
     await expect(taskCard(page).locator('.schedule')).toHaveCount(0);
-    await expect(page.locator('.drill-stats')).toContainText('1 retry left');
-    const tally = page.locator('.session-tally > span');
-    await expect(tally.nth(1)).toHaveText(/^1\s*Shown$/);
-    await expect(tally.nth(0)).toHaveText(/^0\s*Recalled$/);
 
     // Within the next 4 positions the first one returns with the RETRY badge.
     let retried = false;
@@ -57,7 +54,6 @@ test.describe('practice', () => {
       await waitForPhase(page, 'done');
     }
     expect(retried, 'the first position came back within 4 positions').toBe(true);
-    await expect(tally.nth(1)).toHaveText(/^\d+\s*Shown$/);
   });
 
   test('Warm-up: your moves, the replies, a miss and the question', async ({ page }) => {
@@ -100,7 +96,6 @@ test.describe('practice', () => {
     }
     await waitForPhase(page, 'ask');
     await expect(page.locator('#task-heading')).toHaveText(/^(White|Black) to move$/);
-    await expect(page.locator('.drill-stats')).toContainText('1 warm-up miss');
   });
 
   test('Space 500 ms into a replay skips to the question', async ({ page }) => {
@@ -122,21 +117,7 @@ test.describe('practice', () => {
     await expect(live.getByLabel('Type a move')).toHaveCount(0);
   });
 
-  test('the overview’s Review and Learn buttons start those sessions', async ({ page }) => {
-    const progress = page.getByRole('region', { name: 'Progress', exact: true });
-    await progress.getByRole('link', { name: /^Review \d+/ }).click();
-    await expect(page).toHaveURL(/#\/train\?mode=review$/);
-    await expect(taskCard(page)).toBeVisible();
-    await expect(taskCard(page).locator('.badge')).toHaveText(/^review$/i);
-    // The kind first, so a narrow topbar's ellipsis cuts the qualifier.
-    await expect(page.getByRole('banner').locator('.session-chip')).toHaveText('Review · Example');
-    await page.goBack();
-    await progress.getByRole('link', { name: /^Learn \d+/ }).click();
-    await expect(page).toHaveURL(/#\/train\?mode=learn(&more=1)?$/);
-    await expect(taskCard(page)).toBeVisible();
-  });
-
-  test('→ and Enter press Next; the completion card shows Finish and the tally', async ({ page }) => {
+  test('→ and Enter press Next; the last one ends on Session finished', async ({ page }) => {
     await page.goto('/#/train?mode=review&start=direct');
     const keys = ['ArrowRight', 'Enter'];
     for (let i = 0; ; i++) {
@@ -153,10 +134,10 @@ test.describe('practice', () => {
       await expect(taskCard(page)).not.toHaveAttribute('data-short-id', id ?? '');
       expect(i, 'a review session ends').toBeLessThan(30);
     }
-    const complete = page.locator('.session-complete');
-    await expect(complete.locator('#task-heading')).toHaveText('Review complete');
-    await expect(complete.getByRole('button', { name: 'Finish' })).toBeVisible();
-    await expect(page.locator('.drill-stats')).toContainText('Recalled');
+    // The start position, what was done and when the next review is, then the sessions left to start.
+    await expect(page.locator('#task-heading')).toHaveText('Session finished');
+    await expect(taskCard(page).getByRole('status')).toHaveText(/^\d+ positions? practiced\./);
+    await expect(taskCard(page).getByRole('link', { name: /^Learn \d+/ })).toHaveClass(/\bfilled\b/);
   });
 
   test('the sound toggle flips without console errors', async ({ page }) => {
@@ -166,8 +147,8 @@ test.describe('practice', () => {
     });
     await page.goto('/#/train?mode=review&start=direct');
     await waitForPhase(page, 'ask');
-    // Named by its visible word; aria-pressed and the icon carry the state.
-    const toggle = page.getByRole('banner').getByRole('button', { name: 'Sound', exact: true });
+    // Named as the setting it switches; aria-pressed, the icon and its words carry the state.
+    const toggle = page.getByRole('banner').getByRole('button', { name: 'Board sounds', exact: true });
     const before = await toggle.getAttribute('aria-pressed');
     expect(before === 'true' || before === 'false').toBe(true);
     const flipped = before === 'true' ? 'false' : 'true';
@@ -181,25 +162,24 @@ test.describe('practice', () => {
   test('Board sounds switched on in Practice settings play from the next move', async ({ page }) => {
     await spyOnAudio(page);
     await page.reload();
-    // Sounds off on the overview.
-    const settings = page.getByRole('region', { name: 'Settings', exact: true });
-    await settings.getByText('Advanced settings', { exact: true }).click();
-    const off = settings.getByRole('switch', { name: 'Board sounds' });
-    if (await off.isChecked()) await off.click();
-    await expect(off).not.toBeChecked();
+    // Sounds off from the header (outside the board area, whose first pointerdown would start Web Audio).
+    const header = page.getByRole('banner').getByRole('button', { name: 'Board sounds', exact: true });
+    await expect(header).toBeVisible();
+    if ((await header.getAttribute('aria-pressed')) === 'true') await header.click();
+    await expect(header).toHaveAttribute('aria-pressed', 'false');
 
     await page.goto('/#/train?mode=review&start=direct');
     await waitForPhase(page, 'ask');
     // The first pointerdown in the trainer, while sounds are off, starts nothing.
     await page.locator('#task-heading').click();
     expect((await audioCounts(page)).contexts).toBe(0);
-    const live = page.locator('details.live-settings');
-    await live.locator(':scope > summary').click();
-    await live.getByText('Advanced settings', { exact: true }).click();
-    const on = live.getByRole('switch', { name: 'Board sounds' });
+    const settings = page.locator('.practice-settings');
+    await settings.getByText('Advanced settings', { exact: true }).click();
+    await settings.getByText('Board & sound', { exact: true }).click();
+    const on = settings.getByRole('switch', { name: 'Board sounds' });
     await on.click();
     await expect(on).toBeChecked();
-    await live.locator(':scope > summary').click();
+    await expect(header).toHaveAttribute('aria-pressed', 'true');
 
     const m = await currentMistake(page);
     await clickMove(page, trainerBoard(page), m.bestMove);
@@ -241,11 +221,17 @@ test.describe('practice', () => {
     await expect(taskCard(page)).toHaveAttribute('data-phase', 'done');
   });
 
-  test('End session goes to Practice with a page note', async ({ page }) => {
-    await page.goto('/#/train?mode=review&start=direct');
+  test('one position ends with Finish, back on its mistake with a page note', async ({ page }) => {
+    const m = demoMistakes().find(x => x.status === 'active');
+    if (!m) throw new Error('no active example mistake');
+    await page.goto(`/#/train?leak=${m.shortId}&start=direct&from=leaks`);
     await waitForPhase(page, 'ask');
-    await page.getByRole('button', { name: 'End session' }).click();
-    await expect(page).toHaveURL(/#\/$/);
-    await expect(page.locator('.page-note[role=status]')).toHaveText('Session ended.');
+    await clickMove(page, trainerBoard(page), m.bestMove);
+    await waitForPhase(page, 'done');
+    const finish = page.locator('.drill-next button');
+    await expect(finish).toHaveText('Finish');
+    await finish.click();
+    await expect(page).toHaveURL(new RegExp(`#/leaks/${m.shortId}$`));
+    await expect(page.locator('.page-note[role=status]')).toHaveText('Position practiced.');
   });
 });

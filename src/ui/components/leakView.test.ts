@@ -2,38 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { START_FEN, playUci } from '../../core/chess';
 import { DEFAULT_FILTERS, type Mistake, type Occurrence, type ViewFilters } from '../../core/types';
-import {
-  clearedFilters,
-  filterChipList,
-  filterChips,
-  groupByParent,
-  groupFamilies,
-  lastMoveLabel,
-  leakBoardLabel,
-  movesSoFar,
-  punishmentOf,
-  punishmentText,
-  standingText,
-  habitLabel,
-  inOpening,
-  lichessAnalysisUrl,
-  lineMoves,
-  lineText,
-  monthsOfSince,
-  openingFamily,
-  openingOptions,
-  parseLeakTab,
-  scoreSplit,
-  scoutBoardLabel,
-  sinceForMonths,
-  sinceNeedsReanchor,
-  statusBadge,
-  tabList,
-  tabOf,
-  toggleSpeed,
-  viewOfMistake,
-} from './leakView';
-import { moveLabel } from './format';
+import { clearedFilters, groupByParent, groupFamilies, lastMoveLabel, leakBoardLabel, movesSoFar, punishmentOf, standingText, habitLabel, inOpening, lichessAnalysisUrl, lineMoves, lineText, monthsOfSince, openingFamily, openingOptions, parseLeakTab, scoreSplit, scoutBoardLabel, sinceForMonths, sinceNeedsReanchor, statusBadge, tabList, tabOf, toggleSpeed, viewOfMistake } from './leakView';
 
 const NOW = Date.UTC(2026, 9, 8, 12);
 const DAY = 86_400_000;
@@ -227,28 +196,6 @@ describe('date range', () => {
 
 describe('filter summary', () => {
   const present = ['bullet', 'blitz', 'rapid'] as const;
-  it('lists only non-default filters', () => {
-    expect(filterChips(DEFAULT_FILTERS, present, NOW)).toEqual([]);
-    const chips = filterChips(
-      { ...DEFAULT_FILTERS, color: 'black', speeds: ['blitz', 'rapid'], ratedOnly: true, minGames: 3, minSeverity: 'blunder', showBook: true, opening: 'Sicilian Defense', since: sinceForMonths(6, NOW) },
-      present,
-      NOW,
-    );
-    expect(chips).toEqual(['Black only', 'Blitz, Rapid', 'Rated only', 'Last 6 months', 'In ≥ 3 games', 'Blunders only', 'Incl. book choices', 'Sicilian Defense']);
-  });
-  it('ignores excluded speeds that never occur', () => {
-    expect(filterChips({ ...DEFAULT_FILTERS, speeds: ['bullet', 'blitz', 'rapid'] }, present, NOW)).toEqual([]);
-  });
-  it('pairs each chip with the patch that removes just that filter', () => {
-    const filters: ViewFilters = { ...DEFAULT_FILTERS, color: 'white', ratedOnly: true, opening: 'Sicilian Defense' };
-    const chips = filterChipList(filters, ['blitz', 'rapid'], NOW);
-    expect(chips.map(c => [c.label, c.clear])).toEqual([
-      ['White only', { color: 'both' }],
-      ['Rated only', { ratedOnly: false }],
-      ['Sicilian Defense', { opening: null }],
-    ]);
-    expect(filterChips(filters, ['blitz', 'rapid'], NOW)).toEqual(chips.map(c => c.label));
-  });
   it('clears everything except search and sort', () => {
     const cleared = clearedFilters({ ...DEFAULT_FILTERS, color: 'white', query: 'nxe4', sort: 'recent', speeds: ['blitz'] });
     expect(cleared).toEqual({ ...DEFAULT_FILTERS, query: 'nxe4', sort: 'recent' });
@@ -293,28 +240,11 @@ describe('lines', () => {
 });
 
 describe('punishment copy', () => {
-  it('names the refutation and the material it wins', () => {
-    const p = punishmentOf(mistake());
-    expect(p.reply).toBe('6.Nxf7');
-    expect(punishmentText('5…Nxd5', { reply: '6.Nxf7', why: 'loses a piece', standing: '' })).toBe('5…Nxd5 loses a piece after 6.Nxf7.');
-  });
-  it('falls back to the resulting standing when no material changes hands', () => {
-    expect(punishmentText('5…Nxd5', { reply: '6.Nxf7', why: '', standing: 'you are clearly worse' })).toBe('After 6.Nxf7, you are clearly worse.');
-    expect(punishmentText('5…Nxd5', { why: '', standing: 'the game is about equal' })).toBe('The game is about equal.');
-  });
   it('words the standing from the player side', () => {
     expect(standingText({ cp: -250 })).toBe('you are clearly worse');
     expect(standingText({ cp: 10 })).toBe('the game is about equal');
     expect(standingText({ mate: -2 })).toBe('you get mated in 2');
     expect(standingText({ mate: 3 })).toBe('you can force mate in 3');
-  });
-  it('says when the player is still better, and what the best move keeps', () => {
-    const p = { reply: '9.Nxe4', why: '', standing: 'you are clearly better', instead: { best: '8…Rb7', standing: 'you are winning' } };
-    expect(punishmentText('8…Nxe4+', p)).toBe('After 9.Nxe4, you are still clearly better, but with 8…Rb7 you would be winning.');
-    expect(punishmentText('8…Nxe4+', { ...p, standing: 'you are winning' })).toBe('After 9.Nxe4, you are still winning, but less clearly than with 8…Rb7.');
-    // Black to move, so +300 (side to move) is good for Black: still better.
-    expect(punishmentOf(mistake({ scorePlayed: { cp: 300 }, scoreBest: { cp: 700 } })).instead).toEqual({ best: '5…Na5', standing: 'you are winning' });
-    expect(punishmentOf(mistake()).instead).toBeUndefined();
   });
   it('reads the standing from the mistake owner side (scores are side-to-move POV)', () => {
     expect(punishmentOf(mistake({ scorePlayed: { cp: -300 } })).standing).toBe('you are clearly worse');
@@ -344,7 +274,7 @@ describe('groupFamilies', () => {
   });
 });
 
-describe('explanations judged against the best line (demo data)', () => {
+describe('punishments judged against the best line (demo data)', () => {
   const demo = JSON.parse(readFileSync(new URL('../../../public/demo/demo.json', import.meta.url), 'utf8')) as { mistakes: Mistake[] };
   const byShort = (id: string): Mistake => {
     const m = demo.mistakes.find(x => x.shortId === id);
@@ -353,13 +283,12 @@ describe('explanations judged against the best line (demo data)', () => {
   };
 
   it('does not blame 3…Qa5 for the pawn that 3…e6 gives up as well', () => {
-    const m = byShort('e85a02ed2a');
-    const text = punishmentText(moveLabel(m.fen, m.move), punishmentOf(m));
-    expect(text).not.toContain('loses a pawn');
-    expect(text).toMatch(/^After 4\.Bxc4, /);
+    const p = punishmentOf(byShort('e85a02ed2a'));
+    expect(p.why).toBe('');
+    expect(p.reply).toBe('4.Bxc4');
   });
 
-  it('keeps the "loses …" sentence for a piece that really hangs', () => {
+  it('keeps "loses a piece" for a piece that really hangs', () => {
     const fen = ['e2e4', 'e7e5', 'g1f3', 'b8c6'].reduce((f, u) => playUci(f, u)!, START_FEN);
     // 3.Ng5?? Qxg5 against 3.Bc4 Nf6 4.d3 Bc5.
     const hang = mistake({
@@ -373,7 +302,7 @@ describe('explanations judged against the best line (demo data)', () => {
       scoreBest: { cp: 40 },
       scorePlayed: { cp: -560 },
     });
-    expect(punishmentText('3.Ng5', punishmentOf(hang))).toBe('3.Ng5 loses a piece after 3…Qxg5.');
+    expect(punishmentOf(hang)).toMatchObject({ reply: '3…Qxg5', why: 'loses a piece' });
   });
 });
 

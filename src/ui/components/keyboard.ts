@@ -16,7 +16,7 @@ function storedShortcuts(): boolean {
 }
 
 const shortcuts = signal(typeof localStorage === 'undefined' ? true : storedShortcuts());
-/** Single-key shortcuts are on (the keyboard shortcuts dialog, Help, Practice › Advanced settings). */
+/** Single-key shortcuts are on (the keyboard shortcuts dialog, Practice › Advanced settings). */
 export const shortcutsOn: ReadonlySignal<boolean> = shortcuts;
 
 export function setShortcutsOn(on: boolean): void {

@@ -1,5 +1,5 @@
-// The task card (`section.card.drill-task`): the context badge, the heading (#task-heading, the page's
-// one h1), at most one line under it, then the action: hint buttons and the move field, or Next.
+// The task card (`section.card.drill-task`, OpenMoves' question card): the context badge, the heading
+// (#task-heading), at most one line under it, then the action: hint buttons and the move field, or Next.
 import type { JSX, RefObject } from 'preact';
 import { useState } from 'preact/hooks';
 import { Badge } from '../components/Badge';
@@ -75,9 +75,9 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
           {badge.extra ? <span>{badge.extra}</span> : null}
           {done && opening ? <span title={opening}>{opening}</span> : null}
         </div>
-        <h1 id="task-heading" class={heading.tone === 'learned' ? 'learned-text' : heading.tone === 'playable' ? 'playable-text' : undefined}>
+        <h2 id="task-heading" class={heading.tone === 'learned' ? 'learned-text' : heading.tone === 'playable' ? 'playable-text' : undefined}>
           {heading.text}
-        </h1>
+        </h2>
         {line ? (
           <p class={`drill-line-text ${line.tone === 'error' ? 'error' : 'muted'}`} role={line.tone === 'status' ? 'status' : undefined}>
             {line.spinner ? <Spinner label="" size={16} /> : null}
@@ -107,7 +107,7 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
             />
           ) : null}
           <div class="drill-next" ref={nextRef}>
-            <NextButton class="btn filled" onClick={onNext} positionKey={`${s.seq}`} suspended={keysSuspended} title="Next position">
+            <NextButton class="btn filled block" onClick={onNext} positionKey={`${s.seq}`} suspended={keysSuspended} title="Next position">
               {nextLabel}
               {nextLabel === 'Finish' ? null : <span aria-hidden="true"> →</span>}
             </NextButton>
@@ -126,9 +126,7 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
                 disabled={busy}
               >
                 {hintLevel === 0 ? 'Hint' : 'Show move'}{' '}
-                <kbd class="kbd-hint" aria-hidden="true">
-                  H
-                </kbd>
+                <kbd aria-hidden="true">H</kbd>
               </button>
               {hintLevel === 0 ? (
                 <button type="button" class="btn subtle" onClick={() => send({ type: 'show' })} disabled={busy}>

@@ -1,18 +1,20 @@
-// The trainer: the board with the path, the task card, the stats and ▸ Practice settings,
-// going through a session's queue one position at a time. The card loop is a pure reducer
-// (session/cardMachine.ts); this component runs what each phase asks for (board replays, timers, the
-// engine) and handles saves, sounds, keys, focus, auto-advance, the session bar and the leave guard.
+// The trainer: Practice's board page while a session runs (the left column, the board with the path,
+// the task card), going through the session's queue one position at a time, then the finished card. The
+// card loop is a pure reducer (session/cardMachine.ts); this component runs what each phase asks for
+// (board replays, timers, the engine) and handles saves, sounds, keys, focus, auto-advance and the leave
+// guard.
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { sanOf, START_FEN } from '../../core/chess';
 import { gradeReview, newReview } from '../../core/srs';
 import type { SessionCard, StartMode } from '../../core/types';
 import { Board, type BoardController, type Replay } from '../components/Board';
-import { plural } from '../components/format';
+import { BoardPage } from '../components/BoardPage';
 import { isKeyShortcut } from '../components/gestures';
 import { prefersReducedMotion, useNow } from '../components/hooks';
 import { focusIfIdle, shortcutsOn, usedKeyboardLast } from '../components/keyboard';
 import { lineText, movesSoFar } from '../components/leakView';
+import { ProgressCard } from '../components/ProgressCard';
 import { pageNote } from '../components/shellSlots';
 import {
   advanceDelay,
@@ -32,9 +34,11 @@ import { navigate, parseHash } from '../router';
 import { useBoardSound } from '../sound';
 import * as store from '../../state/store';
 import { LeaveSession, useLeaveGuard } from './LeaveSession';
+import { PracticeEnd } from './PracticeEnd';
+import { PracticeSide } from './PracticeSide';
 import { useSoundControl } from './SessionControls';
-import { SessionEnd, type PositionResult } from './SessionEnd';
-import { SessionStats } from './SessionStats';
+import { replacesSession, SessionLinks, useSessionButtons } from './SessionLinks';
+import { finishedLine } from './practiceView';
 import { TaskCard, type NextLabel } from './TaskCard';
 import {
   boardReplay,
@@ -49,7 +53,6 @@ import {
   type CardAction,
   type CardState,
 } from './session/cardMachine';
-import { LiveSettings } from './session/LiveSettings';
 import { useSaves } from './session/saves';
 import { boardLabel, type TaskContext } from './session/taskView';
 import { useDialogOpen } from './session/useDialogOpen';
@@ -58,7 +61,6 @@ import {
   insertRetry,
   isGuided,
   isSinglePosition,
-  retriesLeft,
   retryFor,
   scoredKind,
   settle,
@@ -73,17 +75,13 @@ export interface TrainerSession {
   kind: SessionKind;
   /** At least one card. */
   cards: SessionCard[];
-  /** The session chip: "Review", "Learn", "Prep drill vs Club rival"… */
-  label: string;
-  /** The example profile ("Review · Example"). */
-  example: boolean;
   /** The scouted player (prep drills). */
   scoutName?: string;
   /** A one-position session whose position must not be graded (its review state is unknown). */
   unscored?: boolean;
   /** The `start` param: the first position's start mode. */
   start?: StartMode;
-  /** Where Finish and End session go (with replace). */
+  /** Where a one-position session goes when it is done (with replace). */
   exitHref: string;
 }
 
@@ -137,12 +135,11 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
   const queueRef = useRef(queue);
   const [card, setCard] = useState<CardState>(() => makeCard(queueRef.current.current ?? { card: session.cards[0]!, retry: null }, 1, true));
   const cardRef = useRef(card);
-  const [results, setResults] = useState<ReadonlyMap<string, PositionResult>>(() => new Map());
+  /** Each position's result by its first look, by mistake id. */
+  const [results, setResults] = useState<ReadonlyMap<string, Tally>>(() => new Map());
   const [doneSchedule, setDoneSchedule] = useState<{ seq: number; schedule: Schedule } | null>(null);
-  const [warmMissesBefore, setWarmMissesBefore] = useState(0);
   const [complete, setComplete] = useState(false);
   const [replayShown, setReplayShown] = useState(0);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const cardStartedAt = useRef(performance.now());
   const boardRef = useRef<BoardController | null>(null);
   const replayRef = useRef<Replay | null>(null);
@@ -178,16 +175,9 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
     }
     setDoneSchedule({ seq: c.seq, schedule });
     if (item.retry === null) {
-      const tally = tallyOf(c.attempt);
-      setResults(r => new Map(r).set(m.id, { mistake: m, tally, schedule }));
+      setResults(r => new Map(r).set(m.id, tallyOf(c.attempt)));
       const q = queueRef.current;
       updateQueue(insertRetry(q, retryFor(q, item, c.attempt, previous)));
-    } else if (outcome.grade) {
-      // A graded retry replaces the first look's "not scored" in ▸ This session.
-      setResults(r => {
-        const old = r.get(m.id);
-        return old ? new Map(r).set(m.id, { ...old, schedule }) : r;
-      });
     }
   };
   const finishRef = useRef(finishCard);
@@ -226,7 +216,6 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
     if (current.phase.k !== 'done') return;
     const q = advance(queueRef.current);
     updateQueue(q);
-    setWarmMissesBefore(w => w + current.warmMisses);
     setDoneSchedule(null);
     if (!q.current) {
       if (isSinglePosition(kind)) exit('Position practiced.');
@@ -237,11 +226,6 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
     cardRef.current = c;
     cardStartedAt.current = performance.now();
     setCard(c);
-  };
-
-  const endSession = (): void => {
-    const practiced = results.size;
-    exit(practiced === 0 ? 'Session ended.' : `Session ended. ${practiced} of ${plural(queueRef.current.total, 'position')} practiced.`);
   };
 
   // ── What each phase runs ─────────────────────────────────────────────
@@ -342,40 +326,31 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
     return () => window.removeEventListener('keydown', onKey);
   }, [paused, complete]);
 
-  // Auto-advance, only with "Advance automatically": paused while a dialog or ▸ Practice settings is open.
+  // Auto-advance, only with "Advance automatically": paused while a dialog is open.
   const done = card.phase.k === 'done';
   const tally: Tally | null = done ? tallyOf(card.attempt) : null;
-  const autoDelay = tally && settings.autoNext && !paused && !settingsOpen && !complete ? advanceDelay(settings.advanceDelay, tally) : null;
+  const autoDelay = tally && settings.autoNext && !paused && !complete ? advanceDelay(settings.advanceDelay, tally) : null;
   useAutoAdvance(autoDelay, goNext);
 
   // ── Rendering ────────────────────────────────────────────────────────
-  const counts = useMemo(() => {
-    const t: Record<Tally, number> = { recalled: 0, shown: 0, missed: 0 };
-    for (const r of results.values()) t[r.tally]++;
-    return t;
-  }, [results]);
-  const stats = (
-    <SessionStats
-      practiced={results.size}
-      total={queue.total}
-      tally={counts}
-      retriesLeft={complete ? 0 : retriesLeft(queue, done)}
-      warmMisses={warmMissesBefore + (complete ? 0 : card.warmMisses)}
-      saveFailed={saves.failed > 0}
-      onRetrySave={saves.retry}
-    />
-  );
-  // The completion card has Finish, so the topbar drops End session (as OpenMoves does).
   useSoundControl();
+  const buttons = useSessionButtons();
+  const saveFailed = saves.failed > 0;
   const leaveDialog = leave.request ? <LeaveSession saves={saves} onStay={() => leave.answer(false)} onLeave={() => leave.answer(true)} /> : null;
 
   if (complete) {
+    const own = !isPrep(kind);
     return (
-      <div class="drill-grid session-end">
-        <SessionEnd kind={kind} results={[...results.values()]} now={now} onFinish={() => exit()} />
-        {stats}
-        {leaveDialog}
-      </div>
+      <PracticeEnd
+        kind={kind}
+        scoutName={session.scoutName}
+        saveFailed={saveFailed}
+        onRetrySave={saves.retry}
+        title="Session finished"
+        line={finishedLine(results.size, own ? store.practiceCounts.value : null, now)}
+      >
+        {own && buttons.length > 0 ? <SessionLinks buttons={buttons} filled={buttons[0]!.kind} replace={replacesSession()} /> : null}
+      </PracticeEnd>
     );
   }
 
@@ -421,38 +396,39 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
   }
 
   const movesId = `train-moves-${card.seq}`;
-  return (
-    // Every pointerdown may start Web Audio (cheap once started; nothing while sounds are off), so sounds
-    // switched on later in the session still play.
-    <div class="drill-grid" onPointerDownCapture={() => sound.unlock()}>
-      <section class="drill-board" aria-label="Board">
-        <Board
-          fen={view.fen}
-          orientation={spec.userColor}
-          interactive={view.interactive}
-          onMove={uci => send({ type: 'move', uci })}
-          arrows={view.arrows}
-          lastMove={view.lastMove}
-          mark={view.mark}
-          coordinates={settings.coordinates}
-          showDests={settings.showDests}
-          highlightLastMove={settings.highlightLastMove}
-          speed={phase.k === 'auto' && auto?.fast ? speedRef.current * 2 : speedRef.current}
-          label={boardLabel(card)}
-          describedBy={movesId}
-          focusTarget="programmatic"
-          focusAfterUserMove
-          onAutoMove={(_uci, san) => {
-            setReplayShown(n => n + 1);
-            sound.play(san);
-          }}
-          controller={boardRef}
-        />
-        <p id={movesId} class="sr-only">
-          {movesSoFar(spec.path)}
-        </p>
-        <PathLine text={pathText} link={pathLink} />
-      </section>
+  const self = store.selfProfile.value;
+  const board = (
+    <>
+      <Board
+        fen={view.fen}
+        orientation={spec.userColor}
+        interactive={view.interactive}
+        onMove={uci => send({ type: 'move', uci })}
+        arrows={view.arrows}
+        lastMove={view.lastMove}
+        mark={view.mark}
+        coordinates={settings.coordinates}
+        showDests={settings.showDests}
+        highlightLastMove={settings.highlightLastMove}
+        speed={phase.k === 'auto' && auto?.fast ? speedRef.current * 2 : speedRef.current}
+        label={boardLabel(card)}
+        describedBy={movesId}
+        focusTarget="programmatic"
+        focusAfterUserMove
+        onAutoMove={(_uci, san) => {
+          setReplayShown(n => n + 1);
+          sound.play(san);
+        }}
+        controller={boardRef}
+      />
+      <p id={movesId} class="sr-only">
+        {movesSoFar(spec.path)}
+      </p>
+      <PathLine text={pathText} link={pathLink} />
+    </>
+  );
+  const panel = (
+    <>
       <TaskCard
         s={card}
         ctx={ctx}
@@ -460,18 +436,26 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
         now={now}
         nextLabel={nextLabel}
         progress={progress}
-        keysSuspended={paused || settingsOpen}
+        keysSuspended={paused}
         send={send}
         onNext={goNext}
         inputRef={inputRef}
         nextRef={nextRef}
         cardRef={taskRef}
       />
-      {stats}
-      <details class="card live-settings" onToggle={e => setSettingsOpen(e.currentTarget.open)}>
-        <summary>Practice settings</summary>
-        {settingsOpen ? <LiveSettings /> : null}
-      </details>
+      {!isPrep(kind) && self ? <ProgressCard profileId={self.id} /> : null}
+    </>
+  );
+  return (
+    // Every pointerdown may start Web Audio (cheap once started; nothing while sounds are off), so sounds
+    // switched on later in the session still play.
+    <div class="practice-session" onPointerDownCapture={() => sound.unlock()}>
+      <BoardPage
+        class="practice-page"
+        side={<PracticeSide kind={kind} running scoutName={session.scoutName} saveFailed={saveFailed} onRetrySave={saves.retry} />}
+        board={board}
+        panel={panel}
+      />
       {leaveDialog}
     </div>
   );

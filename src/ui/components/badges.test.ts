@@ -5,7 +5,6 @@ import type { Mistake } from '../../core/types';
 import { badgeClass } from './Badge';
 import { evalChipText } from './EvalChip';
 import { learnBarLabel } from './Progress';
-import { SeverityBadge } from './SeverityPill';
 
 type Props = { class?: string; children?: unknown; 'aria-hidden'?: string };
 
@@ -33,33 +32,6 @@ const mistake = (p: Partial<Pick<Mistake, 'severity' | 'kind' | 'confidence'>>):
   kind: 'mistake',
   confidence: 'normal',
   ...p,
-});
-
-describe('SeverityBadge', () => {
-  it('says the severity in words next to its glyph, in its tone (danger, due, plain)', () => {
-    const blunder = SeverityBadge({ mistake: mistake({ severity: 'blunder' }) });
-    expect(badges(blunder)).toEqual(['badge badge-danger sev-blunder']);
-    expect(spoken(blunder).trim()).toBe('Blunder');
-    expect(badges(SeverityBadge({ mistake: mistake({}) }))).toEqual(['badge reason-due sev-mistake']);
-    expect(badges(SeverityBadge({ mistake: mistake({ severity: 'inaccuracy' }) }))).toEqual(['badge sev-inaccuracy']);
-  });
-
-  it('adds a separate outline “Borderline” badge for a low-confidence verdict', () => {
-    const node = SeverityBadge({ mistake: mistake({ severity: 'inaccuracy', confidence: 'low' }) });
-    expect(badges(node)).toEqual(['badge sev-inaccuracy', 'badge badge-outline sev-borderline']);
-    expect(spoken(node).trim()).toBe('Inaccuracy, Borderline');
-  });
-
-  it('compact keeps one badge: the glyph shows, the words are for screen readers', () => {
-    const node = SeverityBadge({ mistake: mistake({ confidence: 'low' }), compact: true });
-    expect(badges(node)).toEqual(['badge reason-due sev-mistake is-borderline']);
-    expect(spoken(node).trim()).toBe('Mistake, borderline');
-  });
-
-  it('labels a book choice instead of a severity', () => {
-    expect(spoken(SeverityBadge({ mistake: mistake({ kind: 'book', confidence: 'low' }) }))).toBe('Book choice');
-    expect(spoken(SeverityBadge({ mistake: mistake({ kind: 'book' }), compact: true }))).toBe('Book');
-  });
 });
 
 describe('badgeClass', () => {

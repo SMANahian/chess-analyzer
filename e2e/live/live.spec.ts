@@ -104,7 +104,7 @@ async function alertTexts(page: Page): Promise<string[]> {
 
 /** One line of what the progress card says (best effort, for the log only). */
 async function progressText(page: Page): Promise<string> {
-  const text = await page.locator('.progress-card').first().innerText({ timeout: 1_000 }).catch(() => '');
+  const text = await page.locator('.job').first().innerText({ timeout: 1_000 }).catch(() => '');
   return text.replace(/\s+/g, ' ').trim().slice(0, 160);
 }
 

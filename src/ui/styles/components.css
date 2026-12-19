@@ -411,29 +411,6 @@ dialog h2 {
   flex: 1;
   gap: 0.35rem;
 }
-.skeleton-board {
-  width: var(--board-size);
-  aspect-ratio: 1;
-  border-radius: 7px;
-}
-
-/* ---- nothing to show ---------------------------------------------------------------- */
-.empty-state {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-}
-.empty-title {
-  font-size: 1.1rem;
-}
-.empty-body {
-  color: var(--muted);
-}
-.empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
 
 /* ---- the engine's score: text, not a chip ------------------------------------------- */
 .eval-chip {
@@ -448,4 +425,21 @@ dialog h2 {
 }
 .eval-chip.q-bad {
   color: var(--danger);
+}
+
+/* ---- Your games (Mistakes' left column, Practice's fold) ---------------------------- */
+.your-games {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.your-games:focus {
+  outline: none;
+}
+.site-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.site-row .btn {
+  flex: none;
 }

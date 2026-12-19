@@ -13,11 +13,9 @@ import { registerSW } from 'virtual:pwa-register';
 import * as store from './state/store';
 import { App } from './ui/app';
 import { boot } from './ui/components/diagnostics';
-import { recordVisit } from './ui/components/visits';
 import { startRouter } from './ui/router';
 
 startRouter();
-recordVisit(Date.now());
 
 const root = document.getElementById('app');
 if (root) render(<App />, root);

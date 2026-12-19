@@ -1,16 +1,9 @@
-/* Practice home: Connect and the overview. Ported from OpenMoves src/styles.css:
-   .setup-head/.setup-actions :1489, .setup-grid/.setup-card/.counts :1520–1566, .start-options :2516,
-   .outline/.move-start/.ll-* :1148 and :1620–1706, .storage-note :3097. */
+/* Practice: Connect (a start page) and the board page (layout.css .board-page), as OpenMoves' Study:
+   the left column's Progress, settings and Your games; the path under the board; the question card. */
 
-/* ── Connect (OM:01, OM:03) ──────────────────────────────────────────── */
-.practice-connect {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  align-content: start;
-}
-.practice-connect > .hero h1 {
-  margin-bottom: 0;
+/* ---- Connect ------------------------------------------------------------------------ */
+.connect-page {
+  max-width: 40rem;
 }
 .connect-card {
   display: grid;
@@ -31,32 +24,17 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.85rem 1rem;
 }
-/* OM's search field: 16 px text (no zoom on phones), 2.8rem tall, on --surface-2. */
-.connect-input {
-  min-height: 2.8rem;
-  background: var(--surface-2);
-  font-size: 16px;
-}
-.connect-input:disabled {
-  opacity: 0.6;
-}
-/* "Use “X” on Chess.com": one quiet link under the fields while only one is filled. */
+/* "Use “X” on Chess.com": one link under the fields while only one is filled. */
 .connect-same {
   justify-self: start;
   margin-top: -0.35rem;
   font-size: 0.88rem;
-  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .connect-submit {
   justify-self: start;
   max-width: 100%;
   white-space: normal;
-}
-.connect-missing {
-  margin: 0;
-  font-size: 0.9rem;
-  font-weight: 500;
 }
 .connect-error {
   display: grid;
@@ -72,398 +50,249 @@
   font-weight: 650;
   text-decoration: underline;
 }
-/* "See an example report": a chip on its own row, left-aligned (OM .alt-sources under its import row);
-   .75rem under the buttons, as in OM:01. */
+/* Upload PGN and Restore backup…: one row of equal buttons, as OpenMoves' Upload PGN · Lichess link ·
+   Paste PGN. The name picker takes the row while it is open; the restore message gets its own line. */
+.connect-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.connect-choices > * {
+  flex: 1 1 9rem;
+}
+.connect-choices > .pgn-import {
+  justify-items: stretch;
+}
+.connect-choices > .pgn-import.is-picking {
+  flex-basis: 100%;
+  justify-items: start;
+}
+.connect-choices:has(> .pgn-import.is-picking) > :not(.pgn-import) {
+  display: none;
+}
+.connect-choices > .restore-msg {
+  flex-basis: 100%;
+  order: 1;
+}
 .connect-example {
   justify-self: start;
-  margin-top: -0.25rem;
-}
-.connect-example:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 /* The name picker replaces the card body until a file is imported or another is chosen. */
 .connect-card:has(.pgn-import.is-picking) > :not(.connect-choices) {
   display: none;
 }
-
-/* ── Overview head (OM .setup-head) ──────────────────────────────────── */
-.practice-home {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  align-content: start;
-}
-.practice-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-.practice-actions .btn {
-  min-height: 2.75rem;
-  padding-inline: 0.65rem;
-}
-/* OM's 2.75rem is 41.25 px at the 15 px root: phones get the full touch height. */
-@media (max-width: 520px) {
-  .practice-actions .btn {
-    min-height: var(--touch);
+@media (max-width: 600px) {
+  .connect-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .connect-submit {
+    justify-self: stretch;
   }
 }
 
-/* ── Storage note (OM .storage-note) ─────────────────────────────────── */
+/* ---- the left column ---------------------------------------------------------------- */
+.practice-progress,
+.drill-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.practice-progress p {
+  margin: 0;
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1.1rem;
+}
+.count strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.count.due strong {
+  color: var(--theirs);
+}
+.count.learned strong,
+.learned-text {
+  color: var(--accent);
+}
+.warn {
+  color: var(--theirs);
+  font-size: 0.92rem;
+}
+.warn .link {
+  color: inherit;
+  text-decoration: underline;
+}
 .storage-note {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.35rem 1rem;
-  margin: 0;
   font-size: 0.9rem;
-}
-.storage-note:not(.warn) {
-  color: var(--muted);
 }
 .storage-note p {
-  flex: 1 1 16rem;
+  flex: 1 1 12rem;
   margin: 0;
 }
-.storage-note-error {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-/* ── Progress and Settings cards (OM .setup-grid, .setup-card) ───────── */
-.practice-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-.practice-grid.single {
-  grid-template-columns: minmax(0, 1fr);
-}
-.practice-progress,
-.practice-settings {
+.live-settings {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
 }
-.practice-progress > h2,
-.practice-settings > h2 {
-  font-size: 1.05rem;
-}
-.practice-progress p,
-.practice-settings p {
-  margin: 0;
-}
-.practice-counts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.35rem 1.1rem;
-}
-.practice-count strong {
-  font-size: 1.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.practice-count.due strong {
-  color: var(--theirs);
-}
-.practice-count.learned strong {
-  color: var(--accent);
-}
-
-/* Start options (OM .start-options :2516): two rows of label and select, as on OM:05 at 390 px. The
-   selects share one right-aligned column, so they keep one width and shrink together (with an ellipsis)
-   in a narrow card; a very narrow card (a 320 px phone) puts each select under its label. */
-.start-options {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  gap: 0.6rem 0.75rem;
-  container-type: inline-size;
-}
-.start-options :is(.choice-row, .choice-line) {
-  display: contents;
-}
-.start-options .field-label {
-  font-size: 0.93rem;
-  font-weight: 550;
-}
-.start-options select {
-  justify-self: end;
-  min-width: 0;
-  max-width: 100%;
-  text-overflow: ellipsis;
-}
-@container (width < 19rem) {
-  .start-options :is(.field-label, select) {
-    grid-column: 1 / -1;
-  }
-  .start-options select {
-    width: 100%;
-    margin-bottom: 0.3rem;
-  }
-}
-
-.session-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-}
-.session-buttons .btn {
-  max-width: 100%;
-  white-space: normal;
-}
-.practice-facts {
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.practice-empty {
-  display: grid;
-  gap: 0.75rem;
-  justify-items: start;
-  color: var(--muted);
-}
-.practice-empty .btn {
-  color: var(--text);
-}
-.practice-empty .btn.primary {
-  color: var(--on-accent);
-}
-/* While the games and mistakes load (a moment at start-up): the height of the counts and the bar. */
-.practice-loading {
-  min-height: 3.4rem;
-}
-
-/* Settings (the card, and the trainer's ▸ Practice settings): Playback speed in OM's 650 weight,
-   ▸ Advanced settings muted until open. */
-:is(.practice-settings, .drill-settings) > .choice-row .field-label {
-  font-weight: 650;
-}
-details.practice-advanced {
-  border-top: 1px solid var(--border);
-}
-details.practice-advanced > summary {
-  padding-top: 0.75rem;
-  color: var(--muted);
-  font-size: 0.93rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-details.practice-advanced > summary:hover,
-details.practice-advanced[open] > summary {
-  color: var(--accent-strong);
-}
-.practice-groups {
-  display: grid;
-  margin-top: 0.75rem;
-}
-details.practice-advanced .settings-group > summary {
-  color: var(--accent-strong);
+.live-settings > h2,
+.live-settings[open] > summary {
+  margin-bottom: 1rem;
 }
 .sound-line {
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
-.sound-line > .choice-row {
+.sound-line > .choice {
   flex: 1;
   min-width: 0;
 }
 .sound-preview {
   flex: none;
   font-size: 0.85rem;
-  font-weight: 500;
 }
-@media (max-width: 520px) {
-  details.practice-advanced > summary {
-    min-height: var(--touch);
-  }
-  /* The groups' summaries are flex rows already (components.css). */
-  details.practice-advanced .settings-group > summary {
-    min-height: var(--touch);
-  }
-  .sound-preview {
-    min-height: var(--touch);
-  }
+/* Your games: the accounts as rows of one card that opens (OM's Study). */
+.practice-games .your-games .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 
-/* ── Browse positions (OM .outline, .move-start, .ll-*) ──────────────── */
-.browse-positions {
-  padding: 0;
-  overflow: hidden;
-}
-.browse-head {
+/* ---- under the board ---------------------------------------------------------------- */
+.drill-path {
   display: flex;
-  align-items: center;
+  justify-content: space-between;
+  align-items: baseline;
   gap: 0.5rem;
-  width: 100%;
-  padding: 0.75rem 1.1rem;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-weight: 650;
-  text-align: left;
-  cursor: pointer;
-}
-.browse-head:focus-visible {
-  outline-offset: -2px;
-}
-.browse-start {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0 1.1rem 0.75rem;
-}
-.browse-start > span {
-  margin-right: 0.35rem;
+  line-height: 1.7;
+  color: var(--muted);
   font-size: 0.92rem;
 }
-.browse-start .chip {
-  padding: 0.32rem 0.65rem;
-}
-/* Whole rows and half of the next, so a longer list shows that it scrolls. */
-.browse-scroll {
-  --row: max(32px, 2.15rem);
-  --rows: 10.5;
-  max-height: calc(var(--rows) * var(--row) + 0.25rem);
+.drill-path span {
   overflow: auto;
-  border-top: 1px solid var(--border);
+  max-height: 4.8rem;
+  overflow-wrap: anywhere;
 }
-.browse-rows {
-  margin: 0.25rem 0.4rem;
-  padding: 0;
-  list-style: none;
-}
-.browse-row {
-  display: flex;
-  align-items: center;
-}
-.browse-item {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: var(--row);
-  padding: 0 0.5rem;
-  border-radius: 6px;
-  color: inherit;
-  font-size: 0.87rem;
-  text-decoration: none;
-}
-.browse-item:hover {
-  background: var(--surface-2);
-  text-decoration: none;
-}
-.browse-item:focus-visible,
-.browse-view:focus-visible,
-.browse-more:focus-visible {
-  outline-offset: -2px;
-}
-.browse-dot {
+.drill-path .link {
   flex: none;
-  width: 0.6rem;
-  height: 0.6rem;
-  border: 2px solid var(--faint);
-  border-radius: 50%;
-}
-.browse-dot.due {
-  border-color: var(--theirs);
-  background: var(--theirs);
-}
-.browse-dot.up-to-date {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-.browse-no {
-  flex: none;
-  min-width: 2rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-.browse-move {
-  flex: none;
-  font-weight: 600;
-}
-.browse-opening {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.browse-status {
-  flex: none;
-  min-width: 4.2rem;
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 650;
-  text-align: right;
-}
-.browse-status.due {
-  color: var(--theirs);
-}
-.browse-status.up-to-date {
-  color: var(--accent);
-}
-.browse-view {
-  flex: none;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.87rem;
-  text-decoration: none;
-}
-.browse-view:hover {
-  text-decoration: underline;
-}
-.browse-more {
-  margin: 0.25rem 0.9rem 0.65rem;
-  font-size: 0.87rem;
 }
 
-/* ── Narrow screens ──────────────────────────────────────────────────── */
-@media (max-width: 720px) {
-  .connect-fields,
-  .practice-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* ---- the question ------------------------------------------------------------------- */
+.drill-task {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+  min-height: 11rem;
 }
-@media (max-width: 640px) {
-  .browse-opening {
+/* The live region (badge, heading, the line under it): part of the card's own column. */
+.drill-live {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: inherit;
+  width: 100%;
+  min-width: 0;
+}
+.drill-context {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.87rem;
+  white-space: nowrap;
+}
+.drill-context span[title] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card.drill-task h2 {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.drill-task p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.drill-task p .spinner {
+  vertical-align: -0.2em;
+  margin-right: 0.4rem;
+}
+/* "Playable · 6…Be7". */
+.playable-text {
+  color: var(--theirs);
+}
+.drill-task .schedule,
+.drill-task .watch-again {
+  font-size: 0.92rem;
+}
+.drill-task > .line {
+  width: 100%;
+}
+.drill-task .row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: auto;
+  min-height: 2.5rem;
+}
+.drill-task .row-actions.session-actions {
+  gap: 0.55rem;
+}
+.session-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+}
+.drill-task .replay-progress {
+  width: 100%;
+  margin: auto 0 1rem;
+}
+.drill-next {
+  width: 100%;
+  margin-top: auto;
+}
+/* The compact move field under the hint buttons, at the card's bottom. */
+.drill-task .move-entry {
+  width: 100%;
+  margin-top: auto;
+}
+.drill-task .row-actions ~ .move-entry {
+  margin-top: 0;
+}
+.move-entry-reveal {
+  display: none;
+}
+/* Touch: the field waits behind "Type a move", so the on-screen keyboard never opens by itself. */
+@media (hover: none) and (pointer: coarse) {
+  .move-entry:not(.open) .move-input {
     display: none;
   }
-}
-@media (max-width: 520px) {
-  .connect-submit {
-    justify-self: stretch;
-  }
-  .browse-start > span {
-    width: 100%;
-  }
-  .browse-scroll {
-    --row: var(--touch);
-    --rows: 7.5;
-  }
-  .browse-view,
-  .browse-more {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--touch);
+  .move-entry:not(.open) .move-entry-reveal {
+    display: inline;
+    min-height: var(--touch, 2.75rem);
   }
 }
-@media (forced-colors: active) {
-  .browse-dot.due,
-  .browse-dot.up-to-date {
-    background: CanvasText;
+@media (min-width: 801px) {
+  .drill-task {
+    gap: 0.4rem;
+    min-height: 9.25rem;
   }
 }

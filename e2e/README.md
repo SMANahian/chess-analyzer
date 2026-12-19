@@ -18,13 +18,13 @@ The whole suite takes about four minutes (the real-engine analyses dominate).
 | `chesscom.spec.ts` | Chess.com onboarding: monthly archives newest first, variant games skipped, planted blunders found and listed |
 | `pgn-upload.spec.ts` | Quick preset in Analysis settings, PGN upload with “Which of these is you?”, import summary, analysis |
 | `training-promotion.spec.ts` | a restored backup with the Lasker Trap (7…fxg1=N+): promotion picker, Escape, habit (=Q) refuted, answer shown, =N graded |
-| `network-error.spec.ts` | Lichess unreachable: Connect’s alert with “Upload a PGN file instead”, nothing stored. Only the export failing: one failed-job box (no duplicate toast), “No games yet.”, no backfill retry, PGN upload in Mistakes › Your games. With a working Chess.com account, the Lichess error still toasts. The export rate-limited: the job card’s pause and countdown, once (no toast, no `role=alert`) |
+| `network-error.spec.ts` | Lichess unreachable: Connect’s alert with “Upload PGN instead”, nothing stored. Only the export failing: one failed-job box (no duplicate toast), “No games yet”, no backfill retry, PGN upload in Mistakes › Your games. With a working Chess.com account, the Lichess error still toasts. The export rate-limited: the job card’s pause and countdown, once (no toast, no `role=alert`) |
 | `offline.spec.ts` | after a first visit, offline: app shell, engine (JS + WASM) and example report from the service worker cache; a new move checked by the engine in the trainer |
-| `mobile.spec.ts` | 390 × 844, 320 × 640, and 390 × 844 at a 125 % font: Tools tabs under the brand row, Mistakes and its sheet, the trainer board’s top and the task card under it, Your data, Openings; no horizontal scroll |
-| `demo.spec.ts` | the page’s CSP; “See an example report” (no request): the banner, a labeled region with “Analyze my own games”; Progress and the Practice tab’s due count, Mistakes and its Mastered bucket; “Analyze my own games” removes it |
-| `overview.spec.ts` | Practice home: Connect (labels, errors, `?settings=1`, `?deleted=1`, dropped files), the first run, the overview on the example (session links, Settings, Browse positions, no empty-state flash) |
-| `practice.spec.ts` | the trainer: guided first look and retry; warm-up with the move field on every turn and a typed first turn; skipping a replay, with one live region for the task only; the overview’s Review and Learn buttons; Next by keyboard, completion card; sound toggle, board sounds switched on mid-session; a resized board under reduced motion; leave guard, End session |
-| `mistakes.spec.ts` | Mistakes: Learn arrows and moves, a board move’s sound on a fresh page, keys, unscored Quiz, filter chips, Mastered → Restore, the filters column at 1440 px, `?games=settings` on desktop and phone, the phone sheet |
+| `mobile.spec.ts` | 390 × 844, 320 × 640, and 390 × 844 at a 125 % font: Practice’s board near the top with the question under it, the Tools tabs, Mistakes and its fold, Your data, Openings; no horizontal scroll |
+| `demo.spec.ts` | the page’s CSP; “See an example report” (no request): Practice opens on a due review, Your games says it is an example, Mistakes and its Mastered bucket; a username in Your games replaces it |
+| `practice-home.spec.ts` | Practice home: Connect (labels, errors, `?settings=1`, `?deleted=1`, dropped files); the first run (the job card and an empty question until positions exist, then practice starts; “No games yet” and Add your games after a cancel); the board page on the example (a question at once, Progress, Practice settings saved at once, Your games, the other session during a review, no empty-state flash) |
+| `practice.spec.ts` | the trainer: guided first look and retry; warm-up with the move field on every turn and a typed first turn; skipping a replay, with one live region for the task only; Next by keyboard and Session finished; sound toggle, board sounds switched on mid-session; a resized board under reduced motion; leave guard; one position’s Finish and page note |
+| `mistakes.spec.ts` | Mistakes: Learn arrows and moves, a board move’s sound on a fresh page, keys, unscored Quiz, the filters, Mastered → Restore, the left column at 1440 px, `?games=settings` on desktop and phone, the Games and filters fold |
 | `scout.spec.ts` | Scout: the form without players; an unknown player’s report; a restored scouted player’s report and prep drill |
 | `openings.spec.ts` | Openings: the moves list, board, buttons and keys walk the line; the side switch; a flagged move links to its mistake |
 | `data.spec.ts` | Your data: inventory, Create backup, the two-step typed delete, restore previews (v3, v2, invalid), another tab’s job, the `#/settings` redirect |
@@ -37,11 +37,12 @@ moment” checks, `firstCancelOutsideJobCard`), `session.ts` (one browser contex
 promotion backup). The folders `practice/`, `practice-home/`, `mistakes/`, `scout/` and `data/` hold
 helpers for the spec of the same feature.
 
-Specs find things by role and accessible name first, then `data-short-id`, then these class and id
-hooks: `.progress-card`, `.page-sub`, `.page-note`, `.toast`, `.drill-board .board`,
-`.drill-task`, `#task-heading`, `.mistake-board .board`, `.mistake-info`, `.ranking`, `#games-pgn`,
-`details.analysis-settings`, `details.settings-advanced`, `label.segmented-option`. Changing one of these,
-or a visible string a spec names, means changing the spec too.
+Specs find things by role and accessible name first, then `data-short-id` and `data-phase`, then these
+class and id hooks: `.job` / `.job-title` (the job card), `.page-note`, `.toast`, `.practice-page .board-col .board`,
+`section.drill-task`, `#task-heading`, `.practice-settings`, `details.practice-games`, `#your-games`,
+`.site-card`, `.review-workspace .board-wrap .board`, `.info-card`, `.ranking`, `#games-pgn`,
+`details.analysis-settings`, `details.setup-fold`, `.segmented label`. Changing one of these, or a visible
+string a spec names, means changing the spec too.
 
 The live smoke test (`e2e/live/`, real Lichess and Chess.com) runs with `npm run test:live` after a
 build; `LIVE_MOCK=1` rehearses it offline against recorded fixtures.

@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisProgress, SyncProgress } from '../../core/types';
-import {
-  ANNOUNCE_MIN_MS,
-  finishedState,
-  jobStep,
-  jobView,
-  nextAnnouncement,
-  otherTabJobShown,
-  syncErrorLine,
-  syncMessageDetail,
-  type Announcement,
-  type JobView,
-} from './ProgressCard';
+import { ANNOUNCE_MIN_MS, finishedState, jobView, nextAnnouncement, otherTabJobShown, syncErrorLine, syncMessageDetail, type Announcement, type JobView } from './ProgressCard';
 
 const NOW = 1_800_000_000_000;
 const sync = (p: Partial<SyncProgress>): SyncProgress => ({ profileId: 'self', phase: 'running', fetched: 0, added: 0, ...p });
@@ -101,7 +90,7 @@ describe('syncErrorLine: a failed download in the app’s error copy', () => {
     );
   });
 
-  it('keeps the message of any other error (the box’s title says “Something went wrong”)', () => {
+  it('keeps the message of any other error', () => {
     expect(syncErrorLine({ error: 'Unexpected response from lichess.org', errorKind: 'unknown', account: lichess })).toBe('Unexpected response from lichess.org');
     // A PGN import fails without a kind or an account.
     expect(syncErrorLine({ error: 'The file is empty' })).toBe('The file is empty');
@@ -166,13 +155,6 @@ describe('jobView copy', () => {
 });
 
 describe('first-run steps and the header pill', () => {
-  it('marks the current step: download, then finding positions, then Stockfish', () => {
-    expect(jobStep(sync({}), null)).toBe(0);
-    expect(jobStep(sync({ phase: 'cooldown' }), null)).toBe(0);
-    expect(jobStep(sync({ phase: 'done' }), analysis({ phase: 'preparing' }))).toBe(1);
-    expect(jobStep(null, analysis({}))).toBe(2);
-    expect(jobStep(sync({ phase: 'done' }), analysis({ phase: 'done' }))).toBeNull();
-  });
 
   it('shows “Analyzing in another tab” on a profile’s card unless that tab named another profile’s job', () => {
     expect(otherTabJobShown(false, null, 'self')).toBe(false);

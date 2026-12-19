@@ -1,6 +1,5 @@
-// "Upload a PGN file" with the inline "Which of these is you?" picker (moved from the old Onboarding
-// page). The games go into the own profile, created when there is none; the store
-// reports the result as a toast and analyzes in the background. Nothing here is labelled "Cancel": the
+// "Upload PGN" with the inline "Which of these is you?" picker. The games go into the own profile,
+// created when there is none; the store reports the result as a toast and analyzes in the background. Nothing here is labelled "Cancel": the
 // live smoke test presses the first "Cancel" on the page.
 import { signal } from '@preact/signals';
 import type { JSX } from 'preact';
@@ -41,28 +40,13 @@ export function requestPgnImport(id: string, file: File): void {
 }
 
 export interface PgnImportProps {
-  /** Prefix of the element ids: `${id}` (the block), `${id}-title` (heading), `${id}-upload` (the button). */
+  /** Prefix of the element ids: `${id}` (the block) and `${id}-upload` (the button). */
   id: string;
-  /** Heading above the button; none on Connect, where the button sits in "Other ways to start". */
-  title?: string;
-  headingLevel?: 2 | 3;
-  class?: string;
-  /** The upload button's text and classes (default "Upload a PGN file", 'btn'). */
-  buttonLabel?: string;
+  /** The upload button's classes (default 'btn'). */
   buttonClass?: string;
-  /** Runs after the import was handed to the store (the summary toast follows). */
-  onImported?(): void;
 }
 
-export function PgnImport({
-  id,
-  title,
-  headingLevel = 2,
-  class: cls,
-  buttonLabel = 'Upload a PGN file',
-  buttonClass,
-  onImported,
-}: PgnImportProps): JSX.Element {
+export function PgnImport({ id, buttonClass }: PgnImportProps): JSX.Element {
   const [state, setState] = useState<PgnStep>({ step: 'idle' });
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -89,9 +73,8 @@ export function PgnImport({
 
   const startImport = async (file: File, opts: { aliases?: string[]; asColor?: Color }): Promise<void> => {
     setState({ step: 'importing', file });
-    const ok = await runAction(() => store.importPgn(file, opts));
+    await runAction(() => store.importPgn(file, opts));
     setState({ step: 'idle' });
-    if (ok) onImported?.();
   };
 
   /** A dropped file (here or forwarded by Connect): anything the picker would not offer is refused. */
@@ -116,14 +99,11 @@ export function PgnImport({
   }, [state.step]);
 
   const busy = state.step === 'scanning' || state.step === 'importing';
-  const Heading = headingLevel === 3 ? 'h3' : 'h2';
   return (
     <div
-      class={['pgn-import', over ? 'is-over' : '', state.step === 'pick' ? 'is-picking' : '', cls].filter(Boolean).join(' ')}
+      class={['pgn-import', over ? 'is-over' : '', state.step === 'pick' ? 'is-picking' : ''].filter(Boolean).join(' ')}
       id={id}
       ref={root}
-      role={title ? 'group' : undefined}
-      aria-labelledby={title ? `${id}-title` : undefined}
       onDragOver={e => {
         if (busy || !e.dataTransfer?.types.includes('Files')) return;
         e.preventDefault();
@@ -138,7 +118,6 @@ export function PgnImport({
         onDropped(file);
       }}
     >
-      {title ? <Heading id={`${id}-title`}>{title}</Heading> : null}
       {state.step === 'pick' ? (
         <NamePicker
           file={state.file}
@@ -149,7 +128,7 @@ export function PgnImport({
         />
       ) : state.step === 'idle' ? (
         <FileButton id={`${id}-upload`} class={buttonClass} buttonRef={upload} accept={PGN_ACCEPT} onFile={file => void onFile(file)}>
-          {buttonLabel}
+          Upload PGN
         </FileButton>
       ) : (
         <p class="pgn-status" role="status">

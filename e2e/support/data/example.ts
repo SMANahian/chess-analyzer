@@ -1,4 +1,4 @@
-// Helpers for e2e/data.spec.ts and e2e/openings.spec.ts (P4): the example report restored through
+// Helpers for e2e/data.spec.ts and e2e/openings.spec.ts: the example report restored through
 // Your data, what Your data and the restore dialog list for it, files to pick, and the moves and the
 // mistake that Openings shows for it (worked out from public/demo/demo.json with the app's own code).
 import type { Page } from '@playwright/test';

@@ -323,12 +323,6 @@ export function movesOnBoard(s: CardState, phase: Phase = s.phase): string[] {
   }
 }
 
-/** Where a running auto step started (path index), for the path text while it plays. */
-export function replayStart(s: CardState): number {
-  if (s.phase.k === 'auto') return currentAuto(s)?.ply ?? 0;
-  return 0;
-}
-
 /** The refutation as played after the habit (the habit itself is already on the board), or with it (again). */
 export function refutationLine(spec: CardSpec, habit: string): string[] {
   const line = spec.habitLine && spec.habitLine[0] === habit ? spec.habitLine.slice(0, REFUTATION_PLIES) : [habit];

@@ -122,12 +122,6 @@ export function insertRetry(q: Queue, retry: Retry | null): Queue {
   return { ...q, upcoming, retried: new Set(q.retried).add(id) };
 }
 
-/** Retries still to come (the current one counts until it is finished). */
-export function retriesLeft(q: Queue, currentFinished: boolean): number {
-  const upcoming = q.upcoming.filter(i => i.retry !== null).length;
-  return upcoming + (q.current?.retry != null && !currentFinished ? 1 : 0);
-}
-
 /** The grade a retry saves under its policy. */
 export function retryGrade(policy: RetryPolicy, grade: Grade | null): Grade | null {
   if (grade === null) return null;

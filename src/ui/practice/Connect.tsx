@@ -1,7 +1,7 @@
-// Practice without an own profile: Connect (OM:01, OM:03). A heading and one card: the two
-// usernames and Analyze my games, then the other ways to start (PGN file, backup, example report) and
-// ▸ Analysis settings. The whole card takes a dropped .pgn or backup file. Nothing here is labelled
-// "Cancel": the live smoke test presses the first "Cancel" on the page (the job's).
+// Practice without an own profile: Connect, a start page as OpenMoves' Repertoires. A heading, two short
+// lines, and one card: the two usernames and Analyze my games, then the other ways to start (Upload PGN,
+// Restore backup…, the example report) and ▸ Analysis settings. The whole card takes a dropped .pgn or backup file.
+// Nothing here is labelled "Cancel": the live smoke test presses the first "Cancel" on the page (the job's).
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { AnalysisSettings } from '../components/AnalysisSettings';
@@ -143,10 +143,12 @@ export function Connect({ route }: { route: Route }): JSX.Element {
   };
 
   return (
-    <div class="practice-connect">
-      <div class="hero">
-        <h1>Your repeated opening mistakes</h1>
-      </div>
+    <div class="start-page connect-page">
+      <section class="hero">
+        <h1>Your games</h1>
+        <p>Find the opening mistakes you repeat.</p>
+        <p class="muted small">Analyzed with Stockfish and saved only in this browser.</p>
+      </section>
       <div
         class={`card connect-card${dragging ? ' is-dragging' : ''}`}
         onDragEnter={onDragEnter}
@@ -163,7 +165,7 @@ export function Connect({ route }: { route: Route }): JSX.Element {
               </label>
               <input
                 id="connect-lichess"
-                class="input connect-input"
+                class="input md"
                 type="text"
                 autoComplete="username"
                 autoCapitalize="off"
@@ -182,7 +184,7 @@ export function Connect({ route }: { route: Route }): JSX.Element {
               </label>
               <input
                 id="connect-chesscom"
-                class="input connect-input"
+                class="input md"
                 type="text"
                 autoComplete="username"
                 autoCapitalize="off"
@@ -209,7 +211,7 @@ export function Connect({ route }: { route: Route }): JSX.Element {
           <button type="submit" class="btn filled connect-submit" disabled={pending}>
             {pending ? (
               <>
-                <Spinner label="" size={18} />
+                <Spinner label="" size={16} />
                 Checking account…
               </>
             ) : (
@@ -219,12 +221,12 @@ export function Connect({ route }: { route: Route }): JSX.Element {
             )}
           </button>
         </form>
-        <div class="import-choices connect-choices">
+        <div class="connect-choices">
           <PgnImport id={PGN_ID} />
-          <RestoreBackupButton label="Restore a backup" />
+          <RestoreBackupButton label="Restore backup…" />
         </div>
-        {/* On its own row under the two buttons, as OpenMoves' "Try 1.e4" chip (OM:01). */}
-        <button type="button" class="chip connect-example" disabled={demoPending} onClick={() => void runDemo(() => store.loadDemo())}>
+        {/* On its own row under the two buttons, as OpenMoves' "Try 1.e4". */}
+        <button type="button" class="btn connect-example" disabled={demoPending} onClick={() => void runDemo(() => store.loadDemo())}>
           {demoPending ? <Spinner label="" size={14} /> : null}
           See an example report
         </button>
@@ -244,14 +246,14 @@ function AccountError({ error }: { error: FriendlyError }): JSX.Element {
     button?.focus({ preventScroll: true });
   };
   return (
-    <div class="error-box connect-error" role="alert">
+    <div class="error connect-error" role="alert">
       <p>
         <strong>{error.title}.</strong>
         {error.text ? ` ${error.text}` : null}
       </p>
       {error.suggestPgn ? (
         <a class="connect-error-link" href={href('home')} onClick={toPgn}>
-          Upload a PGN file instead
+          Upload PGN instead
         </a>
       ) : null}
     </div>

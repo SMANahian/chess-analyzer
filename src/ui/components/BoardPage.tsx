@@ -76,6 +76,25 @@ export function SetupFold({ label, openRequest = 0, children }: SetupFoldProps):
   );
 }
 
+/** A titled card (settings) that a phone can fold away, open at first; wider screens always show it. */
+export function Foldable({ title, class: cls, children }: { title: string; class: string; children: ComponentChildren }): JSX.Element {
+  const narrow = useMediaQuery(PHONE_QUERY);
+  if (!narrow) {
+    return (
+      <section class={cls}>
+        <h2>{title}</h2>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <details class={cls} open>
+      <summary>{title}</summary>
+      {children}
+    </details>
+  );
+}
+
 export interface LineNavProps {
   /** null: at the start. */
   onPrev: (() => void) | null;
@@ -83,14 +102,17 @@ export interface LineNavProps {
   onNext: (() => void) | null;
 }
 
-/** ‹ › under the board: one move back or forward along the line shown. */
+/**
+ * ‹ › under the board: one move back or forward along the line shown. aria-disabled rather than disabled
+ * at either end, so the button keeps the focus after the step that reached it.
+ */
 export function LineNav({ onPrev, onNext }: LineNavProps): JSX.Element {
   return (
     <div class="line-nav">
-      <button type="button" class="btn xs step" aria-label="Previous move" title="Previous move" disabled={!onPrev} onClick={() => onPrev?.()}>
+      <button type="button" class="btn xs step" aria-label="Previous move" title="Previous move" aria-disabled={!onPrev} onClick={() => onPrev?.()}>
         ‹
       </button>
-      <button type="button" class="btn xs step" aria-label="Next move" title="Next move" disabled={!onNext} onClick={() => onNext?.()}>
+      <button type="button" class="btn xs step" aria-label="Next move" title="Next move" aria-disabled={!onNext} onClick={() => onNext?.()}>
         ›
       </button>
     </div>

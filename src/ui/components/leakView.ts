@@ -123,22 +123,6 @@ export function punishmentOf(m: Pick<Mistake, 'fen' | 'move' | 'bestMove' | 'pla
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/**
- * One sentence: "6…Nxe4 loses a piece after 7.Qe2." / "After 7.Qe2, you are clearly worse." /
- * "After 9.Nxe4, you are still better, but with 8…Rb7 you would be winning."
- */
-export function punishmentText(habit: string, p: Punishment): string {
-  if (p.why) return p.reply ? `${habit} ${p.why} after ${p.reply}.` : `${habit} ${p.why}.`;
-  let clause = p.standing;
-  if (p.instead) {
-    const still = p.standing.replace(/^you are /, 'you are still ');
-    const would = p.instead.standing.replace(/^you are /, 'you would be ').replace(/^the game is /, 'the game would be ');
-    clause =
-      p.instead.standing === p.standing ? `${still}, but less clearly than with ${p.instead.best}` : `${still}, but with ${p.instead.best} ${would}`;
-  }
-  return p.reply ? `After ${p.reply}, ${clause}.` : `${capitalize(clause)}.`;
-}
-
 /** The last move of a path from the start as written in a sentence ('6.Bc5'); undefined for an empty or illegal path. */
 export function lastMoveLabel(path: readonly string[]): string | undefined {
   const steps = replay(path, path.length, true);
@@ -211,12 +195,6 @@ export function scoutBoardLabel(m: Pick<Mistake, 'fen' | 'path' | 'move' | 'refu
 export function movesSoFar(path: readonly string[]): string {
   const text = lineText(START_FEN, path);
   return text ? `Moves so far: ${text}.` : 'The starting position.';
-}
-
-/** "Black · Italian Game: Two Knights Defense" style subtitle parts. */
-export function openingLine(m: Pick<Mistake, 'openingName' | 'openingEco'>): string {
-  if (!m.openingName) return 'Unnamed line';
-  return m.openingEco ? `${m.openingName} (${m.openingEco})` : m.openingName;
 }
 
 export const asColor = (c: Color): string => `as ${colorName(c)}`;
@@ -361,11 +339,6 @@ export function filterChipList(f: ViewFilters, present: readonly Speed[], now: n
   if (f.showBook) chips.push({ key: 'showBook', label: 'Incl. book choices', clear: { showBook: false } });
   if (f.opening) chips.push({ key: 'opening', label: f.opening, clear: { opening: null } });
   return chips;
-}
-
-/** Active (non-default) filters as short labels; search and sort are not counted. */
-export function filterChips(f: ViewFilters, present: readonly Speed[], now: number): string[] {
-  return filterChipList(f, present, now).map(c => c.label);
 }
 
 /** The filters with everything but search and sort back at the defaults. */

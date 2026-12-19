@@ -8,7 +8,7 @@ import { LASKER_BEST, LASKER_HABIT, promotionBackup } from './support/backup';
 test('promotion picker in training (Lasker Trap, 7…fxg1=N+)', async ({ page }) => {
   const { file, leak } = promotionBackup(Date.now());
   await openApp(page);
-  await chooseFile(page, page.getByRole('button', { name: 'Restore a backup', exact: true }), {
+  await chooseFile(page, page.getByRole('button', { name: 'Restore backup…', exact: true }), {
     name: 'lasker-backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(file)),
@@ -18,7 +18,7 @@ test('promotion picker in training (Lasker Trap, 7…fxg1=N+)', async ({ page })
 
   await page.goto(`/#/train?leak=${leak.shortId}&start=direct`);
   const card = page.locator('section.drill-task');
-  const board = page.locator('.drill-board .board');
+  const board = page.locator('.practice-page .board-col .board');
   const heading = page.locator('#task-heading');
   await expect(heading).toHaveText('Black to move');
 

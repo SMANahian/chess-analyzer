@@ -1,10 +1,9 @@
 // Phone layouts (touch): 390 × 844, 320 × 640, and 390 × 844 with a 125 % html font (18.75 px). The Tools
-// tabs under the brand row and Your data; Mistakes (board, Next mistake, the Games and filters fold); the
-// trainer's board near the top with the task card under it; Your data and Openings; nothing wider than
-// the screen anywhere.
+// tabs and Your data in the header; Practice's board near the top with the question under it; Mistakes
+// (board, Next mistake, the Games and filters fold); Your data and Openings; nothing wider than the screen
+// anywhere.
 import type { Locator, Page } from '@playwright/test';
 import { expect, openApp, test } from './support/app';
-import { demo } from './support/fixtures';
 
 interface Phone {
   name: string;
@@ -14,7 +13,7 @@ interface Phone {
   font?: string;
   /** The Mistakes board's smallest width (it fills the column). */
   mistakeBoardMin: number;
-  /** Where the trainer's board may start at most (about 122 px at 390 × 844). */
+  /** Where Practice's board may start at most (under a one-row header at 390 × 844). */
   boardTopMax?: number;
 }
 
@@ -38,7 +37,7 @@ for (const phone of PHONES) {
   test.describe(phone.name, () => {
     test.use({ viewport: { width: phone.width, height: phone.height }, isMobile: true, hasTouch: true });
 
-    test('phone: Tools tabs, Mistakes and its sheet, the trainer board, Your data, Openings', async ({ page }) => {
+    test('phone: Tools tabs, the Practice board, Mistakes and its fold, Your data, Openings', async ({ page }) => {
       const { width, height } = phone;
       if (phone.font) {
         await page.addInitScript(size => {
@@ -55,21 +54,35 @@ for (const phone of PHONES) {
       if (phone.font) expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(phone.font);
       await expectNoHorizontalScroll(page, width, 'Connect');
 
-      // Practice: the example's overview.
+      // Practice: the example opens on a question, the board near the top and the question under it.
       await example.tap();
-      await expect(page.getByRole('heading', { level: 1, name: demo.profiles.find(p => p.kind === 'self')!.name, exact: true })).toBeVisible();
-      await expect(page.locator('.practice-counts')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Practice', exact: true })).toBeVisible();
+      const task = page.locator('section.drill-task');
+      await expect(task).toHaveAttribute('data-short-id', /./);
+      await expect(page.locator('#task-heading')).toBeVisible();
+      // The header is complete (its page controls can take a second row) before anything is measured.
+      await expect(page.getByRole('banner').getByRole('button', { name: 'Board sounds' })).toBeVisible();
+      const trainerBoard = page.locator('.practice-page .board-col .board');
+      await expect(trainerBoard.locator('cg-board')).toBeVisible();
+      const trainer = await box(trainerBoard);
+      if (phone.boardTopMax !== undefined) expect(trainer.y, 'Practice board top').toBeLessThanOrEqual(phone.boardTopMax);
+      expect(trainer.y).toBeGreaterThanOrEqual(0);
+      expect(trainer.x).toBeGreaterThanOrEqual(0);
+      expect(trainer.x + trainer.width).toBeLessThanOrEqual(width);
+      expect(trainer.y + trainer.height, 'Practice board inside the viewport').toBeLessThanOrEqual(height);
+      expect((await box(task)).y).toBeGreaterThanOrEqual(trainer.y + trainer.height - 1);
       await expectNoHorizontalScroll(page, width, 'Practice');
 
-      // The header: the brand row, then the Tools tabs (no bottom tab bar); Your data stays in reach.
+      // The header: the Tools tabs (no bottom tab bar), inside the screen; Your data stays in reach.
       const tools = page.getByRole('navigation', { name: 'Tools' });
       await expect(tools).toBeVisible();
       await expect(page.locator('nav.tab-bar')).toHaveCount(0);
-      const brand = await box(page.locator('.app-head .brand'));
       for (const name of [/^Practice/, /^Mistakes/, /^Openings/, /^Scout/]) {
         const tab = tools.getByRole('link', { name });
         await expect(tab).toBeVisible();
-        expect((await box(tab)).y, `${name} tab under the brand row`).toBeGreaterThanOrEqual(brand.y + brand.height - 1);
+        const t = await box(tab);
+        expect(t.x, `${name} tab inside the screen`).toBeGreaterThanOrEqual(0);
+        expect(t.x + t.width, `${name} tab inside the screen`).toBeLessThanOrEqual(width);
       }
       await expect(page.getByRole('link', { name: 'Your data' })).toBeVisible();
 
@@ -94,31 +107,7 @@ for (const phone of PHONES) {
       await expect(page.locator('.filters-card')).toBeVisible();
       await expectNoHorizontalScroll(page, width, 'the Games and filters fold');
 
-      // The trainer, started from Practice: no example banner, the board near the top, the task card under it.
-      await tools.getByRole('link', { name: /^Practice/ }).tap();
-      await page
-        .getByRole('region', { name: 'Progress', exact: true })
-        .getByRole('link', { name: /^(Review|Learn) \d+/ })
-        .first()
-        .tap();
-      await expect(page).toHaveURL(/#\/train\?mode=(review|learn)/);
-      const task = page.locator('section.drill-task');
-      await expect(task).toBeVisible();
-      await expect(page.locator('#task-heading')).toBeVisible();
-      // The topbar is complete (session chip and End session) before anything is measured.
-      await expect(page.getByRole('button', { name: 'End session' })).toBeVisible();
-      await expect(page.locator('.drill-board .board cg-board')).toBeVisible();
-      await expect(page.locator('.demo-banner')).toHaveCount(0);
-      const trainer = await box(page.locator('.drill-board .board'));
-      if (phone.boardTopMax !== undefined) expect(trainer.y, 'trainer board top').toBeLessThanOrEqual(phone.boardTopMax);
-      expect(trainer.y).toBeGreaterThanOrEqual(0);
-      expect(trainer.x).toBeGreaterThanOrEqual(0);
-      expect(trainer.x + trainer.width).toBeLessThanOrEqual(width);
-      expect(trainer.y + trainer.height, 'trainer board inside the viewport').toBeLessThanOrEqual(height);
-      expect((await box(task)).y).toBeGreaterThanOrEqual(trainer.y + trainer.height - 1);
-      await expectNoHorizontalScroll(page, width, 'the trainer');
-
-      // Your data (an icon in the trainer's topbar), then Openings.
+      // Your data (an icon in the header), then Openings.
       await page.getByRole('link', { name: 'Your data' }).tap();
       await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
       await expectNoHorizontalScroll(page, width, 'Your data');

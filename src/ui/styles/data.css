@@ -64,14 +64,10 @@
   display: none;
 }
 
-/* The restore button's message (invalid file, a job running): its own line in Connect's row. */
+/* The restore button's message (invalid file, a job running). */
 .restore-msg {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.import-choices > .restore-msg {
-  flex-basis: 100%;
-  order: 1;
 }
 
 /* ---- dialogs --------------------------------------------------------------------------- */

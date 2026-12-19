@@ -15,9 +15,6 @@ export const ENGINE_LICENSE = 'engine/COPYING.txt';
 export const shippedUrl = (path: string, base: string = import.meta.env.BASE_URL): string =>
   `${base.endsWith('/') ? base : `${base}/`}${path}`;
 
-export const PRIVACY_TEXT =
-  'Your games, mistakes and progress are stored only in this browser. The app downloads your public games from Lichess and Chess.com. No accounts, no analytics.';
-
 /** One credit line, rendered as `${lead} ${name}${after} (${license})`: "Analysis by Stockfish 19 (GPL-3.0)". */
 export interface Credit {
   /** Text before the name, e.g. 'Analysis by'. */

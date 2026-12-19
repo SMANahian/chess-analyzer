@@ -16,8 +16,9 @@ import { habitLabel } from './components/leakView';
 import { NoticeHost, UpdatePrompt } from './components/Notice';
 import { JobAnnouncer } from './components/ProgressCard';
 import { safeRead } from './components/safe';
-import { focusesMain, inAppTarget, isPlainLeftClick, toolTabOf, type ToolTab } from './components/shell';
-import { leaveGuard, pageControls, pageNote, type LeaveGuard, type PageControls } from './components/shellSlots';
+import { guardLinks } from './components/leaveLinks';
+import { focusesMain, toolTabOf, type ToolTab } from './components/shell';
+import { pageControls, pageNote, type PageControls } from './components/shellSlots';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { AUTHOR_URL, ISSUES_URL, SOURCE_URL } from './components/siteInfo';
 import { Spinner } from './components/Spinner';
@@ -282,41 +283,17 @@ const TABS: readonly { tab: ToolTab; label: string; to: string }[] = [
   { tab: 'scout', label: 'Scout', to: href('scout') },
 ];
 
-/** The leave guard that is asking right now, so a second click on a shell link doesn't ask twice. */
-let guarding: LeaveGuard | null = null;
-
-/**
- * Shell links (brand, tabs, Your data, footer) ask shellSlots.leaveGuard before leaving a page that
- * would lose something. Plain left clicks only: modifier clicks keep their native behaviour, and links
- * that open a new tab or leave the app are never held back.
- */
-function guardShellLinks(e: JSX.TargetedMouseEvent<HTMLElement>): void {
-  const guard = leaveGuard.peek();
-  if (!guard || !isPlainLeftClick(e) || !(e.target instanceof Element)) return;
-  const link = e.target.closest('a[href]');
-  const to = link ? inAppTarget({ href: link.getAttribute('href'), target: link.getAttribute('target') }) : null;
-  if (!to) return;
-  e.preventDefault();
-  if (guarding === guard) return;
-  guarding = guard;
-  new Promise<boolean>(resolve => resolve(guard(to)))
-    .catch((err: unknown) => {
-      // A broken guard must not trap the user on the page.
-      console.error('Leave guard failed', err);
-      return true;
-    })
-    .then(leave => {
-      if (leave) navigate(to);
-    })
-    .finally(() => {
-      if (guarding === guard) guarding = null;
-    });
-}
-
 function SoundToggle({ controls }: { controls: PageControls }): JSX.Element {
-  // Named by its visible words; aria-pressed carries the state.
+  // As OpenMoves: one name for the setting it switches (Board sounds), aria-pressed for its state.
   return (
-    <button type="button" class="btn subtle" aria-pressed={controls.sound} onClick={() => controls.onToggleSound()}>
+    <button
+      type="button"
+      class="btn subtle"
+      aria-label="Board sounds"
+      aria-pressed={controls.sound}
+      title={controls.sound ? 'Mute board sounds' : 'Unmute board sounds'}
+      onClick={() => controls.onToggleSound()}
+    >
       <Icon name={controls.sound ? 'volume' : 'volume-off'} size={18} />
       <span>{controls.sound ? 'Sound on' : 'Sound off'}</span>
     </button>
@@ -327,7 +304,7 @@ function Header({ r }: { r: Route }): JSX.Element {
   const current = toolTabOf(r);
   const controls = pageControls.value;
   return (
-    <header class="topbar" onClick={guardShellLinks}>
+    <header class="topbar" onClick={guardLinks}>
       <a class="brand" href={href('home')} aria-label="Chess Analyzer, start page">
         <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={28} height={28} />
         <span>Chess Analyzer</span>
@@ -371,7 +348,7 @@ function NewTab(): JSX.Element {
 
 function Footer(): JSX.Element {
   return (
-    <footer class="footer" onClick={guardShellLinks}>
+    <footer class="footer" onClick={guardLinks}>
       <span>
         By{' '}
         <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">

@@ -141,16 +141,11 @@ a {
   gap: 0.5rem 1rem;
   min-width: 0;
 }
-/* One heading for every card, and a larger one for what the board asks. */
+/* One heading for every card (what the board asks is larger: practice.css). */
 .card h2,
 .card > summary {
   font-size: 1.1rem;
   font-weight: 700;
-}
-.task :is(h1, h2) {
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
 }
 
 .muted {
@@ -165,18 +160,11 @@ a {
 .num {
   font-variant-numeric: tabular-nums;
 }
-.nowrap {
-  white-space: nowrap;
-}
 .error {
   color: var(--danger);
 }
 .danger-text {
   color: var(--danger);
-}
-.due-text {
-  color: var(--theirs);
-  font-weight: 650;
 }
 .move {
   font-weight: 650;

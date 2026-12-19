@@ -1,7 +1,7 @@
-// Practice home: what Connect and the overview show, as pure functions.
-import type { Account, Mistake, Profile, ReviewState } from '../../core/types';
+// Practice: what Connect, the Progress card and the cards with nothing to ask show, as pure functions.
+import type { Account, Mistake } from '../../core/types';
 import type { PracticeCounts } from '../../state/store';
-import { formatCount, platformName, plural } from '../components/format';
+import { formatCount, plural } from '../components/format';
 import { untilText } from '../components/trainFlow';
 import { href } from '../router';
 
@@ -35,24 +35,6 @@ export function sameNameOffer(lichess: string, chesscom: string): { platform: Ac
 export function dropKind(file: Pick<File, 'name' | 'type'>): 'backup' | 'pgn' {
   return /\.json$/i.test(file.name) || file.type === 'application/json' ? 'backup' : 'pgn';
 }
-
-// ── Overview head ───────────────────────────────────────────────────────
-
-/**
- * The fact line under the player's name: "TestHero on Lichess · 120 games", "Example report · 500 games".
- * The count is left out at 0 (no games yet, or still loading).
- */
-export function subLine(p: Pick<Profile, 'accounts' | 'demo'>, games: number): string {
-  const head = p.demo
-    ? ['Example report']
-    : p.accounts.length === 0
-      ? ['Imported from PGN']
-      : p.accounts.map(a => `${a.username} on ${platformName(a.platform)}`);
-  return (games > 0 ? [...head, plural(games, 'game')] : head).join(' · ');
-}
-
-/** "Update games" is offered for profiles with accounts, never for the example. */
-export const canUpdateGames = (p: Pick<Profile, 'accounts' | 'demo'>): boolean => !p.demo && p.accounts.length > 0;
 
 // ── Progress card ───────────────────────────────────────────────────────
 
@@ -121,28 +103,28 @@ export function statusParts(c: PracticeCounts, o: Pick<SessionOptions, 'newPerDa
   return parts;
 }
 
-/** statusParts as sentences ('' for none), for the trainer's "Nothing to practice" card: "Next review in 3 hours." */
+/** statusParts as sentences ('' for none), for the "Nothing due right now" card: "Next review in 3 hours." */
 export function statusLine(c: PracticeCounts, o: Pick<SessionOptions, 'newPerDay'>, now: number): string {
   return statusParts(c, o, now)
     .map(p => `${p}.`)
     .join(' ');
 }
 
-/**
- * The Progress card's one muted line under the session buttons: the status facts, then factsLine's
- * ("Next review in 10 minutes · 4 fixed in your recent games"); '' when there is nothing to say.
- */
-export function progressFacts(status: readonly string[], facts: string): string {
-  return [...status, facts].filter(Boolean).join(' · ');
+/** The finished session's line: "6 positions practiced. Next review in 10 minutes." (`counts`: the own profile's, else none). */
+export function finishedLine(practiced: number, counts: Pick<PracticeCounts, 'dueReviews' | 'nextDue'> | null, now: number): string {
+  const done = `${plural(practiced, 'position')} practiced.`;
+  if (!counts) return done;
+  if (counts.dueReviews > 0) return `${done} ${plural(counts.dueReviews, 'position')} due.`;
+  return counts.nextDue !== undefined ? `${done} Next review ${untilText(counts.nextDue, now)}.` : done;
 }
 
 /**
- * What the Progress card shows:
- * - `ready`: counts, start options and session buttons (Settings and Browse show too);
+ * What Practice says when it has nothing to ask the own profile:
+ * - `ready`: there are positions, none due or new now ("Nothing due right now" and the session buttons);
  * - `loading`: the profile's data isn't known yet (starting up, or just loaded): no text;
  * - `running`: a job of this profile runs (or another tab analyzes) and nothing is ready yet;
  * - `no-games`, `not-analyzed`, `none-found` (analyzed, nothing recurring) and `nothing-left`
- *   (everything mastered, ignored or snoozed): one line and one button.
+ *   (everything mastered, ignored or snoozed): a heading and one button.
  */
 export type ProgressPhase = 'ready' | 'loading' | 'running' | 'no-games' | 'not-analyzed' | 'none-found' | 'nothing-left';
 
@@ -195,76 +177,11 @@ export function otherTabJobFor(profileId: string, other: { busy: boolean; profil
   return other.busy && (other.profileId === null || other.profileId === profileId);
 }
 
-/** Settings and Browse positions appear once there is something to practice. */
-export const showsExtras = (phase: ProgressPhase): boolean => phase === 'ready';
-
 /** Mistakes the player set aside: mastered, ignored, or snoozed until later. */
 export function setAsideCount(ms: readonly Mistake[], now: number): number {
   let n = 0;
   for (const m of ms) if (m.status !== 'active' || (m.snoozedUntil !== undefined && m.snoozedUntil > now)) n++;
   return n;
-}
-
-/**
- * Practiced positions whose latest game had the better move: listed under the default filters (active,
- * not dormant or snoozed, no book move, no borderline mistake, played in 2+ games) and last outcome fixed.
- */
-export function fixedInRecentGames(ms: readonly Mistake[], now: number): number {
-  let n = 0;
-  for (const m of ms) {
-    const listed = m.status === 'active' && !m.dormant && !(m.snoozedUntil !== undefined && m.snoozedUntil > now);
-    if (listed && m.kind !== 'book' && m.confidence !== 'low' && m.count >= 2 && m.lastOutcome === 'fixed') n++;
-  }
-  return n;
-}
-
-const lastSeen = (m: Mistake): number => Math.max(m.occurrences[0]?.t ?? 0, m.lastPlayedAt);
-
-/** Mistakes met again in games played after `since` (0 = no previous visit): fixed or repeated, newest first. */
-export function sinceVisit(ms: readonly Mistake[], since: number): { fixed: Mistake[]; repeated: Mistake[] } {
-  const fixed: Mistake[] = [];
-  const repeated: Mistake[] = [];
-  if (since <= 0) return { fixed, repeated };
-  for (const m of ms) {
-    if (m.kind !== 'mistake' || m.status === 'ignored' || lastSeen(m) <= since) continue;
-    if (m.lastOutcome === 'fixed') fixed.push(m);
-    else if (m.lastOutcome === 'habit') repeated.push(m);
-  }
-  const recent = (a: Mistake, b: Mistake): number => lastSeen(b) - lastSeen(a);
-  return { fixed: fixed.sort(recent), repeated: repeated.sort(recent) };
-}
-
-/**
- * The muted facts under the buttons, as numbers: "4 fixed in your recent games · Since last visit:
- * 2 fixed, 5 repeated". Parts with nothing to say are left out ('' when both are).
- */
-export function factsLine(fixedRecent: number, since: { fixed: number; repeated: number } | null): string {
-  const parts: string[] = [];
-  if (fixedRecent > 0) parts.push(`${formatCount(fixedRecent)} fixed in your recent games`);
-  if (since && since.fixed + since.repeated > 0) {
-    const counts = [since.fixed > 0 ? `${formatCount(since.fixed)} fixed` : '', since.repeated > 0 ? `${formatCount(since.repeated)} repeated` : ''];
-    parts.push(`Since last visit: ${counts.filter(Boolean).join(', ')}`);
-  }
-  return parts.join(' · ');
-}
-
-// ── Browse positions ────────────────────────────────────────────────────
-
-export type BrowseStatus = 'new' | 'due' | 'up-to-date';
-
-export const BROWSE_STATUS_LABEL: Readonly<Record<BrowseStatus, string>> = { new: 'New', due: 'Due', 'up-to-date': 'Up to date' };
-
-export function browseStatus(review: Pick<ReviewState, 'due'> | undefined, now: number): BrowseStatus {
-  if (!review) return 'new';
-  return review.due <= now ? 'due' : 'up-to-date';
-}
-
-/** Rows rendered at first, and added by each "Show 50 more". */
-export const BROWSE_PAGE = 50;
-
-/** The trainer link of one position, with the "For this position only" start override. */
-export function browseHref(shortId: string, start: 'direct' | 'warmup' | undefined): string {
-  return href('train', undefined, { leak: shortId, start, from: 'home' });
 }
 
 // ── Storage note ────────────────────────────────────────────────────────

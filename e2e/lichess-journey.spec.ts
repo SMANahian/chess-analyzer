@@ -31,7 +31,7 @@ let s: SharedSession;
 let found: { p: Planted; m: Mistake }[] = [];
 
 const ALERT = '[role="alert"]';
-const CONNECT_HEADING = 'Your repeated opening mistakes';
+const CONNECT_HEADING = 'Your games';
 
 /** What a re-analysis or a restore must reproduce: the mistakes and their verdicts. */
 function verdicts(ms: readonly Mistake[]): string[] {
@@ -56,16 +56,16 @@ test('onboarding with a Lichess username: sync, analysis, mistakes', async () =>
   await page.getByLabel('Lichess username', { exact: true }).fill(manifest.lichess.hero);
   await page.getByRole('button', { name: 'Analyze my games' }).click();
 
-  // The overview replaces Connect at once and shows the download while the export is held. The job's
+  // Practice replaces Connect at once and shows the download while the export is held. The job's
   // Cancel is the first "Cancel" on the page (the live smoke test presses it to stop a backfill).
-  await expect(page.getByRole('heading', { level: 1, name: manifest.lichess.hero, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Downloading your Lichess games' })).toBeVisible();
-  await expect(page.locator('.progress-card').getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(page.locator('.job').getByRole('button', { name: 'Cancel' })).toBeVisible();
   expect(await firstCancelOutsideJobCard(page), 'the first Cancel on the page is the job’s').toBeNull();
   await expect(page.locator(ALERT)).toHaveCount(0);
   net.release();
   await expect(page.getByRole('heading', { name: 'Checking with Stockfish' })).toBeVisible();
-  await expect(page.locator('.progress-card').getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(page.locator('.job').getByRole('button', { name: 'Cancel' })).toBeVisible();
   expect(await firstCancelOutsideJobCard(page), 'the first Cancel on the page is the job’s').toBeNull();
 
   // Until the whole run (300 games, analysis, the other 100, analysis) is over: no alert, and any
@@ -76,7 +76,7 @@ test('onboarding with a Lichess username: sync, analysis, mistakes', async () =>
     each: async () => {
       expect(await page.locator(ALERT).count(), 'role=alert during the first run').toBe(0);
       expect(await firstCancelOutsideJobCard(page), 'the first Cancel on the page is the job’s').toBeNull();
-      for (const t of await page.locator('.progress-card .progress-title').allTextContents()) if (titles.at(-1) !== t) titles.push(t);
+      for (const t of await page.locator('.job .job-title').allTextContents()) if (titles.at(-1) !== t) titles.push(t);
     },
   });
   console.log(`first run (sync + analysis + backfill + analysis): ${((Date.now() - t0) / 1000).toFixed(1)} s after the export; seen: ${titles.join(' → ')}`);
@@ -107,15 +107,10 @@ test('onboarding with a Lichess username: sync, analysis, mistakes', async () =>
     expect(m.positionCount, p.move_san).toBe(p.times_reached);
   }
 
-  // The UI shows them: the overview's fact line and session links, and the list in Mistakes.
+  // The UI shows them: Your games counts the games, Practice opens on a question, and Mistakes lists them.
   await page.reload();
-  await expect(page.locator('.page-sub')).toContainText(`${manifest.lichess.count} games`);
-  await expect(
-    page
-      .getByRole('region', { name: 'Progress', exact: true })
-      .getByRole('link', { name: /^(Review|Learn) \d+/ })
-      .first(),
-  ).toBeVisible();
+  await expect(page.locator('#your-games .site-card').filter({ hasText: 'Lichess' })).toContainText(`${manifest.lichess.count} games`);
+  await expect(page.locator('section.drill-task')).toHaveAttribute('data-short-id', /./);
   await page.goto('/#/leaks');
   for (const { p } of found) await expect(page.locator(`.ranking [data-short-id="${plantedShortId(p)}"]`)).toContainText(p.move_san);
 });
@@ -125,13 +120,14 @@ test('mistake detail: arrows, lines, master → Mastered bucket → restore', as
   const { p, m } = found[0]!;
   const id = plantedShortId(p);
   await page.goto(`/#/leaks/${id}`);
-  const info = page.locator('.mistake-info');
+  await expect(page.locator('.review-workspace')).toHaveAttribute('data-short-id', id);
+  const info = page.locator('.info-card');
   await expect(info).toContainText(moveLabel(m.fen, m.move));
   await expect(info).toContainText(p.move_san);
   await expect(info).toContainText(`${m.count} of ${m.positionCount} games`);
 
   // Blue dashed = the habit, green = the best move.
-  const board = page.locator('.mistake-board .board');
+  const board = page.locator('.review-workspace .board-wrap .board');
   await expect
     .poll(() => boardArrows(board))
     .toEqual(
@@ -140,14 +136,14 @@ test('mistake detail: arrows, lines, master → Mastered bucket → restore', as
         { from: m.bestMove.slice(0, 2), to: m.bestMove.slice(2, 4), brush: 'best' },
       ]),
     );
-  // The lines: the best line, and what happens after the habit.
-  const after = info.getByRole('list', { name: 'After your move' });
-  await expect(info.getByRole('list', { name: 'Better line' })).toBeVisible();
-  await expect(after).toBeVisible();
-  // Stepping into the refutation shows that position (no arrows away from the mistake's position).
-  await after.getByRole('button').nth(1).click();
+  // Your move shows what happens after it (no arrows away from the mistake's position); pressed again,
+  // the position comes back.
+  const played = info.locator('.info-moves .move-habit');
+  await played.click();
+  await expect(played).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => boardArrows(board)).toEqual([]);
-  await page.getByRole('button', { name: 'Back to the position' }).click();
+  await played.click();
+  await expect(played).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await boardArrows(board)).length).toBe(2);
 
   // Master it: it leaves the active list and shows in the Mastered bucket, from where it can be restored.
@@ -161,7 +157,7 @@ test('mistake detail: arrows, lines, master → Mastered bucket → restore', as
   await expect(row).toBeVisible();
   expect((await dbMistakes(page)).find(x => x.id === m.id)?.status).toBe('mastered');
   await row.click();
-  await expect(info.locator('.status-banner')).toContainText('Mastered');
+  await expect(info.locator('.info-status')).toContainText('Mastered');
   await info.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(page.locator('.toast')).toContainText(`${habitLabel(m)} is active again.`);
   await show.selectOption('active');
@@ -176,7 +172,7 @@ test('training: the habit is refuted and the answer shown, a typed SAN is graded
   await page.goto(`/#/train?leak=${plantedShortId(p)}&start=direct`);
   const card = page.locator('section.drill-task');
   const heading = page.locator('#task-heading');
-  const board = page.locator('.drill-board .board');
+  const board = page.locator('.practice-page .board-col .board');
   await expect(heading).toHaveText(sideToMove(p.color));
 
   // The habit: recognised, refuted on the board, then the move to play.
@@ -236,10 +232,10 @@ test('Your data: create a backup, delete all data, restore it', async ({}, info)
   expect(await dbMistakes(page)).toEqual([]);
   expect(await dbAll(page, 'evals')).toEqual([]);
 
-  await chooseFile(page, page.getByRole('button', { name: 'Restore a backup', exact: true }), file);
+  await chooseFile(page, page.getByRole('button', { name: 'Restore backup…', exact: true }), file);
   await page.getByRole('dialog', { name: 'Restore this backup?' }).getByRole('button', { name: 'Restore backup', exact: true }).click();
   await expect(page.locator('.toast')).toContainText(`Backup restored: ${before.mistakes.length} mistakes, ${before.games} games.`);
-  await expect(page.getByRole('heading', { level: 1, name: manifest.lichess.hero, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice', exact: true })).toBeVisible();
   expect(verdicts(await dbMistakes(page))).toEqual(verdicts(before.mistakes));
   expect((await dbMistakes(page)).map(m => m.status).sort()).toEqual(before.mistakes.map(m => m.status).sort());
   expect(await dbReviews(page)).toEqual(expect.arrayContaining(before.reviews));
@@ -253,12 +249,11 @@ test('re-analysis from an empty eval cache reproduces every verdict, with any nu
 
   /** Empties the eval cache, re-analyses with `workers` engines, returns the verdicts. */
   const reanalyse = async (workers: string): Promise<string[]> => {
-    // The old Settings address opens Analysis settings in Mistakes › Your games.
+    // The old Settings address opens Analysis settings in Mistakes' left column.
     await page.goto('/#/settings');
-    const settings = page.locator('.your-games details.analysis-settings');
+    await expect(page).toHaveURL(/#\/leaks\?games=settings$/);
+    const settings = page.locator('.board-side details.analysis-settings');
     await expect(settings).toHaveAttribute('open', '');
-    const advanced = settings.locator('details.settings-advanced');
-    if ((await advanced.getAttribute('open')) === null) await advanced.locator('summary').click();
     await settings.getByLabel('Engine workers').fill(workers);
     await expect.poll(async () => (await savedSettings(page)).engineWorkers ?? 0).toBe(Number(workers));
     await clearEvalCache(page);

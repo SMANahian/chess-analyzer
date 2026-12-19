@@ -1,5 +1,5 @@
-// Modal dialog and bottom sheet on the native <dialog> element (focus trap, Esc and inert background
-// for free). A click on the backdrop closes it.
+// A modal dialog on the native <dialog> element (focus trap, Esc and inert background for free). A click
+// on the backdrop closes it.
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { Icon } from './Icon';
@@ -11,13 +11,11 @@ export interface ModalProps {
   children: ComponentChildren;
   /** Footer buttons. */
   actions?: ComponentChildren;
-  /** 'sheet' slides up from the bottom on phones (a centred dialog on wide screens). */
-  variant?: 'dialog' | 'sheet';
   /** Hide the visible title (still labels the dialog for screen readers). */
   hideTitle?: boolean;
 }
 
-export function Modal({ open, onClose, title, children, actions, variant = 'dialog', hideTitle = false }: ModalProps): JSX.Element {
+export function Modal({ open, onClose, title, children, actions, hideTitle = false }: ModalProps): JSX.Element {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -45,7 +43,7 @@ export function Modal({ open, onClose, title, children, actions, variant = 'dial
   };
 
   return (
-    <dialog ref={ref} class={`modal modal-${variant}`} aria-label={title} data-open={String(open)} onClick={onClick}>
+    <dialog ref={ref} class="modal" aria-label={title} data-open={String(open)} onClick={onClick}>
       <div class="modal-body">
         <div class="modal-head">
           <h2 class={hideTitle ? 'sr-only' : 'modal-title'}>{title}</h2>
@@ -58,9 +56,4 @@ export function Modal({ open, onClose, title, children, actions, variant = 'dial
       </div>
     </dialog>
   );
-}
-
-/** Bottom sheet (phones) — a Modal with variant 'sheet'. */
-export function Sheet(props: Omit<ModalProps, 'variant'>): JSX.Element {
-  return <Modal {...props} variant="sheet" />;
 }

@@ -1,6 +1,5 @@
-// Reads for the app shell (nav badges, the recovery screen): a stored row that makes a computed view
-// throw must not take the whole app down with it, so these fall back instead of throwing.
-import * as store from '../../state/store';
+// A stored row that makes a computed view throw must not take the whole page down with it: safeRead
+// falls back instead of throwing.
 
 const reported = new WeakSet<object>();
 
@@ -15,11 +14,4 @@ export function safeRead<T>(read: () => T, fallback: T): T {
     }
     return fallback;
   }
-}
-
-export const NO_TRAINING: store.TrainingCounts = { dueReviews: 0, newAvailable: 0, total: 0 };
-
-/** store.trainingCounts, or zeros when the training views cannot be computed. */
-export function trainingCountsSafe(): store.TrainingCounts {
-  return safeRead(() => store.trainingCounts.value, NO_TRAINING);
 }

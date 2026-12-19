@@ -1,5 +1,5 @@
-// The overview's Settings card (OM:05, OM:06): Playback speed, then everything else under
-// ▸ Advanced settings. The trainer's ▸ Practice settings shows the same body (OM:26). Every change is
+// Practice settings in Practice's left column (OM's Study settings): how many positions a session and a
+// day hold, then ▸ Advanced settings (Playback, Hints, Board & sound, Timing, Keyboard). Every change is
 // saved at once and used from the next position. Hints are screen-reader descriptions only.
 import type { JSX } from 'preact';
 import {
@@ -9,10 +9,13 @@ import {
   REVEAL_AFTER_OPTIONS,
   SESSION_SIZE_OPTIONS,
   SETTING_RANGES,
+  START_MODES,
   type RevealAfter,
   type Settings,
   type SoundSet,
+  type StartMode,
 } from '../../core/types';
+import { Foldable } from '../components/BoardPage';
 import { Choice, RangeField, SettingsGroup, Toggle, type ChoiceOption } from '../components/forms';
 import { runAction } from '../components/hooks';
 import { SingleKeyToggle } from '../components/ShortcutsDialog';
@@ -20,6 +23,15 @@ import { previewSounds, unlockAudio } from '../sound';
 import * as store from '../../state/store';
 
 export const SPEED_OPTIONS: readonly ChoiceOption<number>[] = PLAYBACK_SPEEDS.map(value => ({ value, label: `${value}×` }));
+
+export const START_LABELS: Readonly<Record<StartMode, string>> = {
+  replay1: 'Replay your last move',
+  replay3: 'Replay your last 3 moves',
+  watch: 'Watch from the start',
+  warmup: 'Warm up from the start',
+  direct: 'Go straight to the position',
+};
+const START_OPTIONS: readonly ChoiceOption<StartMode>[] = START_MODES.map(value => ({ value, label: START_LABELS[value] }));
 
 const REVEAL_LABELS: Readonly<Record<string, string>> = {
   auto: 'Automatic',
@@ -49,46 +61,49 @@ const save = (patch: Partial<Settings>): void => void runAction(() => store.upda
 
 /**
  * Board sounds on or off. Turning them on starts Web Audio here, in the switch's own gesture (as the
- * topbar's toggle does): the trainer unlocks audio on a pointerdown, which lands before the setting changes.
+ * header's toggle does): the trainer unlocks audio on a pointerdown, which lands before the setting changes.
  */
 function switchSound(sound: boolean, set: SoundSet): void {
   save({ sound });
   if (sound) unlockAudio(set);
 }
 
+/** The card: `live-settings` keeps Next's page-wide keys out of it while a control there has focus. */
 export function PracticeSettings(): JSX.Element {
   return (
-    <section class="card practice-settings" aria-labelledby="practice-settings-h">
-      <h2 id="practice-settings-h">Settings</h2>
-      <SettingsBody />
-    </section>
+    <Foldable title="Practice settings" class="card live-settings practice-settings">
+      <div class="drill-settings">
+        <SettingsBody />
+      </div>
+    </Foldable>
   );
 }
 
-/** Playback speed, then ▸ Advanced settings: the Settings card's content, and the trainer's. */
 export function SettingsBody(): JSX.Element {
   const s = store.settings.value;
   return (
     <>
-      <Choice<number> label="Playback speed" value={s.playbackSpeed} options={SPEED_OPTIONS} onChange={playbackSpeed => save({ playbackSpeed })} />
-      <details class="practice-advanced">
+      <Choice<number>
+        label="Positions per session"
+        value={s.sessionSize}
+        options={withCurrent(SESSION_SIZE_OPTIONS, s.sessionSize, String)}
+        onChange={sessionSize => save({ sessionSize })}
+      />
+      <Choice<number>
+        label="New positions per day"
+        value={s.newPerDay}
+        options={withCurrent(NEW_PER_DAY_OPTIONS, s.newPerDay, v => (v === 0 ? 'None' : String(v)))}
+        onChange={newPerDay => save({ newPerDay })}
+      />
+      <details class="settings">
         <summary>Advanced settings</summary>
-        <div class="practice-groups">
-          <SettingsGroup title="Sessions" open>
-            <Choice<number>
-              label="Positions per session"
-              value={s.sessionSize}
-              options={withCurrent(SESSION_SIZE_OPTIONS, s.sessionSize, String)}
-              onChange={sessionSize => save({ sessionSize })}
-            />
-            <Choice<number>
-              label="New positions per day"
-              value={s.newPerDay}
-              options={withCurrent(NEW_PER_DAY_OPTIONS, s.newPerDay, v => (v === 0 ? 'None (reviews only)' : String(v)))}
-              onChange={newPerDay => save({ newPerDay })}
-            />
+        <div class="settings-body">
+          <SettingsGroup title="Playback">
+            <Choice<StartMode> label="Before a new position" value={s.newStart} options={START_OPTIONS} onChange={newStart => save({ newStart })} />
+            <Choice<StartMode> label="Before a review" value={s.reviewStart} options={START_OPTIONS} onChange={reviewStart => save({ reviewStart })} />
+            <Choice<number> label="Playback speed" value={s.playbackSpeed} options={SPEED_OPTIONS} onChange={playbackSpeed => save({ playbackSpeed })} />
           </SettingsGroup>
-          <SettingsGroup title="Hints" open>
+          <SettingsGroup title="Hints">
             <Toggle
               label="Show new positions first"
               hint="A new position starts with the better move shown, then comes back later in the session without help."
@@ -103,7 +118,7 @@ export function SettingsBody(): JSX.Element {
               onChange={v => save({ revealAfter: revealOf(v) })}
             />
           </SettingsGroup>
-          <SettingsGroup title="Board & sound" open>
+          <SettingsGroup title="Board & sound">
             <Toggle label="Coordinates" checked={s.coordinates} onChange={coordinates => save({ coordinates })} />
             <Toggle label="Show legal moves" checked={s.showDests} onChange={showDests => save({ showDests })} />
             <Toggle label="Highlight the last move" checked={s.highlightLastMove} onChange={highlightLastMove => save({ highlightLastMove })} />
@@ -114,7 +129,7 @@ export function SettingsBody(): JSX.Element {
                   <Choice<SoundSet> label="Sound" value={s.soundSet} options={SOUND_OPTIONS} onChange={soundSet => save({ soundSet })} />
                   <button
                     type="button"
-                    class="link sound-preview"
+                    class="link small sound-preview"
                     aria-label="Preview board sounds"
                     onClick={() => void previewSounds(s.soundSet, s.volume)}
                   >
@@ -133,7 +148,7 @@ export function SettingsBody(): JSX.Element {
               </>
             ) : null}
           </SettingsGroup>
-          <SettingsGroup title="Timing" open>
+          <SettingsGroup title="Timing">
             <Toggle
               label="Advance automatically"
               hint="For Next, press →, ↓, Space or Enter."
@@ -150,7 +165,7 @@ export function SettingsBody(): JSX.Element {
               />
             ) : null}
           </SettingsGroup>
-          <SettingsGroup title="Keyboard" open>
+          <SettingsGroup title="Keyboard">
             <SingleKeyToggle />
           </SettingsGroup>
         </div>
