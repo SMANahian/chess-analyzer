@@ -115,7 +115,7 @@ export function SelfInfoCard({ m, model, k, n, cursor, learn, playable, onMove, 
         <div class={`status-banner${m.status === 'mastered' ? ' is-good' : ''}`}>
           <span>{banner}</span>
           {bucket && !active ? (
-            <button type="button" class="btn small" onClick={e => onStatus('restore', e.detail === 0)}>
+            <button type="button" class="btn sm" onClick={e => onStatus('restore', e.detail === 0)}>
               Restore
             </button>
           ) : null}

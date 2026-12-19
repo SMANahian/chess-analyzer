@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { parseHash } from '../router';
-import { inAppTarget, isPlainLeftClick, tabCountName, tabCountSize, tabCountText, toolTabOf, updatePromptVisible, type ClickLike, type UpdatePromptState } from './shell';
+import { inAppTarget, isPlainLeftClick, toolTabOf, updatePromptVisible, type ClickLike, type UpdatePromptState } from './shell';
 
-const KEYS = ['available', 'dismissed', 'busy', 'otherTabBusy', 'sessionActive'] as const;
+const KEYS = ['available', 'dismissed', 'busy', 'otherTabBusy', 'wouldLose'] as const;
 
 describe('updatePromptVisible', () => {
   it('shows the prompt only when a version waits and reloading would lose nothing (all 32 combinations)', () => {
     for (let bits = 0; bits < 1 << KEYS.length; bits++) {
       const state = Object.fromEntries(KEYS.map((k, i) => [k, (bits & (1 << i)) !== 0])) as unknown as UpdatePromptState;
-      const expected = state.available && !state.dismissed && !state.busy && !state.otherTabBusy && !state.sessionActive;
+      const expected = state.available && !state.dismissed && !state.busy && !state.otherTabBusy && !state.wouldLose;
       expect(updatePromptVisible(state), JSON.stringify(state)).toBe(expected);
     }
   });
   it('hides it during a practice session', () => {
-    expect(updatePromptVisible({ available: true, dismissed: false, busy: false, otherTabBusy: false, sessionActive: true })).toBe(false);
-    expect(updatePromptVisible({ available: true, dismissed: false, busy: false, otherTabBusy: false, sessionActive: false })).toBe(true);
+    expect(updatePromptVisible({ available: true, dismissed: false, busy: false, otherTabBusy: false, wouldLose: true })).toBe(false);
+    expect(updatePromptVisible({ available: true, dismissed: false, busy: false, otherTabBusy: false, wouldLose: false })).toBe(true);
   });
 });
 
@@ -29,28 +29,6 @@ describe('toolTabOf', () => {
   });
   it('marks no tab for Your data, Help, the settings redirect and unknown pages', () => {
     for (const h of ['#/data', '#/about', '#/settings', '#/nope']) expect(toolTabOf(parseHash(h))).toBeNull();
-  });
-});
-
-describe('tabCountText', () => {
-  it('hides the count at 0 and caps it at 99+', () => {
-    expect(tabCountText(0)).toBeNull();
-    expect(tabCountText(-2)).toBeNull();
-    expect(tabCountText(Number.NaN)).toBeNull();
-    expect(tabCountText(1)).toBe('1');
-    expect(tabCountText(99)).toBe('99');
-    expect(tabCountText(100)).toBe('99+');
-  });
-  it('names the tab with its count in one phrase, the exact number even above 99', () => {
-    expect(tabCountName('Practice', 4)).toBe('Practice, 4 due');
-    expect(tabCountName('Practice', 250)).toBe('Practice, 250 due');
-    expect(tabCountName('Practice', 0)).toBeNull();
-  });
-  it('sizes the count by its text: one digit, two digits, 99+', () => {
-    expect(tabCountSize(tabCountText(7)!)).toBe('s');
-    expect(tabCountSize(tabCountText(42)!)).toBe('m');
-    expect(tabCountSize(tabCountText(99)!)).toBe('m');
-    expect(tabCountSize(tabCountText(250)!)).toBe('l');
   });
 });
 

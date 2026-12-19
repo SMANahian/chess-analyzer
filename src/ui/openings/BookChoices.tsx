@@ -40,7 +40,7 @@ export function BookChoices({ side }: { side: Color }): JSX.Element | null {
                   <span class="book-count">
                     {view.viewCount} of {plural(view.viewPositionCount, 'game')}
                   </span>
-                  <button type="button" class="btn small" onClick={e => void changeStatus(m, 'repertoire', { viaKeyboard: fromKeyboard(e), returnFocus: backToSummary })}>
+                  <button type="button" class="btn sm" onClick={e => void changeStatus(m, 'repertoire', { viaKeyboard: fromKeyboard(e), returnFocus: backToSummary })}>
                     It’s my repertoire
                   </button>
                 </li>
@@ -66,7 +66,7 @@ function Repertoire({ list }: { list: readonly Mistake[] }): JSX.Element {
             </a>
             <span class="book-name">{m.openingName ?? 'Unnamed line'}</span>
             <span class="book-count" />
-            <button type="button" class="btn small ghost" onClick={e => void changeStatus(m, 'restore', { viaKeyboard: fromKeyboard(e), returnFocus: backToSummary })}>
+            <button type="button" class="btn sm subtle" onClick={e => void changeStatus(m, 'restore', { viaKeyboard: fromKeyboard(e), returnFocus: backToSummary })}>
               Restore
             </button>
           </li>

@@ -1,9 +1,10 @@
-// Entry point: styles, theme, router, render, store boot and the PWA update prompt.
+// Entry point: styles, router, render, store boot and the PWA update prompt.
 import '@lichess-org/chessground/assets/chessground.base.css';
 import '@lichess-org/chessground/assets/chessground.brown.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import './ui/styles/tokens.css';
 import './ui/styles/base.css';
+import './ui/styles/controls.css';
 import './ui/styles/layout.css';
 import './ui/styles/components.css';
 import './ui/styles/board.css';
@@ -14,9 +15,7 @@ import { App } from './ui/app';
 import { boot } from './ui/components/diagnostics';
 import { recordVisit } from './ui/components/visits';
 import { startRouter } from './ui/router';
-import { applyTheme, storedThemePref } from './ui/theme';
 
-applyTheme(storedThemePref());
 startRouter();
 recordVisit(Date.now());
 

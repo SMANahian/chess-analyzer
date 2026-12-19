@@ -1,10 +1,9 @@
 // Form building blocks: Field, Segmented (radio group), Toggle (switch), RangeField, Choice (select),
-// SettingsGroup (a disclosure of related settings), FileButton, DropZone.
-// Text policy: a `hint` is never shown. It is the control's accessible description only (screen
-// readers read it after the label); explanations for sighted users belong in Help.
+// SettingsGroup (a disclosure of related settings) and FileButton. Their look is in styles/controls.css.
+// A `hint` is never shown: it is the control's accessible description (screen readers read it after
+// the label). What a sighted user needs to know goes in a Tip next to the label.
 import type { ComponentChildren, JSX, Ref } from 'preact';
 import { useId, useRef, useState } from 'preact/hooks';
-import { Icon } from './Icon';
 
 export interface FieldProps {
   label: ComponentChildren;
@@ -45,7 +44,7 @@ export interface SegmentedOption<T extends string> {
 }
 
 export interface SegmentedProps<T extends string> {
-  /** Group label (visible legend). */
+  /** Group label (the legend). */
   label: ComponentChildren;
   options: readonly SegmentedOption<T>[];
   value: T;
@@ -53,32 +52,23 @@ export interface SegmentedProps<T extends string> {
   /** Visually hide the legend. */
   hideLabel?: boolean;
   disabled?: boolean;
+  /** Options share the full width. */
+  full?: boolean;
 }
 
-/**
- * Single choice among 2–5 options, as native radios (keyboard: arrows) in OpenMoves' tray. Each radio
- * is named by its label alone; its hint (not shown) is the description.
- */
-export function Segmented<T extends string>({ label, options, value, onChange, hideLabel, disabled }: SegmentedProps<T>): JSX.Element {
+/** One choice of 2–5, as native radios (arrow keys move between them) in a tray. */
+export function Segmented<T extends string>({ label, options, value, onChange, hideLabel, disabled, full }: SegmentedProps<T>): JSX.Element {
   const name = useId();
   return (
-    <fieldset class="segmented" disabled={disabled}>
+    <fieldset class="segmented-field" disabled={disabled}>
       <legend class={hideLabel ? 'sr-only' : 'field-label'}>{label}</legend>
-      <div class="segmented-options">
+      <div class={full ? 'segmented full' : 'segmented'}>
         {options.map((o, i) => {
           const hintId = o.hint ? `${name}-hint-${i}` : undefined;
           return (
-            <label key={o.value} class={`segmented-option${o.value === value ? ' is-checked' : ''}`}>
-              <input
-                type="radio"
-                class="sr-only"
-                name={name}
-                value={o.value}
-                checked={o.value === value}
-                aria-describedby={hintId}
-                onChange={() => onChange(o.value)}
-              />
-              <span class="segmented-label">{o.label}</span>
+            <label key={o.value}>
+              <input type="radio" name={name} value={o.value} checked={o.value === value} aria-describedby={hintId} onChange={() => onChange(o.value)} />
+              {o.label}
               {o.hint ? (
                 <span class="sr-only" id={hintId} aria-hidden="true">
                   {o.hint}
@@ -101,23 +91,12 @@ export interface ToggleProps {
   disabled?: boolean;
 }
 
-/** On/off switch (a checkbox with role="switch"). */
+/** On/off switch (a checkbox with role="switch"), its label on the right. */
 export function Toggle({ checked, onChange, label, hint, disabled }: ToggleProps): JSX.Element {
   const id = useId();
   return (
-    <div class="toggle-row">
-      <div class="toggle-text">
-        <label for={id} class="field-label">
-          {label}
-        </label>
-        {hint ? (
-          <p class="sr-only" id={`${id}-hint`}>
-            {hint}
-          </p>
-        ) : null}
-      </div>
+    <label class="check">
       <input
-        id={id}
         type="checkbox"
         role="switch"
         class="switch"
@@ -126,7 +105,13 @@ export function Toggle({ checked, onChange, label, hint, disabled }: ToggleProps
         aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={e => onChange(e.currentTarget.checked)}
       />
-    </div>
+      <span>{label}</span>
+      {hint ? (
+        <span class="sr-only" id={`${id}-hint`}>
+          {hint}
+        </span>
+      ) : null}
+    </label>
   );
 }
 
@@ -149,15 +134,12 @@ export function RangeField({ label, value, min, max, step = 1, onChange, format 
   const id = useId();
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? value;
+  const pct = max > min ? ((shown - min) / (max - min)) * 100 : 0;
   return (
-    <div class="field range-field">
-      <div class="row-between">
-        <label class="field-label" for={id}>
-          {label}
-        </label>
-        <output class="range-value num" for={id}>
-          {format(shown)}
-        </output>
+    <div class="range-field">
+      <div>
+        <label for={id}>{label}</label>
+        <output for={id}>{format(shown)}</output>
       </div>
       <input
         id={id}
@@ -167,6 +149,7 @@ export function RangeField({ label, value, min, max, step = 1, onChange, format 
         step={step}
         value={shown}
         disabled={disabled}
+        style={`--pct: ${pct}%`}
         aria-valuetext={format(shown)}
         aria-describedby={hint ? `${id}-hint` : undefined}
         onInput={e => setDraft(Number(e.currentTarget.value))}
@@ -199,36 +182,32 @@ export interface ChoiceProps<T extends string | number> {
   disabled?: boolean;
 }
 
-/** A labelled native <select>: OpenMoves' training option row, the label left and the select right. */
+/** A setting with a list: the label left, the native <select> right. */
 export function Choice<T extends string | number>({ label, value, options, onChange, hint, disabled }: ChoiceProps<T>): JSX.Element {
   const id = useId();
   return (
-    <div class="choice-row">
-      <div class="choice-line">
-        <label class="field-label" for={id}>
-          {label}
-        </label>
-        <select
-          id={id}
-          value={String(value)}
-          disabled={disabled}
-          aria-describedby={hint ? `${id}-hint` : undefined}
-          onChange={e => {
-            const option = options[e.currentTarget.selectedIndex];
-            if (option) onChange(option.value);
-          }}
-        >
-          {options.map(o => (
-            <option key={String(o.value)} value={String(o.value)}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
+    <div class="choice">
+      <label for={id}>{label}</label>
+      <select
+        id={id}
+        value={String(value)}
+        disabled={disabled}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={e => {
+          const option = options[e.currentTarget.selectedIndex];
+          if (option) onChange(option.value);
+        }}
+      >
+        {options.map(o => (
+          <option key={String(o.value)} value={String(o.value)}>
+            {o.label}
+          </option>
+        ))}
+      </select>
       {hint ? (
-        <p class="sr-only" id={`${id}-hint`}>
+        <span class="sr-only" id={`${id}-hint`}>
           {hint}
-        </p>
+        </span>
       ) : null}
     </div>
   );
@@ -241,12 +220,12 @@ export interface SettingsGroupProps {
   open?: boolean;
 }
 
-/** Related settings behind a native disclosure ("Sessions", "Hints", "Keyboard"). */
+/** Related settings behind a native disclosure, inside Advanced settings ("Playback", "Board"). */
 export function SettingsGroup({ title, children, open }: SettingsGroupProps): JSX.Element {
   return (
-    <details class="settings-group" open={open}>
+    <details open={open}>
       <summary>{title}</summary>
-      <div class="settings-group-body">{children}</div>
+      <div>{children}</div>
     </details>
   );
 }
@@ -301,65 +280,5 @@ export function FileButton({
         }}
       />
     </>
-  );
-}
-
-export interface DropZoneProps {
-  onFile(file: File): void;
-  accept?: string;
-  title: ComponentChildren;
-  /** Screen-reader description of the button (not shown). */
-  hint?: ComponentChildren;
-  disabled?: boolean;
-}
-
-/** Drag-and-drop target that is also a big keyboard/tap-friendly "choose a file" button. */
-export function DropZone({ onFile, accept, title, hint, disabled }: DropZoneProps): JSX.Element {
-  const input = useRef<HTMLInputElement>(null);
-  const hintId = useId();
-  const [over, setOver] = useState(false);
-  const onDrop = (e: DragEvent): void => {
-    e.preventDefault();
-    setOver(false);
-    const file = e.dataTransfer?.files[0];
-    if (file && !disabled) onFile(file);
-  };
-  return (
-    <div
-      class={`dropzone${over ? ' is-over' : ''}${disabled ? ' is-disabled' : ''}`}
-      onDragOver={e => {
-        e.preventDefault();
-        if (!disabled) setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={onDrop}
-    >
-      <button
-        type="button"
-        class="dropzone-button"
-        disabled={disabled}
-        aria-describedby={hint ? hintId : undefined}
-        onClick={() => input.current?.click()}
-      >
-        <Icon name="upload" size={24} class="dropzone-icon" />
-        <span class="dropzone-title">{title}</span>
-        {hint ? (
-          <span class="sr-only" id={hintId} aria-hidden="true">
-            {hint}
-          </span>
-        ) : null}
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept={accept}
-        hidden
-        onChange={e => {
-          const file = e.currentTarget.files?.[0];
-          e.currentTarget.value = '';
-          if (file) onFile(file);
-        }}
-      />
-    </div>
   );
 }

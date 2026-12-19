@@ -50,7 +50,7 @@ function ReportError({ message, onRetry }: { message: string; onRetry?: () => vo
         <h1 id="scout-error-title">Couldn’t open this report</h1>
         <p>{message}</p>
         <div class="mistakes-empty-actions">
-          <a class="btn primary" href={href('scout')}>
+          <a class="btn filled" href={href('scout')}>
             Back to Scout
           </a>
           {onRetry ? (
@@ -157,7 +157,7 @@ function Report({ route, data }: { route: Route; data: ScoutData }): JSX.Element
 
   return (
     <div class="mistakes-page scout-report">
-      <a class="btn ghost small scout-back" href={href('scout')}>
+      <a class="btn subtle sm scout-back" href={href('scout')}>
         <span aria-hidden="true">←</span> All players
       </a>
       <header class="setup-head">
@@ -177,7 +177,7 @@ function Report({ route, data }: { route: Route; data: ScoutData }): JSX.Element
             />
           ) : null}
           {drillable ? (
-            <a class="btn primary" href={href('train', undefined, { scout: profile.id, from: 'scout' })} onClick={unlockForSession}>
+            <a class="btn filled" href={href('train', undefined, { scout: profile.id, from: 'scout' })} onClick={unlockForSession}>
               Prep drill <span aria-hidden="true">→</span>
             </a>
           ) : null}
@@ -235,7 +235,7 @@ function ScoutStateCard({ state, analyzing, onAnalyze, onClear }: ScoutStateCard
         <StateCard
           title="Not analyzed yet."
           actions={
-            <button type="button" class="btn primary" disabled={analyzing} onClick={onAnalyze}>
+            <button type="button" class="btn filled" disabled={analyzing} onClick={onAnalyze}>
               Analyze their games
             </button>
           }

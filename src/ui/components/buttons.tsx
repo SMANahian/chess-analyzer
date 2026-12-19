@@ -8,12 +8,12 @@ export interface CopyButtonProps {
   /** Text to copy, or a (possibly async) producer called on click. */
   text: string | (() => string | Promise<string>);
   label?: ComponentChildren;
-  /** Button classes, default 'btn small'. */
+  /** Button classes, default 'btn sm'. */
   class?: string;
 }
 
 /** Copies text to the clipboard and confirms with "Copied" for 2 s. */
-export function CopyButton({ text, label = 'Copy', class: cls = 'btn small' }: CopyButtonProps): JSX.Element {
+export function CopyButton({ text, label = 'Copy', class: cls = 'btn sm' }: CopyButtonProps): JSX.Element {
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -68,7 +68,7 @@ export interface ConfirmButtonProps {
   /** Label of the second, confirming click. */
   confirmLabel?: ComponentChildren;
   onConfirm(): void | Promise<void>;
-  /** Button classes for the first state, default 'btn danger-outline'. */
+  /** Button classes for the first state, default 'btn danger'. */
   class?: string;
   disabled?: boolean;
   /** ms before the armed state reverts, default 4000. */
@@ -84,7 +84,7 @@ export function ConfirmButton({
   children,
   confirmLabel = 'Click again to confirm',
   onConfirm,
-  class: cls = 'btn danger-outline',
+  class: cls = 'btn danger',
   disabled,
   timeoutMs = 4000,
 }: ConfirmButtonProps): JSX.Element {
@@ -119,7 +119,7 @@ export function ConfirmButton({
   return (
     <button
       type="button"
-      class={armed ? 'btn danger' : cls}
+      class={armed ? 'btn danger filled' : cls}
       onClick={e => void onClick(e)}
       onKeyDown={blockKeyRepeat}
       onBlur={disarm}

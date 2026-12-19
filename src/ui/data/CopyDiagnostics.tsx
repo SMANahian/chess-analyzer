@@ -5,7 +5,7 @@ import { collectDiagnostics } from '../components/diagnostics';
 import { copyText } from '../components/hooks';
 import '../styles/data.css';
 
-export function CopyDiagnostics({ class: cls = 'btn small' }: { class?: string }): JSX.Element {
+export function CopyDiagnostics({ class: cls = 'btn sm' }: { class?: string }): JSX.Element {
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);

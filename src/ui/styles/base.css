@@ -1,34 +1,23 @@
-/* Reset, type, links, focus and the OpenMoves primitives: buttons, links, chips, cards, messages and
-   form controls (ported from OpenMoves src/styles.css). */
-*,
-*::before,
-*::after {
+/* Plain elements, cards and a few text utilities. */
+* {
   box-sizing: border-box;
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  background: var(--bg);
-  /* Keyboard focus never lands under the sticky session topbar (--topbar-h is 0 without one). */
-  scroll-padding-top: calc(var(--topbar-h) + 0.5rem);
-}
-
+html,
 body {
   margin: 0;
-  min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  font: 1rem/1.5 var(--font);
+  font: 15px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 button,
 input,
-textarea,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -36,41 +25,15 @@ select {
   color: var(--muted);
   opacity: 1;
 }
-/* No zoom-on-focus on iOS: text fields are at least 16 px on touch screens. */
-@media (pointer: coarse) {
-  input,
-  textarea,
-  select {
-    font-size: max(16px, 1rem);
-  }
-}
 
 h1,
 h2,
-h3,
-h4 {
+h3 {
   margin: 0;
   line-height: 1.2;
-  font-weight: 700;
-  text-wrap: balance;
-}
-h1 {
-  font-size: clamp(1.5rem, 3vw, 1.9rem);
-  letter-spacing: -0.02em;
-}
-h2 {
-  font-size: 1.1rem;
-}
-h3 {
-  font-size: 1rem;
 }
 p {
   margin: 0;
-  text-wrap: pretty;
-}
-/* Browsers indent a legend by 2 px; group labels line up with the other labels. */
-legend {
-  padding: 0;
 }
 ul,
 ol {
@@ -88,8 +51,19 @@ svg {
 code {
   font-family: var(--mono);
   font-size: 0.9em;
-  /* File names, FENs and URLs have no break points; never let one widen the page. */
   overflow-wrap: anywhere;
+}
+pre {
+  overflow: auto;
+  max-height: 12rem;
+  margin: 0.5rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 0.78rem/1.5 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 kbd {
   display: inline-block;
@@ -103,51 +77,19 @@ kbd {
   text-align: center;
   color: var(--muted);
 }
-/* Key hints mean nothing without a keyboard. */
-@media (pointer: coarse) and (hover: none) {
-  .kbd-hint {
-    display: none;
-  }
-}
 hr {
+  margin: 0;
   border: 0;
   border-top: 1px solid var(--border);
-  margin: 1.25rem 0;
-}
-pre {
-  overflow: auto;
-  max-height: 12rem;
-  margin: 0.5rem 0 0;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font: 0.78rem/1.5 var(--mono);
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 a {
   color: var(--accent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-a:hover {
-  text-decoration-thickness: 2px;
 }
 
-/* One visible, consistent focus ring for keyboard users. */
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--mine);
   outline-offset: 2px;
-}
-:focus:not(:focus-visible) {
-  outline: none;
-}
-
-::selection {
-  background: var(--accent-soft);
 }
 
 .sr-only {
@@ -157,303 +99,52 @@ a:hover {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
 
+/* Hidden until focused. */
 .skip-link {
-  position: absolute;
-  left: 0.5rem;
-  top: -100px;
-  z-index: 100;
-  padding: 0.45rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  font-weight: 600;
-}
-.skip-link:focus {
+  position: fixed;
   top: 0.5rem;
-}
-
-/* ── Buttons (OM :116–175, :295) ─────────────────────────────────────── */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4em;
-  padding: 0.45rem 0.9rem;
-  border: 1px solid var(--border);
+  left: 0.5rem;
+  z-index: 1000;
+  padding: 0.55rem 0.9rem;
   border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 550;
-  /* OpenMoves' buttons inherit the body's 1.5 (38 px for a .btn, 47 px for .btn.big); set here so a
-     button keeps that height inside text with another line height. */
-  line-height: 1.5;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-  transition:
-    border-color 0.12s,
-    transform 0.05s;
-}
-/* aria-disabled buttons (ends of Back / Next, which stay in the Tab order) take no hover or press. */
-.btn:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--surface-2);
-  text-decoration: none;
-}
-.btn:active:not(:disabled, [aria-disabled='true']) {
-  transform: translateY(1px);
-}
-.btn:disabled,
-.btn[aria-disabled='true'] {
-  opacity: 0.45;
-  cursor: default;
-}
-.btn.primary {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--on-accent);
-}
-.btn.primary:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-}
-.btn.ghost {
-  background: transparent;
-  border-color: transparent;
-}
-.btn.ghost:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--surface-2);
-}
-.btn.danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--on-accent);
-}
-.btn.danger:hover:not(:disabled, [aria-disabled='true']) {
-  background: color-mix(in srgb, var(--danger) 85%, #000);
-}
-.btn.danger-outline {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
-  background: var(--surface);
-  color: var(--danger);
-}
-.btn.danger-outline:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--danger-soft);
-}
-/* The "positive secondary" button (Update games, Practice this position). */
-.btn.positive {
-  color: var(--accent-strong);
-}
-.btn.big {
-  padding: 0.7rem 1.4rem;
-  font-size: 1.05rem;
-  border-radius: 10px;
-}
-.btn.small {
-  padding: 0.3rem 0.7rem;
-  font-size: 0.88rem;
-}
-.btn.tiny {
-  padding: 0.15rem 0.55rem;
-  font-size: 0.78rem;
-  border-radius: 6px;
-}
-.btn.icon {
-  padding: 0.35rem 0.6rem;
-}
-.btn.block {
-  width: 100%;
-}
-
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-weight: 550;
-  text-align: left;
-  cursor: pointer;
-}
-.link:hover {
-  text-decoration: underline;
-}
-.link.small {
-  font-size: 0.85rem;
-}
-.link:disabled {
-  opacity: 0.45;
-  cursor: default;
+  font-weight: 650;
   text-decoration: none;
 }
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: 0.88rem;
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
-  cursor: pointer;
-}
-.chip:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.chip.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 650;
 }
 
-/* Touch targets on phones. */
-@media (max-width: 520px) {
-  .btn,
-  .chip {
-    min-height: var(--touch);
-  }
-}
-
-/* ── Card ────────────────────────────────────────────────────────────── */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   box-shadow: var(--shadow);
   padding: 1rem 1.1rem;
 }
-.card > h2 {
+/* One heading for every card, and a larger one for what the board asks. */
+.card h2,
+.card > summary {
   font-size: 1.1rem;
+  font-weight: 700;
+}
+.task :is(h1, h2) {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-/* ── Messages (OM :234) ──────────────────────────────────────────────── */
-.error {
-  color: var(--danger);
-}
-.warn {
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  background: var(--theirs-soft);
-  color: var(--theirs);
-  font-size: 0.92rem;
-}
-.error-box {
-  padding: 0.6rem 0.85rem;
-  border-radius: 8px;
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.data-notice {
-  padding: 0.6rem 0.85rem;
-  border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-weight: 600;
-}
-.note {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-.hint {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-.context {
-  padding: 0.5rem 0.8rem;
-  border-left: 3px solid var(--surface-3);
-  border-radius: 0 8px 8px 0;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-/* ── Form controls ───────────────────────────────────────────────────── */
-.field {
-  display: grid;
-  gap: 0.35rem;
-}
-.field-label {
-  font-weight: 600;
-  font-size: 0.92rem;
-}
-.field-hint {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-.field-error {
-  font-size: 0.88rem;
-  font-weight: 500;
-}
-
-.input {
-  width: 100%;
-  min-height: 2.5rem;
-  padding: 0.45rem 0.65rem;
-  /* A text field may show nothing but its outline (no placeholder): --field-border keeps it at 3:1. */
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  transition: border-color 0.12s;
-}
-.input:hover {
-  border-color: var(--muted);
-}
-.input:focus-visible {
-  outline-offset: 0;
-  border-color: var(--focus);
-}
-.input[aria-invalid='true'] {
-  border-color: var(--danger);
-}
-select {
-  padding: 0.3rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-}
-
-input[type='range'] {
-  width: 100%;
-  accent-color: var(--accent);
-}
-input[type='checkbox'],
-input[type='radio'] {
-  width: 1.05rem;
-  height: 1.05rem;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.check {
-  display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
-  cursor: pointer;
-}
-.check input {
-  flex: none;
-  transform: translateY(0.15em);
-}
-@media (max-width: 520px) {
-  .check {
-    min-height: var(--touch);
-    align-items: center;
-  }
-  .check input {
-    transform: none;
-  }
-}
-
-/* ── Utilities ───────────────────────────────────────────────────────── */
 .muted {
   color: var(--muted);
 }
@@ -469,70 +160,42 @@ input[type='radio'] {
 .nowrap {
   white-space: nowrap;
 }
+.error {
+  color: var(--danger);
+}
+.danger-text {
+  color: var(--danger);
+}
+.due-text {
+  color: var(--theirs);
+  font-weight: 650;
+}
 .move {
   font-weight: 650;
   white-space: nowrap;
 }
-.move-best {
-  color: var(--move-best);
-}
-.move-habit {
-  color: var(--move-habit);
-}
-.move-theirs {
-  color: var(--move-theirs);
-}
 .row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  flex-wrap: wrap;
-}
-.row-between {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
 }
 .stack {
   display: grid;
-  gap: 1rem;
   align-content: start;
-}
-.stack-sm {
-  display: grid;
-  gap: 0.5rem;
-  align-content: start;
-}
-.stack-lg {
-  display: grid;
-  gap: 1.5rem;
-  align-content: start;
+  gap: 0.75rem;
 }
 
-/* Forced colors: backgrounds and shadows are replaced, so selected and primary states fall back
-   to the system highlight and borders stay visible. */
-@media (forced-colors: active) {
-  .chip.on,
-  .chip[aria-pressed='true'],
-  .chip[aria-checked='true'] {
-    forced-color-adjust: none;
-    border-color: Highlight;
-    background: Highlight;
-    color: HighlightText;
-  }
-  .btn.primary {
-    border-width: 2px;
-  }
-  :focus-visible {
-    outline-color: Highlight;
-  }
+/* One quiet box for a PGN comment. */
+.context {
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--surface-3);
+  border-radius: 0 8px 8px 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
-/* Reduced motion: no transitions at all. A 0.01ms duration would still turn every style change
-   into a transition (transition-property is `all` by default), so a resize read in the same frame, such
-   as chessground's after the board's width changes, would get the old size and misplace pieces and clicks. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

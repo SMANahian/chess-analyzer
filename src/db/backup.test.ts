@@ -245,7 +245,7 @@ describe('v3 import: nested fields and settings', () => {
         engineWorkers: 2.5,
         gamesPerAccount: 2500,
         preset: 'insane',
-        theme: 7,
+        theme: 7, // a field this version no longer has
         autoSync: 'yes',
         lastBackupAt: 'never',
         surprise: true,
@@ -263,7 +263,7 @@ describe('v3 import: nested fields and settings', () => {
       gamesPerAccount: 3000,
     });
     // Valid values are kept as they are.
-    const custom = { ...DEFAULT_SETTINGS, preset: 'quick', depthOverride: 18, sessionSize: 30, newPerDay: 0, openingPlies: 40, theme: 'dark', autoSync: false, gamesPerAccount: 10000, lastBackupAt: 5 } as const;
+    const custom = { ...DEFAULT_SETTINGS, preset: 'quick', depthOverride: 18, sessionSize: 30, newPerDay: 0, openingPlies: 40, autoSync: false, gamesPerAccount: 10000, lastBackupAt: 5 } as const;
     await importBackup(demoWith(f => (f.settings = { ...custom })));
     expect(await repo.getSettings()).toEqual(custom);
   });

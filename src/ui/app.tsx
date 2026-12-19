@@ -1,31 +1,28 @@
-// App shell: the header with the four tools (the session topbar on train routes), banners,
-// routing to the feature pages, the footer, toasts, dialogs, the update prompt, boot and crash states.
+// App shell: the header with the four tools and the page's own controls, routing to the pages, the
+// footer, toasts, dialogs, the update prompt, boot and crash states.
 // Pages live in feature folders and default-export a component taking PageProps; a page
 // whose file doesn't exist yet shows a placeholder, so the shell ships before the pages.
 import { useSignalEffect } from '@preact/signals';
 import { Component, type ComponentChildren, type ComponentType, type JSX, type RefObject } from 'preact';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { Profile } from '../core/types';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as store from '../state/store';
 import { CopyButton } from './components/buttons';
 import { CreditsList } from './components/Credits';
 import { DeleteAllData } from './components/DeleteAllData';
 import { bootError, bootState, collectDiagnostics, errorText } from './components/diagnostics';
 import { DialogHost } from './components/dialogs';
-import { runAction, useAction } from './components/hooks';
 import { Icon } from './components/Icon';
 import { habitLabel } from './components/leakView';
 import { NoticeHost, UpdatePrompt } from './components/Notice';
-import { JobAnnouncer, JobStatusPill } from './components/ProgressCard';
-import { safeRead, trainingCountsSafe } from './components/safe';
-import { focusesMain, inAppTarget, isPlainLeftClick, tabCountName, tabCountSize, tabCountText, toolTabOf, type ToolTab } from './components/shell';
-import { leaveGuard, pageNote, sessionBar, type LeaveGuard, type SessionBar } from './components/shellSlots';
+import { JobAnnouncer } from './components/ProgressCard';
+import { safeRead } from './components/safe';
+import { focusesMain, inAppTarget, isPlainLeftClick, toolTabOf, type ToolTab } from './components/shell';
+import { leaveGuard, pageControls, pageNote, type LeaveGuard, type PageControls } from './components/shellSlots';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
-import { ISSUES_URL, SOURCE_URL } from './components/siteInfo';
+import { AUTHOR_URL, ISSUES_URL, SOURCE_URL } from './components/siteInfo';
 import { Spinner } from './components/Spinner';
 import { pageTitle } from './pageTitle';
 import { href, navigate, route, type PageProps, type Route, type RouteName } from './router';
-import { applyTheme, isThemePref, storedThemePref, type ThemePref } from './theme';
 import { BackupControl } from './data/BackupControl';
 
 // ── Pages ───────────────────────────────────────────────────────────────
@@ -42,13 +39,7 @@ const LAZY: Record<string, PageLoader> = import.meta.glob<PageModule>([
   './scout/ScoutPage.tsx',
   './openings/OpeningsPage.tsx',
   './data/DataPage.tsx',
-  './help/HelpPage.tsx',
 ]);
-const GALLERY_FILE = './components/Gallery.dev.tsx';
-if (import.meta.env.DEV) {
-  // Component gallery at #/dev (development server only; removed from production builds).
-  LAZY[GALLERY_FILE] = () => import('./components/Gallery.dev');
-}
 
 const PAGE_FILE: Readonly<Partial<Record<RouteName, string>>> = {
   home: './practice/PracticePage.tsx',
@@ -57,7 +48,6 @@ const PAGE_FILE: Readonly<Partial<Record<RouteName, string>>> = {
   scout: './scout/ScoutPage.tsx',
   openings: './openings/OpeningsPage.tsx',
   data: './data/DataPage.tsx',
-  about: './help/HelpPage.tsx',
 };
 
 const loadedPages = new Map<string, ComponentType<PageProps>>();
@@ -134,12 +124,9 @@ function needsOwnProfile(r: Route): boolean {
 function PageFor({ r }: { r: Route }): JSX.Element | null {
   const self = store.selfProfile.value;
   const loading = bootState.value === 'loading';
-  if (r.name === 'not-found') {
-    if (import.meta.env.DEV && r.path === '/dev') return <RoutePage file={GALLERY_FILE} route={r} />;
-    return <NotFound />;
-  }
+  if (r.name === 'not-found') return <NotFound />;
   if (r.name === 'settings') return <SettingsRedirect />;
-  if (r.name === 'about') return <RoutePage file={PAGE_FILE.about ?? ''} route={r} />;
+  if (r.name === 'about') return <HomeRedirect />;
   if (loading && !(r.name === 'home' && self)) return <BootSplash />;
   if (!self && needsOwnProfile(r)) return <NeedsProfile />;
   const file = PAGE_FILE[r.name];
@@ -160,47 +147,35 @@ function SettingsRedirect(): null {
   return null;
 }
 
+/** #/about was the Help page; its facts are now tips on the pages. */
+function HomeRedirect(): null {
+  useEffect(() => navigate(href('home'), { replace: true }), []);
+  return null;
+}
+
 // ── System screens ──────────────────────────────────────────────────────
-function SystemCard({
-  title,
-  level = 1,
-  children,
-  actions,
-}: {
-  title: string;
-  level?: 1 | 2;
-  children?: ComponentChildren;
-  actions?: ComponentChildren;
-}): JSX.Element {
-  const Heading = level === 1 ? 'h1' : 'h2';
+function SystemCard({ title, children, actions }: { title: string; children?: ComponentChildren; actions?: ComponentChildren }): JSX.Element {
   return (
-    <section class="card loading-card system-card">
-      <Heading>{title}</Heading>
-      {children ? <p class="muted">{children}</p> : null}
-      {actions ? <div class="system-actions">{actions}</div> : null}
-    </section>
+    <div class="start-page">
+      <section class="card system-card">
+        <h1>{title}</h1>
+        {children ? <p class="muted">{children}</p> : null}
+        {actions ? <div class="row">{actions}</div> : null}
+      </section>
+    </div>
   );
 }
 
-function GoToPractice({ primary = true }: { primary?: boolean }): JSX.Element {
+function GoToPractice(): JSX.Element {
   return (
-    <a class={primary ? 'btn primary' : 'btn'} href={href('home')}>
+    <a class="btn filled" href={href('home')}>
       Go to Practice
     </a>
   );
 }
 
 function NeedsProfile(): JSX.Element {
-  return (
-    <SystemCard
-      title="Connect your games first"
-      actions={
-        <a class="btn primary" href={href('home')}>
-          Get started
-        </a>
-      }
-    />
-  );
+  return <SystemCard title="No games yet" actions={<GoToPractice />} />;
 }
 
 function NotFound(): JSX.Element {
@@ -214,46 +189,47 @@ function BootSplash(): JSX.Element {
     return () => clearTimeout(id);
   }, []);
   return (
-    <section class="card loading-card system-card">
-      <p class="loading-line" role="status">
-        <Spinner label="" size={18} /> Opening your data…
-      </p>
-      {slow ? <p class="muted">Close other Chess Analyzer tabs, then reload.</p> : null}
-    </section>
+    <div class="start-page">
+      <section class="card system-card">
+        <p class="row" role="status">
+          <Spinner label="" size={18} /> Opening your data…
+        </p>
+        {slow ? <p class="muted">Close other Chess Analyzer tabs, then reload.</p> : null}
+      </section>
+    </div>
   );
 }
 
-function ReloadButton({ small = false }: { small?: boolean }): JSX.Element {
+function ReloadButton(): JSX.Element {
   return (
-    <button type="button" class={small ? 'btn small' : 'btn'} onClick={() => location.reload()}>
+    <button type="button" class="btn" onClick={() => location.reload()}>
       Reload
     </button>
   );
 }
 
-/** The storage-failure banner, full width under the header: one sentence and actions; dismissible. */
+/** Storage failed: one line under the header, with Reload. */
 function FatalPanel(): JSX.Element | null {
   const [hidden, setHidden] = useState(false);
   if (bootState.value !== 'failed' || hidden) return null;
   const err = bootError.value;
   return (
-    <div class="temporary-banner fatal" role="alert">
-      <div class="fatal-body">
-        <p>
-          <strong>Nothing can be saved in this browser:</strong> try a normal window or another browser.
-        </p>
-        <div class="fatal-actions">
-          <ReloadButton small />
-          <CopyButton text={() => collectDiagnostics(err)} label="Copy diagnostics" class="btn small" />
+    <div class="start-page fatal" role="alert">
+      <section class="card system-card">
+        <h1>Nothing can be saved in this browser</h1>
+        <p class="muted">Try a normal window or another browser.</p>
+        <div class="row">
+          <ReloadButton />
+          <CopyButton text={() => collectDiagnostics(err)} label="Copy diagnostics" class="btn" />
+          <button type="button" class="btn subtle" onClick={() => setHidden(true)}>
+            Dismiss
+          </button>
         </div>
         <details class="small">
           <summary>Technical details</summary>
           <pre>{errorText(err)}</pre>
         </details>
-      </div>
-      <button type="button" class="btn ghost icon small fatal-close" aria-label="Dismiss" onClick={() => setHidden(true)}>
-        <Icon name="close" size={18} />
-      </button>
+      </section>
     </div>
   );
 }
@@ -298,7 +274,7 @@ class PageBoundary extends Component<{ children: ComponentChildren; resetKey: st
   }
 }
 
-// ── Header and session topbar ───────────────────────────────────────────
+// ── Header ──────────────────────────────────────────────────────────────
 const TABS: readonly { tab: ToolTab; label: string; to: string }[] = [
   { tab: 'practice', label: 'Practice', to: href('home') },
   { tab: 'mistakes', label: 'Mistakes', to: href('leaks') },
@@ -310,9 +286,9 @@ const TABS: readonly { tab: ToolTab; label: string; to: string }[] = [
 let guarding: LeaveGuard | null = null;
 
 /**
- * Shell links (brand, tabs, job pill, Your data, footer) ask shellSlots.leaveGuard before leaving a
- * running session. Plain left clicks only: modifier clicks keep their native behaviour, and
- * links that open a new tab or leave the app are never held back.
+ * Shell links (brand, tabs, Your data, footer) ask shellSlots.leaveGuard before leaving a page that
+ * would lose something. Plain left clicks only: modifier clicks keep their native behaviour, and links
+ * that open a new tab or leave the app are never held back.
  */
 function guardShellLinks(e: JSX.TargetedMouseEvent<HTMLElement>): void {
   const guard = leaveGuard.peek();
@@ -321,12 +297,11 @@ function guardShellLinks(e: JSX.TargetedMouseEvent<HTMLElement>): void {
   const to = link ? inAppTarget({ href: link.getAttribute('href'), target: link.getAttribute('target') }) : null;
   if (!to) return;
   e.preventDefault();
-  // Only the same guard blocks: a question left unanswered by an earlier session never holds back the next.
   if (guarding === guard) return;
   guarding = guard;
   new Promise<boolean>(resolve => resolve(guard(to)))
     .catch((err: unknown) => {
-      // A broken guard (a rejection, or a throw before it returned) must not trap the user on the page.
+      // A broken guard must not trap the user on the page.
       console.error('Leave guard failed', err);
       return true;
     })
@@ -338,129 +313,42 @@ function guardShellLinks(e: JSX.TargetedMouseEvent<HTMLElement>): void {
     });
 }
 
-/**
- * A tab's label, with the due count on Practice: "Practice 4" on screen, named "Practice, 4 due". The
- * name is one sr-only text: split over elements (the label, then an sr-only ", 4 due"), name computation
- * puts a space before the comma, because the sr-only element is positioned and so not inline.
- */
-function TabLabel({ tab, label }: { tab: ToolTab; label: string }): JSX.Element {
-  const due = tab === 'practice' ? trainingCountsSafe().dueReviews : 0;
-  const text = tabCountText(due);
-  const name = tabCountName(label, due);
-  if (!text || !name) return <>{label}</>;
+function SoundToggle({ controls }: { controls: PageControls }): JSX.Element {
+  // Named by its visible words; aria-pressed carries the state.
   return (
-    <>
-      <span aria-hidden="true">{label}</span>
-      <span class="tab-count" data-size={tabCountSize(text)} aria-hidden="true">
-        {text}
-      </span>
-      <span class="sr-only">{name}</span>
-    </>
+    <button type="button" class="btn subtle" aria-pressed={controls.sound} onClick={() => controls.onToggleSound()}>
+      <Icon name={controls.sound ? 'volume' : 'volume-off'} size={18} />
+      <span>{controls.sound ? 'Sound on' : 'Sound off'}</span>
+    </button>
   );
-}
-
-function SessionControls({ bar }: { bar: SessionBar }): JSX.Element {
-  // The kind first: on a narrow topbar the ellipsis cuts the qualifier, never the kind ("Review · Exam…").
-  const chip = bar.example ? `${bar.label} · Example` : bar.label;
-  const end = bar.onEnd;
-  return (
-    <div class="session-controls">
-      <span class="session-chip" title={chip}>
-        {chip}
-      </span>
-      <span class="session-spacer" />
-      {/* Named by its one visible word (WCAG 2.5.3: a speech user says what they see); the icon and
-          aria-pressed carry the state. Where the word is hidden it stays the name (sr-only). */}
-      <button type="button" class="btn ghost sound-toggle" aria-pressed={bar.sound} title="Board sounds" onClick={() => bar.onToggleSound()}>
-        <Icon name={bar.sound ? 'volume' : 'volume-off'} size={18} />
-        <span class="sound-label">Sound</span>
-      </button>
-      {end ? (
-        <button type="button" class="btn end-session" onClick={() => end()}>
-          End session
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-/** While the sticky topbar shows, --topbar-h follows its height (for scroll-padding-top). */
-function useTopbarHeight(header: RefObject<HTMLElement>, active: boolean): void {
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    const el = header.current;
-    const set = (px: number): void => root.style.setProperty('--topbar-h', `${px}px`);
-    if (!active || !el) {
-      set(0);
-      return;
-    }
-    const update = (): void => set(getComputedStyle(el).position === 'sticky' ? Math.round(el.getBoundingClientRect().height) : 0);
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
-    observer?.observe(el);
-    window.addEventListener('resize', update);
-    update();
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', update);
-      set(0);
-    };
-  }, [active]);
 }
 
 function Header({ r }: { r: Route }): JSX.Element {
   const current = toolTabOf(r);
-  const topbar = r.name === 'train';
-  const bar = topbar ? sessionBar.value : null;
-  const ref = useRef<HTMLElement>(null);
-  useTopbarHeight(ref, topbar);
+  const controls = pageControls.value;
   return (
-    <header ref={ref} class={topbar ? 'app-head topbar' : 'app-head'} onClick={guardShellLinks}>
+    <header class="topbar" onClick={guardShellLinks}>
       <a class="brand" href={href('home')} aria-label="Chess Analyzer, start page">
-        <img class="brand-mark" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={28} height={28} />
-        <span class="brand-name">Chess Analyzer</span>
+        <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={28} height={28} />
+        <span>Chess Analyzer</span>
       </a>
       <nav class="tabs" aria-label="Tools">
         {TABS.map(t => (
           <a key={t.tab} href={t.to} aria-current={current === t.tab ? 'page' : undefined}>
-            <TabLabel tab={t.tab} label={t.label} />
+            {t.label}
           </a>
         ))}
       </nav>
-      <JobStatusPill />
-      {/* OpenMoves' 16 px glyph at stroke 1.4, drawn on the 24 px icon grid (2.1 there). The title names the
-          link where the topbar shows the icon only. */}
       <a class="data-entry" href={href('data')} title="Your data" aria-current={r.name === 'data' ? 'page' : undefined}>
-        <Icon name="database" size={15} strokeWidth={2.1} />
-        <span class="data-entry-label">Your data</span>
+        <Icon name="database" size={16} strokeWidth={2.1} />
+        <span>Your data</span>
       </a>
-      {bar ? <SessionControls bar={bar} /> : null}
+      <div class="page-controls">{controls ? <SoundToggle controls={controls} /> : null}</div>
     </header>
   );
 }
 
-/**
- * "You’re looking at an example report." on every page except the trainer. A labelled region,
- * so landmark navigation reaches it and its button (it sits between the header and <main>).
- */
-function DemoBanner({ demo }: { demo: Profile }): JSX.Element {
-  const [run, pending] = useAction();
-  const leave = async (): Promise<void> => {
-    await store.removeProfile(demo.id);
-    navigate(href('home'));
-  };
-  return (
-    <section class="demo-banner" aria-label="Example report">
-      <p>
-        <strong>You’re looking at an example report.</strong>{' '}
-        <button type="button" class="btn small" disabled={pending} onClick={() => void run(leave)}>
-          Analyze my own games
-        </button>
-      </p>
-    </section>
-  );
-}
-
-/** The one-off line a page leaves for the next one ("Session ended. 3 of 10 positions practiced."). */
+/** The one-off line a page leaves for the next one ("Club rival removed."). */
 function PageNoteLine({ path }: { path: string }): JSX.Element | null {
   const note = pageNote.value;
   useEffect(() => {
@@ -477,52 +365,28 @@ function PageNoteLine({ path }: { path: string }): JSX.Element | null {
 }
 
 // ── Footer ──────────────────────────────────────────────────────────────
-const THEME_OPTIONS: readonly { value: ThemePref; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
-
-function ThemeSelect(): JSX.Element {
-  const id = useId();
-  const [local, setLocal] = useState<ThemePref>(storedThemePref);
-  const ready = bootState.value === 'ready';
-  const value = ready ? store.settings.value.theme : local;
-  const change = (next: string): void => {
-    if (!isThemePref(next)) return;
-    setLocal(next);
-    applyTheme(next);
-    if (bootState.peek() === 'ready') void runAction(() => store.updateSettings({ theme: next }));
-  };
-  return (
-    <span class="theme-choice">
-      <label for={id}>Theme</label>
-      <select id={id} value={value} onChange={e => change(e.currentTarget.value)}>
-        {THEME_OPTIONS.map(o => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </span>
-  );
+function NewTab(): JSX.Element {
+  return <span class="sr-only"> (opens in a new tab)</span>;
 }
 
-function Footer({ r }: { r: Route }): JSX.Element {
+function Footer(): JSX.Element {
   return (
     <footer class="footer" onClick={guardShellLinks}>
-      <a href={href('about')} aria-current={r.name === 'about' ? 'page' : undefined}>
-        Help
-      </a>
+      <span>
+        By{' '}
+        <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">
+          S M A Nahian
+          <NewTab />
+        </a>
+      </span>
       <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-        Source code<span aria-hidden="true"> ↗</span>
-        <span class="sr-only"> (opens in a new tab)</span>
+        Source code
+        <NewTab />
       </a>
-      <details class="credits">
+      <details>
         <summary>Credits</summary>
         <CreditsList />
       </details>
-      <ThemeSelect />
     </footer>
   );
 }
@@ -589,30 +453,27 @@ class AppBoundary extends Component<{ children: ComponentChildren }, BoundarySta
 export function RecoveryScreen({ error }: { error: unknown }): JSX.Element {
   return (
     <div class="app">
-      <main id="main" class="start-main recovery" data-page="recovery" tabIndex={-1}>
+      <main id="main" class="start-page" data-page="recovery" tabIndex={-1}>
         <div class="hero">
           <h1>Something went wrong</h1>
-          <p class="page-sub">Nothing has been deleted.</p>
+          <p class="muted">Nothing has been deleted. If reloading doesn’t help, create a backup, then delete all data.</p>
         </div>
-        <div class="recovery-card">
-          <p>If reloading doesn’t help, create a backup, then delete all data.</p>
-          <div class="recovery-actions">
-            <ReloadButton />
-            <BackupControl />
-            <DeleteAllData />
-          </div>
-          <p class="recovery-report note">
-            <a href={ISSUES_URL} target="_blank" rel="noopener noreferrer">
-              Report on GitHub<span aria-hidden="true"> ↗</span>
-              <span class="sr-only"> (opens in a new tab)</span>
-            </a>
-            <CopyButton text={() => collectDiagnostics(error)} label="Copy diagnostics" />
-          </p>
-          <details class="small">
-            <summary>Technical details</summary>
-            <pre>{errorText(error)}</pre>
-          </details>
+        <div class="row">
+          <ReloadButton />
+          <BackupControl />
+          <DeleteAllData />
         </div>
+        <p class="row small">
+          <a href={ISSUES_URL} target="_blank" rel="noopener noreferrer">
+            Report on GitHub
+            <span class="sr-only"> (opens in a new tab)</span>
+          </a>
+          <CopyButton text={() => collectDiagnostics(error)} label="Copy diagnostics" class="btn xs" />
+        </p>
+        <details class="small">
+          <summary>Technical details</summary>
+          <pre>{errorText(error)}</pre>
+        </details>
       </main>
     </div>
   );
@@ -622,28 +483,20 @@ function Shell(): JSX.Element {
   const r = route.value;
   const main = useFocusOnNavigate(r);
   useDocumentTitle();
-
-  // Settings own the theme once loaded (before that, the pre-paint choice from localStorage stands).
-  useSignalEffect(() => {
-    if (bootState.value === 'ready') applyTheme(store.settings.value.theme);
-  });
-
-  const self = store.selfProfile.value;
   return (
     <div class="app">
       <a class="skip-link" href="#main" onClick={e => (e.preventDefault(), main.current?.focus())}>
         Skip to content
       </a>
       <Header r={r} />
-      {self?.demo && r.name !== 'train' ? <DemoBanner demo={self} /> : null}
       <FatalPanel />
-      <main id="main" class="start-main" data-page={r.name} data-id={r.id} ref={main} tabIndex={-1}>
+      <main id="main" data-page={r.name} data-id={r.id} ref={main} tabIndex={-1}>
         <PageNoteLine path={r.path} />
         <PageBoundary key={r.name} resetKey={r.path}>
           <PageFor r={r} />
         </PageBoundary>
       </main>
-      <Footer r={r} />
+      <Footer />
       <NoticeHost>
         <UpdatePrompt />
       </NoticeHost>

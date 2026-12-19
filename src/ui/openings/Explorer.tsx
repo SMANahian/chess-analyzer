@@ -220,7 +220,7 @@ export function Explorer({ side, line, book, onGo }: ExplorerProps): JSX.Element
             {path.length > 0 ? (
               <button
                 type="button"
-                class="btn small"
+                class="btn sm"
                 onClick={e => {
                   refocus.current = { uci: path[path.length - 1], keyboard: fromKeyboard(e) };
                   back();

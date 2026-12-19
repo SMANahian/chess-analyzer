@@ -6,30 +6,22 @@ describe('arrow brushes', () => {
     for (const c of ARROW_COLORS) expect(BRUSHES[c], c).toBeDefined();
     expect(new Set(ARROW_COLORS).size).toBe(ARROW_COLORS.length);
   });
-  it('gives each brush its own marker key (the dashed arrows are styled by marker id)', () => {
+  it('gives each brush its own key', () => {
     const keys = ARROW_COLORS.map(c => BRUSHES[c].key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(BRUSHES.habit.key).toBe('habit');
-    expect(BRUSHES.theirs.key).toBe('theirs');
   });
-  it('uses the literal arrow colors, opacities and width', () => {
+  it('draws chessground’s arrows: the better move green, a mistake red', () => {
     const colors: Record<ArrowColor, string> = {
-      best: '#15781b',
-      habit: '#2354ad',
-      theirs: '#855006',
+      best: '#15781B',
+      habit: '#882020',
+      theirs: '#882020',
       green: '#15781B',
       red: '#882020',
       blue: '#003088',
       yellow: '#e68f00',
     };
     for (const c of ARROW_COLORS) expect(BRUSHES[c].color, c).toBe(colors[c]);
-    expect(BRUSHES.best.opacity).toBe(0.8);
-    expect(BRUSHES.habit.opacity).toBe(0.85);
-    expect(BRUSHES.theirs.opacity).toBe(0.85);
-    for (const c of ARROW_COLORS) expect(BRUSHES[c].lineWidth).toBe(10);
-  });
-  it('keeps hand-drawn arrows at chessground’s .6 (board.css shows the shapes layer at full opacity)', () => {
-    for (const c of ['green', 'red', 'blue', 'yellow'] as const) expect(BRUSHES[c].opacity, c).toBe(0.6);
+    for (const c of ARROW_COLORS) expect(BRUSHES[c]).toMatchObject({ opacity: 1, lineWidth: 10 });
   });
   it('builds arrows with these colors from standard UCI', () => {
     expect(arrowFromUci('g8f6', 'best')).toEqual({ from: 'g8', to: 'f6', color: 'best' });

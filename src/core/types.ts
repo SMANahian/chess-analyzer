@@ -296,7 +296,6 @@ export interface Settings {
   replayPlies: number;
   /** Sync automatically when the app opens and the last sync is older than 6 h. */
   autoSync: boolean;
-  theme: 'system' | 'light' | 'dark';
   /** How a new position starts (default 'replay3'). */
   newStart: StartMode;
   /** How a review starts (default 'replay3'). */
@@ -338,7 +337,6 @@ export const DEFAULT_SETTINGS: Settings = {
   newPerDay: 5,
   replayPlies: 6,
   autoSync: true,
-  theme: 'system',
   newStart: 'replay3',
   reviewStart: 'replay3',
   playbackSpeed: 1,
@@ -372,7 +370,6 @@ export const SETTING_RANGES = {
 export const DEPTH_OVERRIDE_OPTIONS: readonly number[] = [0, 8, 10, 12, 14, 16, 18, 20, 22];
 export const GAMES_PER_ACCOUNT_OPTIONS: readonly number[] = [300, 1000, 3000, 10000];
 export const ANALYSIS_PRESETS: readonly AnalysisPreset[] = ['quick', 'standard', 'thorough'];
-export const THEMES: readonly Settings['theme'][] = ['system', 'light', 'dark'];
 /** Start modes in the order the start-option menus list them. */
 export const START_MODES: readonly StartMode[] = ['replay1', 'replay3', 'watch', 'warmup', 'direct'];
 /** Plies replayed before the position by the replay start modes. */

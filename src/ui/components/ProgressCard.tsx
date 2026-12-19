@@ -292,16 +292,15 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
   // The state this card shows, so the store's notice saying the same thing is dropped (notices.ts).
   useJobSurface(surfaceProfile, otherTab ? 'other-tab' : done ? done.key : view?.paused ? store.PAUSE_KEY : null);
 
+  const box = compact ? 'job' : 'card job';
   if (otherTab) {
     return (
-      <section class="card progress-card" aria-labelledby={titleId}>
-        <div class="progress-head">
-          <Spinner label="" />
-          <div class="progress-text">
-            <h2 class="progress-title" id={titleId}>
-              Analyzing in another tab
-            </h2>
-          </div>
+      <section class={box} aria-labelledby={titleId}>
+        <div class="job-head">
+          <Spinner label="" size={16} />
+          <h2 class="job-title" id={titleId}>
+            Analyzing in another tab
+          </h2>
         </div>
       </section>
     );
@@ -315,22 +314,19 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
     };
     const danger = done.tone === 'danger';
     return (
-      <div class={danger ? 'error-box job-finished' : 'warn job-finished'} role={danger ? 'alert' : 'status'}>
-        <div class="job-finished-text">
-          {danger ? <p class="job-finished-title">Something went wrong</p> : null}
-          <p>{done.text}</p>
-        </div>
-        <div class="job-finished-actions">
-          <button type="button" class="btn small" onClick={retry}>
+      <div class={box} role={danger ? 'alert' : 'status'}>
+        <p class={danger ? 'danger-text' : undefined}>{done.text}</p>
+        <div class="row">
+          <button type="button" class="btn sm" onClick={retry}>
             {done.retryLabel}
           </button>
           {done.suggestPgn ? (
-            <a class="btn small ghost" href={href('leaks', undefined, { games: 'pgn' })}>
+            <a class="btn sm subtle" href={href('leaks', undefined, { games: 'pgn' })}>
               Upload a PGN file instead
             </a>
           ) : null}
-          <button type="button" class="btn ghost icon small" aria-label="Dismiss" onClick={() => setDismissed(done.key)}>
-            <Icon name="close" size={16} />
+          <button type="button" class="btn sm subtle" onClick={() => setDismissed(done.key)}>
+            Dismiss
           </button>
         </div>
       </div>
@@ -340,30 +336,27 @@ export function ProgressCard({ showFinished = true, profileId, compact = false }
   const line = view.eta ? [view.detail, `${view.eta} left`].filter(Boolean).join(' · ') : view.detail;
   const again = view.retry;
   return (
-    <section class={`card progress-card${compact ? ' compact' : ''}`} aria-labelledby={titleId}>
-      <div class="progress-head">
-        {view.paused ? null : <Spinner label="" />}
-        <div class="progress-text">
-          <h2 class="progress-title" id={titleId}>
-            {view.title}
-          </h2>
-          {compact || !line ? null : <p class="note num">{line.charAt(0).toUpperCase() + line.slice(1)}</p>}
-        </div>
+    <section class={box} aria-labelledby={titleId}>
+      <div class="job-head">
+        {view.paused ? null : <Spinner label="" size={16} />}
+        <h2 class="job-title" id={titleId}>
+          {view.title}
+        </h2>
         {view.cancellable ? (
-          <button type="button" class="btn small ghost progress-cancel" onClick={() => cancel()}>
+          <button type="button" class="btn xs subtle" onClick={() => cancel()}>
             Cancel
           </button>
         ) : null}
         {again ? (
-          <button type="button" class="btn small progress-cancel" onClick={() => void runRetry(again)}>
+          <button type="button" class="btn xs" onClick={() => void runRetry(again)}>
             Try again
           </button>
         ) : null}
       </div>
+      {line ? <p class="job-line num">{line.charAt(0).toUpperCase() + line.slice(1)}</p> : null}
       {view.paused ? null : (
         <ProgressBar value={view.fraction === null ? null : Math.round(view.fraction * 100)} max={100} label={view.title} />
       )}
-      {!compact && view.note ? <p class="note">{view.note}</p> : null}
     </section>
   );
 }
@@ -453,39 +446,5 @@ export function JobAnnouncer(): JSX.Element {
     <p class="sr-only" role="status">
       {busy ? (last.current?.text ?? '') : ''}
     </p>
-  );
-}
-
-/** The header pill's text: "Downloading · 40%", "Importing", "Analyzing · 92%", "Busy in another tab". */
-export function jobPillText(busy: boolean, sync: SyncProgress | null, view: JobView | null): { label: string; pct: string } {
-  const syncing = sync?.phase === 'running' || sync?.phase === 'cooldown';
-  const label = !busy ? 'Busy in another tab' : syncing ? (sync && isPgnImport(sync) ? 'Importing' : 'Downloading') : 'Analyzing';
-  return { label, pct: busy && view?.fraction != null ? formatPercent(view.fraction) : '' };
-}
-
-/**
- * Compact header indicator while a job runs, linking to `#/` (or to the scouted player for their job).
- * Below 671 px only the spinner and the percentage show; aria-label carries the full text.
- */
-export function JobStatusPill({ href: to }: { href?: string } = {}): JSX.Element | null {
-  const busy = store.busy.value;
-  if (!busy && !store.otherTabBusy.value) return null;
-  const self = store.selfProfile.value;
-  const sync = store.syncProgress.value;
-  const view = jobView(sync, store.analysisProgress.value, Date.now(), { selfId: self?.id ?? '' });
-  const { label, pct } = jobPillText(busy, sync, view);
-  const target = to ?? (view && view.profileId !== self?.id ? href('scout', view.profileId) : href('home'));
-  const full = pct ? `${label} · ${pct}` : label;
-  return (
-    <a class="job-pill" href={target} title={view?.title ?? full} aria-label={view ? `${full}: ${view.title}` : full}>
-      <Spinner label="" size={14} />
-      <span class="job-pill-label">{label}</span>
-      {pct ? (
-        <span class="num">
-          <span class="job-pill-sep"> · </span>
-          {pct}
-        </span>
-      ) : null}
-    </a>
   );
 }

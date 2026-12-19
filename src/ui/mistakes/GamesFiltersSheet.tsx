@@ -23,7 +23,7 @@ export function GamesFiltersSheet({ open, onClose, shown, hasGames, children }: 
       onClose={onClose}
       title="Games and filters"
       actions={
-        <button type="button" class="btn primary block" onClick={onClose}>
+        <button type="button" class="btn filled block" onClick={onClose}>
           {hasGames ? `Show ${plural(shown, 'mistake')}` : 'Close'}
         </button>
       }

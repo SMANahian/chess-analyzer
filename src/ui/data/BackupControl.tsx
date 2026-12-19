@@ -38,7 +38,7 @@ export function BackupControl({ label = 'Create backup', primary = false, idle }
   };
   return (
     <div class="backup-control">
-      <button type="button" class={primary ? 'btn primary' : 'btn'} disabled={empty || status?.busy} onClick={() => void create()}>
+      <button type="button" class={primary ? 'btn filled' : 'btn'} disabled={empty || status?.busy} onClick={() => void create()}>
         {label}
       </button>
       <p class={status?.error ? 'error' : 'muted small'} role="status">

@@ -1,20 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveTheme, isThemePref } from '../theme';
 import { errorLine, friendlyError } from './errors';
-
-describe('resolveTheme', () => {
-  it('follows the system only for "system"', () => {
-    expect(resolveTheme('system', true)).toBe('light');
-    expect(resolveTheme('system', false)).toBe('dark');
-    expect(resolveTheme('dark', true)).toBe('dark');
-    expect(resolveTheme('light', false)).toBe('light');
-  });
-  it('validates stored values', () => {
-    expect(isThemePref('dark')).toBe(true);
-    expect(isThemePref('blue')).toBe(false);
-    expect(isThemePref(null)).toBe(false);
-  });
-});
 
 describe('friendlyError', () => {
   const sourceError = (kind: string, extra: Record<string, unknown> = {}): Error =>

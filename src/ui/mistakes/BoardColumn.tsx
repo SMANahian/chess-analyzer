@@ -178,7 +178,7 @@ function BoardToolbar({ cursor, onFlip }: { cursor: LineCursor; onFlip(): void }
             if (el) refs.current.set(b.key, el);
             else refs.current.delete(b.key);
           }}
-          class={b.text ? 'btn small back-to-position' : 'btn ghost icon'}
+          class={b.text ? 'btn sm back-to-position' : 'btn subtle icon'}
           aria-label={b.text ? undefined : b.label}
           title={b.title ?? b.label}
           aria-disabled={b.disabled ? 'true' : undefined}

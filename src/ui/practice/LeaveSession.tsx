@@ -114,12 +114,12 @@ export function LeaveSession({ saves, onStay, onLeave }: LeaveSessionProps): JSX
           </button>
           {status === 'failed' ? (
             <>
-              <button type="button" class="btn danger" onClick={onLeave}>
+              <button type="button" class="btn danger filled" onClick={onLeave}>
                 Leave without saving
               </button>
               <button
                 type="button"
-                class="btn primary"
+                class="btn filled"
                 onClick={() => {
                   saves.retry();
                   setRound(r => r + 1);
@@ -129,7 +129,7 @@ export function LeaveSession({ saves, onStay, onLeave }: LeaveSessionProps): JSX
               </button>
             </>
           ) : (
-            <button type="button" class="btn primary" disabled={status === 'saving'} onClick={onLeave}>
+            <button type="button" class="btn filled" disabled={status === 'saving'} onClick={onLeave}>
               End and leave
             </button>
           )}

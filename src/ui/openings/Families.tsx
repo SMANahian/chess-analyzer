@@ -53,7 +53,7 @@ export function Families({ side, book, onRetry }: FamiliesProps): JSX.Element {
     body = (
       <div class="families-error">
         <p class="error">Couldn’t load opening names.</p>
-        <button type="button" class="btn small" onClick={onRetry}>
+        <button type="button" class="btn sm" onClick={onRetry}>
           Try again
         </button>
       </div>

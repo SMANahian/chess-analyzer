@@ -107,7 +107,7 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
             />
           ) : null}
           <div class="drill-next" ref={nextRef}>
-            <NextButton class="btn primary" onClick={onNext} positionKey={`${s.seq}`} suspended={keysSuspended} title="Next position">
+            <NextButton class="btn filled" onClick={onNext} positionKey={`${s.seq}`} suspended={keysSuspended} title="Next position">
               {nextLabel}
               {nextLabel === 'Finish' ? null : <span aria-hidden="true"> →</span>}
             </NextButton>
@@ -131,7 +131,7 @@ export function TaskCard({ s, ctx, schedule, now, nextLabel, progress, keysSuspe
                 </kbd>
               </button>
               {hintLevel === 0 ? (
-                <button type="button" class="btn ghost" onClick={() => send({ type: 'show' })} disabled={busy}>
+                <button type="button" class="btn subtle" onClick={() => send({ type: 'show' })} disabled={busy}>
                   Show move
                 </button>
               ) : null}

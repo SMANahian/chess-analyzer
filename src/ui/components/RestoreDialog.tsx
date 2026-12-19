@@ -163,7 +163,7 @@ function RestoreBody({ loaded, failed, onClose }: { loaded: Loaded | null; faile
         {failed ? null : (
           <button
             type="button"
-            class={replaces ? 'btn danger' : 'btn primary'}
+            class={replaces ? 'btn danger filled' : 'btn filled'}
             disabled={!loaded || busy}
             onClick={() => void restore()}
             onKeyDown={blockKeyRepeat}

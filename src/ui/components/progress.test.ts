@@ -3,7 +3,6 @@ import type { AnalysisProgress, SyncProgress } from '../../core/types';
 import {
   ANNOUNCE_MIN_MS,
   finishedState,
-  jobPillText,
   jobStep,
   jobView,
   nextAnnouncement,
@@ -173,16 +172,6 @@ describe('first-run steps and the header pill', () => {
     expect(jobStep(sync({ phase: 'done' }), analysis({ phase: 'preparing' }))).toBe(1);
     expect(jobStep(null, analysis({}))).toBe(2);
     expect(jobStep(sync({ phase: 'done' }), analysis({ phase: 'done' }))).toBeNull();
-  });
-
-  it('reads “Downloading · 40%”, “Importing”, “Analyzing · 60%” and “Busy in another tab”', () => {
-    const download = sync({ account: { platform: 'lichess', username: 'hero' }, fetched: 120, expected: 300 });
-    expect(jobPillText(true, download, jobView(download, null, NOW))).toEqual({ label: 'Downloading', pct: '40%' });
-    const pgn = sync({ fetched: 10, message: 'Reading the PGN file' });
-    expect(jobPillText(true, pgn, jobView(pgn, null, NOW))).toEqual({ label: 'Importing', pct: '' });
-    expect(jobPillText(true, null, jobView(null, analysis({}), NOW))).toEqual({ label: 'Analyzing', pct: '60%' });
-    expect(jobPillText(true, null, jobView(null, analysis({ phase: 'preparing' }), NOW))).toEqual({ label: 'Analyzing', pct: '' });
-    expect(jobPillText(false, null, null)).toEqual({ label: 'Busy in another tab', pct: '' });
   });
 
   it('shows “Analyzing in another tab” on a profile’s card unless that tab named another profile’s job', () => {

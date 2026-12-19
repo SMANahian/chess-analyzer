@@ -160,7 +160,7 @@ export function RankingList(props: RankingListProps): JSX.Element | null {
         </ol>
       )}
       {left > 0 && !loading ? (
-        <button type="button" class="btn ghost small ranking-more" onClick={() => setPage({ key: resetKey, limit: limit + ROW_PAGE })}>
+        <button type="button" class="btn subtle sm ranking-more" onClick={() => setPage({ key: resetKey, limit: limit + ROW_PAGE })}>
           Show {Math.min(left, ROW_PAGE)} more <span class="faint num">· {formatCount(left)} not shown</span>
         </button>
       ) : null}

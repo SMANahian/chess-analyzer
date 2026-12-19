@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 export interface AskChoice {
   id: string;
   label: string;
-  kind?: 'primary' | 'danger' | 'ghost';
+  /** filled: the answer; danger: a filled red button; subtle: Cancel. */
+  kind?: 'filled' | 'danger' | 'subtle';
 }
 
 export interface Question {
@@ -35,8 +36,8 @@ export async function confirm(opts: { title: string; body: ComponentChildren; ok
     title: opts.title,
     body: opts.body,
     choices: [
-      { id: 'cancel', label: 'Cancel', kind: 'ghost' },
-      { id: 'ok', label: opts.ok, kind: opts.danger ? 'danger' : 'primary' },
+      { id: 'cancel', label: 'Cancel', kind: 'subtle' },
+      { id: 'ok', label: opts.ok, kind: opts.danger ? 'danger' : 'filled' },
     ],
   });
   return id === 'ok';
@@ -96,7 +97,7 @@ export function DialogHost(): JSX.Element | null {
         </div>
         <footer class="dialog-foot">
           {current.q.choices.map((c, i) => (
-            <button key={c.id} type="button" class={`btn${c.kind ? ` ${c.kind}` : ''}`} autoFocus={i === last} onClick={() => answer(c.id)}>
+            <button key={c.id} type="button" class={`btn${c.kind === 'danger' ? ' danger filled' : c.kind ? ` ${c.kind}` : ''}`} autoFocus={i === last} onClick={() => answer(c.id)}>
               {c.label}
             </button>
           ))}

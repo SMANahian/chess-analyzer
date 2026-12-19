@@ -37,7 +37,7 @@ export function SessionEnd({ kind, results, now, onFinish }: SessionEndProps): J
     <section class="card drill-task session-complete" aria-labelledby="task-heading">
       <h1 id="task-heading">{kind === 'review' ? 'Review complete' : 'Session complete'}</h1>
       {own ? <p class="muted">{dueLine(counts, now)}</p> : null}
-      <button type="button" class="btn primary" autoFocus onClick={onFinish}>
+      <button type="button" class="btn filled" autoFocus onClick={onFinish}>
         Finish
       </button>
       {links.length > 0 ? (

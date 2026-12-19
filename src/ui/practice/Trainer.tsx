@@ -32,7 +32,7 @@ import { navigate, parseHash } from '../router';
 import { useBoardSound } from '../sound';
 import * as store from '../../state/store';
 import { LeaveSession, useLeaveGuard } from './LeaveSession';
-import { SessionControls } from './SessionControls';
+import { useSoundControl } from './SessionControls';
 import { SessionEnd, type PositionResult } from './SessionEnd';
 import { SessionStats } from './SessionStats';
 import { TaskCard, type NextLabel } from './TaskCard';
@@ -366,13 +366,12 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
     />
   );
   // The completion card has Finish, so the topbar drops End session (as OpenMoves does).
-  const controls = <SessionControls label={session.label} example={session.example} onEnd={complete ? undefined : endSession} />;
+  useSoundControl();
   const leaveDialog = leave.request ? <LeaveSession saves={saves} onStay={() => leave.answer(false)} onLeave={() => leave.answer(true)} /> : null;
 
   if (complete) {
     return (
       <div class="drill-grid session-end">
-        {controls}
         <SessionEnd kind={kind} results={[...results.values()]} now={now} onFinish={() => exit()} />
         {stats}
         {leaveDialog}
@@ -426,7 +425,6 @@ export function Trainer({ session }: { session: TrainerSession }): JSX.Element {
     // Every pointerdown may start Web Audio (cheap once started; nothing while sounds are off), so sounds
     // switched on later in the session still play.
     <div class="drill-grid" onPointerDownCapture={() => sound.unlock()}>
-      {controls}
       <section class="drill-board" aria-label="Board">
         <Board
           fen={view.fen}

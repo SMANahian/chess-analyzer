@@ -49,7 +49,7 @@ function Inventory({ inventory, onRetry }: { inventory: Loaded; onRetry(): void 
   if (inventory === 'error') {
     return (
       <div class="backup-control">
-        <button type="button" class="btn small" onClick={onRetry}>
+        <button type="button" class="btn sm" onClick={onRetry}>
           Try again
         </button>
         <p class="error">Couldn’t read what’s saved.</p>

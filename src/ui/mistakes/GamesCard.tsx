@@ -77,7 +77,7 @@ export function GamesCard({ scout, m, filters, games }: GamesCardProps): JSX.Ele
         </ul>
       )}
       {visits.length > GAMES_SHOWN ? (
-        <button type="button" class="btn ghost small games-more" aria-expanded={all} onClick={() => setAll(x => !x)}>
+        <button type="button" class="btn subtle sm games-more" aria-expanded={all} onClick={() => setAll(x => !x)}>
           {all ? 'Show fewer' : `Show all ${visits.length} games`}
         </button>
       ) : null}

@@ -16,28 +16,27 @@ import { Icon } from './Icon';
 import { PromotionPicker } from './PromotionPicker';
 
 /**
- * Arrow meanings: best = the better move (green), habit = the user's move (blue, dashed),
- * theirs = the opponent's or a scouted player's move (amber, dashed); green, red, blue and yellow are
- * the plain chessground colors (user drawing). There is no orange.
+ * Arrow meanings: best = the better move (green), habit = the user's mistake (red), theirs = a scouted
+ * player's mistake (red); green, red, blue and yellow are for drawing by hand.
  */
 export type ArrowColor = 'best' | 'habit' | 'theirs' | 'green' | 'red' | 'blue' | 'yellow';
 
 export const ARROW_COLORS: readonly ArrowColor[] = ['best', 'habit', 'theirs', 'green', 'red', 'blue', 'yellow'];
 
 /**
- * Literal colors: SVG attributes cannot read CSS variables. Every ArrowColor needs a brush (chessground
- * throws on an unknown brush name). The dashes of habit and theirs are static CSS keyed on the markers.
- * board.css shows the shapes layer at full opacity (chessground dims it to .6), so each brush carries its
- * real opacity: best and habit as in OpenMoves, the hand-drawn colors .6 (chessground's look).
+ * chessground's own brushes (lichess.org's arrows), under our names: the better move is green, a mistake
+ * (yours, or a scouted player's) is red, so a board shows at most one of each. Literal colors: SVG
+ * attributes cannot read CSS variables. Every ArrowColor needs a brush (chessground throws on an unknown
+ * brush name).
  */
 export const BRUSHES: DrawBrushes & Readonly<Record<ArrowColor, DrawBrush>> = {
-  green: { key: 'g', color: '#15781B', opacity: 0.6, lineWidth: 10 },
-  red: { key: 'r', color: '#882020', opacity: 0.6, lineWidth: 10 },
-  blue: { key: 'b', color: '#003088', opacity: 0.6, lineWidth: 10 },
-  yellow: { key: 'y', color: '#e68f00', opacity: 0.6, lineWidth: 10 },
-  best: { key: 'best', color: '#15781b', opacity: 0.8, lineWidth: 10 },
-  habit: { key: 'habit', color: '#2354ad', opacity: 0.85, lineWidth: 10 },
-  theirs: { key: 'theirs', color: '#855006', opacity: 0.85, lineWidth: 10 },
+  green: { key: 'g', color: '#15781B', opacity: 1, lineWidth: 10 },
+  red: { key: 'r', color: '#882020', opacity: 1, lineWidth: 10 },
+  blue: { key: 'b', color: '#003088', opacity: 1, lineWidth: 10 },
+  yellow: { key: 'y', color: '#e68f00', opacity: 1, lineWidth: 10 },
+  best: { key: 'best', color: '#15781B', opacity: 1, lineWidth: 10 },
+  habit: { key: 'habit', color: '#882020', opacity: 1, lineWidth: 10 },
+  theirs: { key: 'theirs', color: '#882020', opacity: 1, lineWidth: 10 },
 };
 
 export interface BoardArrow {

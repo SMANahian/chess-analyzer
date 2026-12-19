@@ -126,7 +126,7 @@ function ReanalyzeNow(): JSX.Element | null {
   };
   return (
     <div class="reanalyze">
-      <button type="button" class="btn positive" disabled={busy || pending} aria-describedby={hintId} onClick={() => void run()}>
+      <button type="button" class="btn" disabled={busy || pending} aria-describedby={hintId} onClick={() => void run()}>
         Re-analyze now
       </button>
       <p class="sr-only" id={hintId}>

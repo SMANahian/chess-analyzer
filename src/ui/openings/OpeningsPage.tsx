@@ -49,7 +49,7 @@ export default function OpeningsPage({ route }: PageProps): JSX.Element {
         <EmptyState
           title="No games yet"
           actions={
-            <a class="btn primary" href={href('home')}>
+            <a class="btn filled" href={href('home')}>
               Go to Practice
             </a>
           }

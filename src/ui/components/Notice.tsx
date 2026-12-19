@@ -1,16 +1,15 @@
 // Toasts. <NoticeHost/> (mounted once by the app) shows store.notice; pages raise one with
 // toast(kind, text, action?) from hooks.ts, e.g. toast('success', 'Snoozed for 30 days.', { label: 'Undo', run: undo }).
 // A job notice that a mounted ProgressCard of the same profile already shows is dropped. <UpdatePrompt/>
-// is the extra "new version" toast the shell puts in the host. <Banner/> is the inline (in-page) variant
-// for persistent messages. No decorative kind icons (text policy): the text and the tone say it.
+// is the extra "new version" toast the shell puts in the host. No kind icons: the text says it.
 import type { ComponentChildren, JSX, Ref } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from '../../state/store';
 import { toastFocusOf } from './hooks';
-import { Icon, type IconName } from './Icon';
+import { Icon } from './Icon';
 import { jobSurfaces, noticeCoveredBy } from './notices';
 import { updatePromptVisible } from './shell';
-import { sessionBar } from './shellSlots';
+import { leaveGuard } from './shellSlots';
 
 /** Errors stay until dismissed; others fade after a while (longer when there is an action to take). */
 const AUTO_HIDE_MS = { plain: 6000, withAction: 10000 } as const;
@@ -28,12 +27,12 @@ export function ToastView({ kind, children, action, onClose, actionRef }: ToastV
     <div class={`toast toast-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
       <div class="toast-text">{children}</div>
       {action ? (
-        <button type="button" class="btn small toast-action" ref={actionRef} onClick={() => action.run()}>
+        <button type="button" class="btn sm toast-action" ref={actionRef} onClick={() => action.run()}>
           {action.label}
         </button>
       ) : null}
       {onClose ? (
-        <button type="button" class="btn ghost icon small toast-close" onClick={onClose} aria-label="Dismiss">
+        <button type="button" class="btn subtle icon sm toast-close" onClick={onClose} aria-label="Dismiss">
           <Icon name="close" size={18} />
         </button>
       ) : null}
@@ -116,8 +115,8 @@ export function NoticeHost({ children }: { children?: ComponentChildren }): JSX.
 
 /**
  * "A new version is available." with [Reload], once a new service worker waits
- * (main.tsx sets store.updateAvailable). Hidden while a job runs here or in another tab, and during a
- * practice session: reloading would drop what is held in memory. Closing it hides it until the next load.
+ * (main.tsx sets store.updateAvailable). Hidden while a job runs here or in another tab, and while a
+ * page would lose something by reloading (its leave guard is set). Closing it hides it until the next load.
  */
 export function UpdatePrompt(): JSX.Element | null {
   const [dismissed, setDismissed] = useState(false);
@@ -127,47 +126,12 @@ export function UpdatePrompt(): JSX.Element | null {
     dismissed,
     busy: store.busy.value,
     otherTabBusy: store.otherTabBusy.value,
-    sessionActive: sessionBar.value !== null,
+    wouldLose: leaveGuard.value !== null,
   });
   if (!visible || !apply) return null;
   return (
     <ToastView kind="info" action={{ label: 'Reload', run: () => apply() }} onClose={() => setDismissed(true)}>
       A new version is available.
     </ToastView>
-  );
-}
-
-const BANNER_CLASS: Readonly<Record<NonNullable<BannerProps['tone']>, string>> = {
-  info: 'data-notice',
-  good: 'data-notice',
-  warn: 'warn',
-  danger: 'error-box',
-};
-
-export interface BannerProps {
-  tone?: 'info' | 'warn' | 'danger' | 'good';
-  /** Accepted for compatibility; banners show no icon (text policy). */
-  icon?: IconName;
-  title?: ComponentChildren;
-  children?: ComponentChildren;
-  actions?: ComponentChildren;
-  onDismiss?(): void;
-}
-
-/** In-page message box (backup reminder, errors with a retry): a bold lead, one sentence, actions. */
-export function Banner({ tone = 'info', title, children, actions, onDismiss }: BannerProps): JSX.Element {
-  return (
-    <div class={`banner banner-${tone} ${BANNER_CLASS[tone]}`} role={tone === 'danger' ? 'alert' : undefined}>
-      <div class="banner-main">
-        {title ? <p class="banner-title">{title}</p> : null}
-        {children ? <div class="banner-text">{children}</div> : null}
-        {actions ? <div class="banner-actions">{actions}</div> : null}
-      </div>
-      {onDismiss ? (
-        <button type="button" class="btn ghost icon small banner-close" onClick={onDismiss} aria-label="Dismiss">
-          <Icon name="close" size={18} />
-        </button>
-      ) : null}
-    </div>
   );
 }

@@ -1,14 +1,14 @@
-/* Shared component styles (src/ui/components), in the OpenMoves look. Base primitives
-   (.btn, .chip, .card, messages, form fields) live in base.css; the board in board.css. */
+/* The shared components (src/ui/components). The controls are in controls.css. */
 
-/* ── Spinner ─────────────────────────────────────────────────────────── */
+/* ---- spinner ------------------------------------------------------------------------ */
 .spinner {
-  display: inline-flex;
-  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
   color: var(--accent);
 }
 .spinner svg {
-  animation: spin 0.9s linear infinite;
+  animation: spin 0.8s linear infinite;
 }
 @keyframes spin {
   to {
@@ -16,19 +16,17 @@
   }
 }
 
-/* ── Badges (OM :1048, :2466) ────────────────────────────────────────── */
+/* ---- the one badge: what kind of question this is ----------------------------------- */
 .badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+  display: inline-block;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--muted);
   font-size: 0.7rem;
   font-weight: 700;
-  line-height: 1.5;
   letter-spacing: 0.04em;
+  line-height: 1.5;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -36,222 +34,36 @@
   background: var(--mine-soft);
   color: var(--mine);
 }
-.badge.reason-due,
-.badge.sev-mistake {
+.badge.reason-due {
   background: var(--theirs-soft);
   color: var(--theirs);
 }
-.badge.badge-danger,
-.badge.sev-blunder {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.badge.badge-good {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-.badge.badge-outline,
-.badge.sev-borderline {
-  border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
-  padding: calc(0.1rem - 1px) calc(0.5rem - 1px);
-  background: transparent;
-  color: var(--muted);
-}
-/* A compact severity glyph for a low-confidence verdict keeps its tone and gets a dashed edge. */
-.badge.is-borderline {
-  border: 1px dashed currentColor;
-  padding: calc(0.1rem - 1px) calc(0.5rem - 1px);
-}
-.badge-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
-}
-.badge-glyph {
-  font-weight: 800;
-  letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
-}
 
-/* ── Evaluations ─────────────────────────────────────────────────────── */
-/* OM's .eval (:1417); ours is .eval-chip so it can't clash with EvalText's .eval-text. */
-.eval-chip {
-  display: inline-block;
-  min-width: 3.6rem;
-  padding: 0.12rem 0.45rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-2);
-  font: 650 0.82rem/1.3 var(--mono);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
-  transition:
-    color 0.2s,
-    background 0.2s;
-}
-.eval-chip.pending {
-  color: var(--faint);
-}
-.eval-chip.q-best {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.eval-chip.q-dubious {
-  border-color: transparent;
-  background: var(--theirs-soft);
-  color: var(--theirs);
-}
-.eval-chip.q-bad {
-  border-color: transparent;
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.eval-text {
-  font-variant-numeric: tabular-nums;
-}
-.eval-who,
-.eval-words {
-  color: var(--muted);
-}
-.eval-after {
-  font-weight: 650;
-}
-
-/* ── Empty state ─────────────────────────────────────────────────────── */
-.empty-state {
-  display: grid;
-  justify-items: center;
-  gap: 0.6rem;
-  padding: 2rem 1rem;
-  border: 2px dashed var(--surface-3);
-  border-radius: var(--radius);
-  text-align: center;
-}
-.empty-title {
-  font-size: 1.1rem;
-}
-.empty-body {
-  max-width: 52ch;
-  color: var(--muted);
-}
-.empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-/* ── Skeleton ────────────────────────────────────────────────────────── */
-.skeleton {
-  display: block;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
-}
-.skeleton-round {
-  border-radius: 999px;
-}
-.skeleton-rows {
-  display: grid;
-  gap: 2px;
-}
-.skeleton-row {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  min-height: 4rem;
-  padding: 0.5rem 0.75rem;
-}
-.skeleton-lines {
-  flex: 1;
-  display: grid;
-  gap: 0.5rem;
-}
-.skeleton-board {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 4px;
-}
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
-}
-
-/* ── Score bar ───────────────────────────────────────────────────────── */
-.score-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.score-num {
-  min-width: 3.2ch;
-  font-weight: 700;
-  text-align: right;
-}
-.score-track {
-  width: 4rem;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.score-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--faint);
-}
-.score-good .score-num {
-  color: var(--accent-strong);
-}
-.score-good .score-fill {
-  background: var(--accent);
-}
-.score-bad .score-num {
-  color: var(--danger);
-}
-.score-bad .score-fill {
-  background: var(--danger);
-}
-
-/* ── Lines of moves (LineView) ───────────────────────────────────────── */
+/* ---- a line of moves ---------------------------------------------------------------- */
 .line {
-  list-style: none;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 1px;
-  line-height: 1.8;
+  gap: 0 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .line-ply {
   display: inline-flex;
   align-items: baseline;
 }
 .line-no {
-  margin: 0 1px 0 6px;
-  color: var(--faint);
-  font-size: 0.88rem;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.line-ply:first-child .line-no {
-  margin-left: 0;
-}
 .line-move {
-  padding: 0 5px;
+  padding: 0.05rem 0.2rem;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   background: none;
-  color: var(--text);
-  font-weight: 600;
+  color: inherit;
+  font-weight: 550;
   cursor: pointer;
 }
 .line-move:hover:not(:disabled) {
@@ -261,809 +73,177 @@
   cursor: default;
 }
 .line-move[aria-current='step'] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.line-move.move-best {
+  color: var(--accent-strong);
+}
+.line-move.move-habit {
+  color: var(--danger);
 }
 
-/* ── Game link ───────────────────────────────────────────────────────── */
+/* ---- links to a game ---------------------------------------------------------------- */
 .game-link {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
-.game-link .icon {
-  opacity: 0.8;
-}
 
-/* ── Dialogs (OM .dialog :2939, .dialog.ask :3020); Modal uses the same look ── */
-.dialog,
-.modal {
-  width: min(720px, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-dialog);
-}
-.dialog::backdrop,
-.modal::backdrop {
-  background: var(--backdrop);
-}
-.dialog-inner,
-.modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  max-height: calc(100dvh - 2rem);
-  padding: 1.1rem 1.25rem 1.25rem;
-}
-.dialog h2,
-.modal-title {
-  font-size: 1.2rem;
-}
-.dialog-foot,
-.modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-.dialog.ask {
-  width: min(480px, calc(100vw - 2rem));
-}
-.dialog.ask h2 {
-  font-size: 1.15rem;
-}
-.ask-body p {
-  color: var(--muted);
-}
-.ask-body p + p {
-  margin-top: 0.5rem;
-}
-.ask-body strong {
-  color: var(--text);
-  word-break: break-word;
-}
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-/* The ghost ✕ sits flush with the content's right edge. */
-.modal-head {
-  margin-right: -0.4rem;
-}
-/* A visually hidden title leaves only the close button: keep it on the right. */
-.modal-head:has(> .sr-only) {
-  justify-content: flex-end;
-}
-.modal-content {
-  display: grid;
-  gap: 0.75rem;
-  min-height: 0;
-  overflow: auto;
-}
-/* Phones: sheets rise from the bottom and keep their actions visible. */
-@media (max-width: 720px) {
-  .modal-sheet {
-    width: 100vw;
-    max-width: 100vw;
-    max-height: 88dvh;
-    margin: auto 0 0;
-    border-bottom: 0;
-    border-radius: 14px 14px 0 0;
-  }
-  .modal-sheet .modal-body {
-    max-height: 88dvh;
-    padding-bottom: 0;
-  }
-  .modal-sheet .modal-actions {
-    position: sticky;
-    bottom: 0;
-    margin: 0 -1.25rem;
-    padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-  }
-}
-
-/* ── Toasts ──────────────────────────────────────────────────────────── */
-.toast-region {
-  position: fixed;
-  left: 50%;
-  bottom: calc(1rem + env(safe-area-inset-bottom));
-  z-index: 40;
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  width: max-content;
-  max-width: calc(100vw - 2rem);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-@media (min-width: 721px) {
-  .toast-region {
-    left: 1.25rem;
-    bottom: 1.25rem;
-    justify-items: start;
-    transform: none;
-  }
-}
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  max-width: min(28rem, calc(100vw - 2rem));
-  min-height: 3rem;
-  padding: 0.45rem 0.45rem 0.45rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow), 0 8px 28px rgb(0 0 0 / 0.12);
-  color: var(--text);
-  pointer-events: auto;
-  animation: toast-in 0.2s ease-out;
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-.toast-error {
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
-}
-.toast-text {
-  flex: 1;
-  min-width: 0;
-  padding: 0.2rem 0;
-  font-size: 0.92rem;
-}
-.toast-action {
-  color: var(--accent-strong);
-}
-
-/* ── Banner (layout over the .data-notice / .warn / .error-box tones) ── */
-.banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.75rem 0.9rem;
-  font-weight: 400;
-}
-.banner-main {
-  flex: 1;
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-.banner-title {
-  font-weight: 650;
-}
-.banner-text {
-  color: var(--text);
-  font-size: 0.92rem;
-}
-.banner-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.35rem;
-}
-.banner-close {
-  margin: -0.35rem -0.4rem 0 0;
-  color: inherit;
-}
-
-/* ── Progress bars (OM :861) ─────────────────────────────────────────── */
+/* ---- progress ----------------------------------------------------------------------- */
 .progress {
   position: relative;
+  display: flex;
   height: 6px;
+  overflow: hidden;
   border-radius: 999px;
   background: var(--surface-3);
-  overflow: hidden;
 }
 .progress-fill {
   height: 100%;
-  border-radius: inherit;
   background: var(--accent);
-  transition: width 0.25s;
+  transition: width 0.3s;
 }
-.progress.stacked {
-  display: flex;
-}
-.progress.stacked > .progress-fill {
-  border-radius: 0;
-}
-.progress.stacked > .progress-fill.due {
+.progress-fill.due {
   background: var(--theirs);
 }
-.progress.indeterminate > .progress-fill {
+.progress.indeterminate .progress-fill {
   width: 35%;
-  animation: indeterminate 1.4s ease-in-out infinite;
+  border-radius: 999px;
+  animation: slide 1.2s ease-in-out infinite;
 }
-@keyframes indeterminate {
+@keyframes slide {
   from {
     transform: translateX(-100%);
   }
   to {
-    transform: translateX(290%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .progress.indeterminate > .progress-fill {
-    width: 100%;
-    opacity: 0.35;
-    animation: none;
+    transform: translateX(300%);
   }
 }
 
-/* ── Job progress card ───────────────────────────────────────────────── */
-.progress-card {
+/* A download or an analysis: its title, Cancel, one line of numbers, the bar. */
+.job {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.45rem;
 }
-.progress-head {
+.job-head {
   display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.5rem;
 }
-.progress-head .spinner {
-  margin-top: 0.2rem;
+.job .job-title {
+  flex: 1;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
 }
-.progress-text {
+.job-line {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* ---- toasts ------------------------------------------------------------------------- */
+.toast-region {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 30;
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+  width: min(26rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+  pointer-events: auto;
+}
+.toast-text {
   flex: 1;
   min-width: 0;
 }
-.progress-title {
-  font-size: 1.05rem;
+.toast-error .toast-text {
+  color: var(--danger);
 }
-.progress-cancel {
-  margin: -0.3rem -0.4rem 0 0;
-}
-/* Compact sits inside another card (Your games, a scouted player's games): an inset tray, not a card. */
-.progress-card.compact {
-  gap: 0.5rem;
-  padding: 0.7rem 0.8rem;
-  border-color: transparent;
-  border-radius: 10px;
-  background: var(--surface-2);
-  box-shadow: none;
-}
-.progress-card.compact .progress-title {
-  font-size: 0.95rem;
-}
-.job-finished {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-.job-finished-text {
-  flex: 1 1 18rem;
-  min-width: 0;
-}
-.job-finished-title {
-  font-weight: 650;
-}
-.job-finished-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
+@media (max-width: 800px) {
+  .toast-region {
+    right: 0.75rem;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    width: auto;
+    justify-items: stretch;
+  }
 }
 
-/* ── Segmented (OM :886) ─────────────────────────────────────────────── */
-.segmented {
-  display: grid;
-  gap: 0.35rem;
-  min-width: 0;
-  margin: 0;
+/* ---- dialogs (native <dialog>) ------------------------------------------------------ */
+dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100svh - 2rem);
   padding: 0;
-  border: 0;
-}
-.segmented-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  justify-self: start;
-  max-width: 100%;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--surface-2);
-}
-.segmented-option {
-  display: grid;
-  align-content: center;
-  gap: 1px;
-  min-height: 2rem;
-  padding: 0.3rem 0.8rem;
-  border-radius: 7px;
-  color: var(--muted);
-  font-size: 0.86rem;
-  font-weight: 550;
-  text-align: center;
-  cursor: pointer;
-}
-.segmented-option:hover {
-  color: var(--text);
-}
-/* The outline is the selected option's 3:1 cue (WCAG 1.4.11): the white pill alone is 1.1:1 on the tray. */
-.segmented-option.is-checked {
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--surface);
   color: var(--text);
-  box-shadow:
-    inset 0 0 0 1px var(--faint),
-    0 1px 2px rgb(0 0 0 / 0.12);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.2);
 }
-.segmented-option:has(:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
 }
-.segmented:disabled {
-  opacity: 0.6;
-}
-@media (max-width: 520px) {
-  .segmented-option {
-    min-height: var(--touch);
-  }
-}
-
-/* ── Switch (OM :998), toggle rows, ranges, selects ──────────────────── */
-/* input.switch: base.css sizes every checkbox (input[type='checkbox']), so match its specificity. */
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.toggle-text {
+.dialog-inner,
+.modal-body {
   display: grid;
-  gap: 0.15rem;
+  gap: 0.75rem;
+  padding: 1.25rem;
 }
-/* Phones: the row and its label (which toggles the switch) are touch height, so the small
-   switch also clears whatever sits above it. */
-@media (max-width: 520px) {
-  .toggle-row,
-  .toggle-row .field-label {
-    min-height: var(--touch);
-  }
-  .toggle-row .field-label {
-    display: flex;
-    align-items: center;
-  }
+dialog h2 {
+  font-size: 1.1rem;
 }
-input.switch {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 2.15rem;
-  height: 1.25rem;
-  margin: 0;
-  border-radius: 999px;
-  background: var(--surface-3);
-  cursor: pointer;
-  transition: background 0.15s;
-}
-input.switch::after {
-  content: '';
-  position: absolute;
-  top: 0.15rem;
-  left: 0.15rem;
-  width: 0.95rem;
-  height: 0.95rem;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
-  transition: transform 0.15s;
-}
-/* Off: an outline at 3:1 shows the track (the light track and the white knob are 1.3:1 on white). */
-input.switch:not(:checked) {
-  box-shadow: inset 0 0 0 1px var(--field-border, #8a867d);
-}
-input.switch:checked {
-  background: var(--accent);
-}
-input.switch:checked::after {
-  transform: translateX(0.9rem);
-}
-input.switch:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-@media (forced-colors: active) {
-  input.switch {
-    border: 1px solid CanvasText;
-  }
-  input.switch:checked {
-    background: Highlight;
-  }
-}
-/* OM .depth: the value in accent on the label's line, the slider under it. */
-.range-field input[type='range'] {
-  display: block;
-  width: 100%;
-  margin: 0.25rem 0 0.1rem;
-  cursor: pointer;
-}
-.range-value {
-  min-width: 2.65rem;
-  color: var(--accent);
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-align: right;
-}
-/* OM .training-option: the label left, the select right (wrapping under it when narrow). */
-.choice-row {
-  display: grid;
-  gap: 0.3rem;
-}
-.choice-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.choice-line select {
-  max-width: 100%;
-  font-size: 0.9rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-@media (max-width: 520px) {
-  .choice-line select {
-    min-height: var(--touch);
-  }
-}
-/* Rows inside a group read lighter, as in OM's settings groups (.9rem, 450). */
-:is(.settings-group-body, .settings-advanced-body) :is(.choice-line, .toggle-text, .range-field .row-between) > .field-label {
-  font-size: 0.9rem;
-  font-weight: 450;
-}
-
-/* ── Disclosure groups (OM .training-groups :2565) ───────────────────── */
-details.settings-group,
-details.settings-advanced {
-  border-top: 1px solid var(--border);
-}
-details.settings-group > summary,
-details.settings-advanced > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 2.55rem;
-  padding: 0.5rem 0.1rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-}
-details.settings-group > summary::-webkit-details-marker,
-details.settings-advanced > summary::-webkit-details-marker {
-  display: none;
-}
-details.settings-group > summary::after,
-details.settings-advanced > summary::after {
-  content: '';
-  width: 0.42rem;
-  height: 0.42rem;
-  margin: 0 0.35rem 0.2rem;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-}
-details.settings-group > summary:hover,
-details.settings-group[open] > summary,
-details.settings-advanced > summary:hover,
-details.settings-advanced[open] > summary {
-  color: var(--accent);
-}
-details.settings-group[open] > summary::after,
-details.settings-advanced[open] > summary::after {
-  margin-top: 0.35rem;
-  transform: rotate(225deg);
-}
-.settings-group-body,
-.settings-advanced-body {
-  display: grid;
-  gap: 0.9rem;
-  padding: 0.2rem 0 0.9rem;
-}
-/* ▸ Analysis settings: OM's outer .training-groups disclosure (a rule above, the native triangle,
-   muted until open). */
-details.analysis-settings {
-  border-top: 1px solid var(--border);
-}
-details.analysis-settings > summary {
-  padding-top: 0.65rem;
-  color: var(--muted);
-  font-size: 0.93rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-details.analysis-settings > summary:hover,
-details.analysis-settings[open] > summary {
-  color: var(--accent-strong);
-}
-details.analysis-settings[open] > summary {
-  padding-bottom: 0.6rem;
-}
-@media (max-width: 520px) {
-  details.analysis-settings > summary {
-    min-height: var(--touch);
-    padding-bottom: 0.5rem;
-  }
-}
-.analysis-settings-body {
-  display: grid;
-  gap: 1rem;
-  padding-bottom: 0.25rem;
-}
-.reanalyze {
-  display: grid;
-  gap: 0.35rem;
-  justify-items: start;
-}
-/* The status line is a live region from the start; it takes no room until it has something to say. */
-.reanalyze-status:empty {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-/* ── Drop zone (OM :521) ─────────────────────────────────────────────── */
-.dropzone {
-  border: 2px dashed var(--surface-3);
-  border-radius: 10px;
-  color: var(--muted);
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-.dropzone.is-over,
-.dropzone:has(.dropzone-button:hover:not(:disabled)) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.dropzone-button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  width: 100%;
-  padding: 1.75rem 1rem;
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  color: inherit;
-  text-align: center;
-  cursor: pointer;
-}
-.dropzone-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-.dropzone-title {
-  color: var(--text);
-  font-weight: 650;
-}
-
-/* ── PGN import (PgnImport) ──────────────────────────────────────────── */
-.pgn-import {
+.ask-body {
   display: grid;
   gap: 0.6rem;
-  justify-items: start;
-  border-radius: 10px;
-  outline: 2px dashed transparent;
-  outline-offset: 4px;
-  transition: outline-color 0.15s;
+  color: var(--muted);
 }
-.pgn-import.is-over {
-  outline-color: var(--accent);
-  background: var(--accent-soft);
+.ask-body ul {
+  margin: 0;
+  padding-left: 1.2rem;
 }
-.pgn-status {
-  display: inline-flex;
-  align-items: center;
+.dialog-foot,
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  color: var(--muted);
+  margin-top: 0.5rem;
 }
-.name-picker {
-  display: grid;
-  gap: 0.9rem;
-  width: 100%;
-}
-.name-picker fieldset {
-  display: grid;
-  gap: 0.35rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.name-picker legend {
-  margin-bottom: 0.3rem;
-  padding: 0;
-  font-weight: 650;
-}
-.name-option {
-  align-items: baseline;
-}
-.name-option-text {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.name-colors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-}
-.name-picker-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-/* ── Other ways to start (OM .alt-sources.import-choices :545) ───────── */
-/* Equal buttons in accent text: Connect's [Upload a PGN file] (PgnImport's own button) and
-   [Restore a backup]. */
-.import-choices {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  font-size: 0.92rem;
-}
-.import-choices > * {
-  flex: 1 1 10rem;
-}
-.import-choices > .pgn-import {
-  justify-items: stretch;
-}
-/* The name picker replaces the row: it takes the full width and the other choices step
-   aside until a file is imported or "Choose another file" brings the buttons back. */
-.import-choices > .pgn-import.is-picking {
-  flex-basis: 100%;
-  justify-items: start;
-}
-.import-choices:has(> .pgn-import.is-picking) > :not(.pgn-import) {
-  display: none;
-}
-.import-choices > .btn,
-.import-choices > .pgn-import > .btn {
-  color: var(--accent-strong);
-}
-.import-choices > .btn[aria-expanded='true'],
-.import-choices > .btn[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-/* ── Game rows (OM .game-rows / .game-row :2232–2262) ────────────────── */
-.game-rows {
-  max-height: min(42dvh, 24rem);
-  overflow: auto;
-  border-block: 1px solid var(--border);
-}
-.game-row {
-  width: 100%;
-  padding: 0.7rem 0.35rem;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 0.94rem;
-  text-align: left;
-}
-.game-row + .game-row {
-  border-top: 1px solid var(--border);
-}
-.game-row strong {
-  color: var(--accent-strong);
-}
-button.game-row {
-  cursor: pointer;
-  outline-offset: -2px;
-}
-button.game-row:hover {
-  background: var(--surface-2);
-}
-button.game-row[aria-pressed='true'] {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 var(--accent);
-}
-@media (max-width: 520px) {
-  button.game-row {
-    min-height: var(--touch);
-  }
-}
-@media (forced-colors: active) {
-  button.game-row[aria-pressed='true'] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-}
-
-/* ── Learn / Quiz (OM src/practice/gameQuiz.css .game-mode) ─────────── */
-/* Radios in a tray: <div class="game-mode" role="radiogroup"><label><input type="radio"> Learn</label>…</div> */
-.game-mode {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-self: flex-start;
-  gap: 0.4rem;
-  padding: 0.2rem;
-  border-radius: 0.6rem;
-  background: var(--surface-2);
-}
-.game-mode label {
+.modal-head {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.8rem;
-  border-radius: 0.45rem;
-  color: var(--muted);
-  font-weight: 550;
-  cursor: pointer;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: -0.4rem -0.4rem 0 0;
 }
-.game-mode input {
-  margin: 0;
-  accent-color: var(--accent);
-}
-.game-mode label:has(:checked) {
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  color: var(--accent-strong);
-}
-.game-mode label:has(:focus-visible) {
-  outline: 2px solid var(--accent);
+.modal-head .sr-only + .modal-close {
+  margin-left: auto;
 }
 
-/* ── Move input (OM MoveEntry, .analysis-move :1947) ─────────────────── */
-.move-input {
-  display: grid;
-  gap: 0.35rem;
-}
-.move-input-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.45rem;
-}
-.move-input .input {
-  background: var(--surface-2);
-}
-/* The legal-move suggestions (datalist) still open while typing or on ↓; Chrome's arrow is not in the OM look. */
-.move-input .input::-webkit-calendar-picker-indicator {
-  display: none !important; /* without !important Chrome keeps its arrow */
-}
-.move-input.compact .move-input-row:not(:has(.btn)) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* ── More menu (OM .repertoire-menu :393) ────────────────────────────── */
+/* ---- the ⋯ menu --------------------------------------------------------------------- */
 .more-menu {
   position: relative;
 }
-.more-trigger {
-  justify-content: center;
-  width: 2.8rem;
-  height: 2.6rem;
-  padding: 0;
-}
-.more-menu [role='menu'] {
+.more-menu > [role='menu'] {
   position: absolute;
-  top: calc(100% + 0.2rem);
+  top: calc(100% + 0.35rem);
   right: 0;
-  z-index: 5;
-  min-width: 10rem;
-  padding: 0.4rem;
+  z-index: 20;
+  width: 13rem;
+  padding: 0.25rem;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -1072,33 +252,114 @@ button.game-row[aria-pressed='true'] {
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 0.3em;
   width: 100%;
-  min-height: 2.8rem;
-  padding: 0.45rem 0.8rem;
+  min-height: 2.4rem;
+  padding: 0 0.75rem;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
   text-align: left;
   text-decoration: none;
-  white-space: nowrap;
   cursor: pointer;
 }
 .menu-item:is(:hover, :focus) {
   background: var(--surface-2);
-  text-decoration: none;
+  outline: none;
 }
 .menu-item.danger-text {
   color: var(--danger);
 }
 .menu-separator {
   height: 1px;
-  margin: 0.3rem 0.2rem;
+  margin: 0.25rem 0.5rem;
   background: var(--border);
 }
 
-/* ── Keyboard shortcuts (ShortcutsDialog, Help) ──────────────────────── */
+/* ---- typing a move ------------------------------------------------------------------ */
+.move-input {
+  display: grid;
+  gap: 0.3rem;
+}
+.move-input-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.move-input .input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+/* ---- a PGN file --------------------------------------------------------------------- */
+.pgn-import {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+}
+.pgn-import.is-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.pgn-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.name-picker {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+}
+.name-picker fieldset {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.name-picker legend {
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+}
+.name-option-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.name-colors {
+  display: flex;
+  gap: 1.25rem;
+}
+.name-picker-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* ---- analysis settings -------------------------------------------------------------- */
+.analysis-settings-body,
+.settings-advanced-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.25rem 0 0.5rem;
+}
+.settings-advanced > summary {
+  padding: 0.3rem 0;
+  font-size: 0.93rem;
+}
+.reanalyze {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.reanalyze-status:empty {
+  display: none;
+}
+
+/* ---- keyboard shortcuts ------------------------------------------------------------- */
 .shortcuts-dialog {
   display: grid;
   gap: 1rem;
@@ -1107,7 +368,6 @@ button.game-row[aria-pressed='true'] {
   display: grid;
   gap: 1rem;
 }
-.shortcut-group h2,
 .shortcut-group h3 {
   margin-bottom: 0.35rem;
   font-size: 0.95rem;
@@ -1118,57 +378,86 @@ button.game-row[aria-pressed='true'] {
 }
 .shortcut-row {
   display: grid;
-  grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr);
-  align-items: baseline;
+  grid-template-columns: 9rem 1fr;
   gap: 0.75rem;
-  padding: 0.35rem 0;
+  padding: 0.3rem 0;
   border-top: 1px solid var(--border);
-  font-size: 0.92rem;
 }
 .shortcut-row dd {
   margin: 0;
 }
-.shortcut-row.is-off dt {
-  opacity: 0.55;
-}
-.shortcut-keys {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
+.shortcut-row.is-off {
+  color: var(--faint);
 }
 
-/* ── Backups: delete all data ─────────────────────────────────────────── */
-.delete-all-list {
-  display: grid;
-  gap: 2px;
+/* ---- delete all data, restore a backup ---------------------------------------------- */
+.delete-all-list,
+.restore-list {
+  margin: 0;
   padding-left: 1.2rem;
-  list-style: disc;
-  overflow-wrap: anywhere;
+}
+.data-confirm .input {
+  margin-top: 0.25rem;
 }
 
-/* ── Dev gallery (#/dev, development builds only) ────────────────────── */
-.dev-gallery {
-  display: grid;
-  gap: 1rem;
+/* ---- loading placeholders ----------------------------------------------------------- */
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: var(--surface-2);
 }
-.dev-gallery > section {
-  display: grid;
-  gap: 0.75rem;
+.skeleton-round {
+  border-radius: 50%;
 }
-.dev-board {
-  display: grid;
-  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
-  align-items: start;
-  gap: 1rem;
-}
-.dev-board-col {
+.skeleton-rows {
   display: grid;
   gap: 0.75rem;
-  align-content: start;
 }
-@media (max-width: 720px) {
-  .dev-board {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.skeleton-lines {
+  display: grid;
+  flex: 1;
+  gap: 0.35rem;
+}
+.skeleton-board {
+  width: var(--board-size);
+  aspect-ratio: 1;
+  border-radius: 7px;
+}
+
+/* ---- nothing to show ---------------------------------------------------------------- */
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+.empty-title {
+  font-size: 1.1rem;
+}
+.empty-body {
+  color: var(--muted);
+}
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ---- the engine's score: text, not a chip ------------------------------------------- */
+.eval-chip {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.eval-chip.q-best {
+  color: var(--accent-strong);
+}
+.eval-chip.q-dubious {
+  color: var(--theirs);
+}
+.eval-chip.q-bad {
+  color: var(--danger);
 }

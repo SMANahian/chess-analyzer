@@ -19,11 +19,11 @@ export function reloadAfterDelete(): void {
 export interface DeleteAllDataProps {
   /** After the data was deleted (default: reloadAfterDelete). */
   onDeleted?(): void;
-  /** Classes of the opening button, default 'btn danger-outline'. */
+  /** Classes of the opening button, default 'btn danger'. */
   class?: string;
 }
 
-export function DeleteAllData({ onDeleted = reloadAfterDelete, class: cls = 'btn danger-outline' }: DeleteAllDataProps): JSX.Element {
+export function DeleteAllData({ onDeleted = reloadAfterDelete, class: cls = 'btn danger' }: DeleteAllDataProps): JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -93,14 +93,14 @@ function DeleteDialog({ onDeleted, onClose }: { onDeleted(): void; onClose(): vo
               ))}
             </ul>
           ) : null}
-          {store.otherTabBusy.value ? <p class="warn">Close other Chess Analyzer tabs first.</p> : null}
+          {store.otherTabBusy.value ? <p class="danger-text">Close other Chess Analyzer tabs first.</p> : null}
           <BackupControl label="Back up first" />
         </div>
         <footer class="dialog-foot">
           <button ref={cancel} type="button" class="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" class="btn danger-outline" onClick={() => dispatch({ type: 'continue' })} onKeyDown={blockKeyRepeat}>
+          <button type="button" class="btn danger" onClick={() => dispatch({ type: 'continue' })} onKeyDown={blockKeyRepeat}>
             Continue
           </button>
         </footer>
@@ -146,13 +146,13 @@ function DeleteDialog({ onDeleted, onClose }: { onDeleted(): void; onClose(): vo
         ) : null}
       </form>
       <footer class="dialog-foot">
-        <button type="button" class="btn ghost" disabled={busy} onClick={() => dispatch({ type: 'back' })}>
+        <button type="button" class="btn subtle" disabled={busy} onClick={() => dispatch({ type: 'back' })}>
           Back
         </button>
         <button type="button" class="btn" disabled={busy} onClick={onClose}>
           Cancel
         </button>
-        <button ref={submit} type="submit" form={formId} class="btn danger" disabled={!canDelete(state)} onKeyDown={blockKeyRepeat}>
+        <button ref={submit} type="submit" form={formId} class="btn danger filled" disabled={!canDelete(state)} onKeyDown={blockKeyRepeat}>
           {step === 'failed' ? 'Try again' : 'Delete all data'}
         </button>
       </footer>

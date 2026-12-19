@@ -40,7 +40,7 @@ export function TheirGamesCard({ profile, games }: TheirGamesCardProps): JSX.Ele
       {pgn ? <p class="account-status">{pgn}</p> : null}
       {profile.accounts.length > 0 ? (
         <div class="your-games-actions">
-          <button type="button" class="btn positive" disabled={busy || updating} onClick={() => void run(() => store.refresh(profile.id))}>
+          <button type="button" class="btn" disabled={busy || updating} onClick={() => void run(() => store.refresh(profile.id))}>
             Update games
           </button>
         </div>

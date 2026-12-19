@@ -221,7 +221,7 @@ function NamePicker({
         </div>
       </fieldset>
       <div class="name-picker-actions">
-        <button type="submit" class="btn primary small" disabled={!canImport}>
+        <button type="submit" class="btn filled sm" disabled={!canImport}>
           Import games
         </button>
         <button type="button" class="link" onClick={onChooseAnother}>

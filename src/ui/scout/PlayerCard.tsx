@@ -76,12 +76,12 @@ export function PlayerCard({ p, now, onRemoved }: PlayerCardProps): JSX.Element 
         )}
       </p>
       <div class="scout-card-actions">
-        <a class="btn primary small scout-review" href={href('scout', p.id)} aria-label={`Review ${p.name}`}>
+        <a class="btn filled sm scout-review" href={href('scout', p.id)} aria-label={`Review ${p.name}`}>
           Review <span aria-hidden="true">→</span>
         </a>
         {summary && summary.drills > 0 ? (
           <a
-            class="btn small"
+            class="btn sm"
             href={href('train', undefined, { scout: p.id, from: 'scout' })}
             aria-label={`Prep drill: ${p.name}`}
             onClick={unlockForSession}

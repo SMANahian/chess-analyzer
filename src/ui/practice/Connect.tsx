@@ -206,7 +206,7 @@ export function Connect({ route }: { route: Route }): JSX.Element {
             </p>
           ) : null}
           {error ? <AccountError error={error} /> : null}
-          <button type="submit" class="btn primary big connect-submit" disabled={pending}>
+          <button type="submit" class="btn filled connect-submit" disabled={pending}>
             {pending ? (
               <>
                 <Spinner label="" size={18} />

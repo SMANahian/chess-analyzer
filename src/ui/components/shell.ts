@@ -24,16 +24,16 @@ export interface UpdatePromptState {
   dismissed: boolean;
   busy: boolean;
   otherTabBusy: boolean;
-  /** A practice session runs (shellSlots.sessionBar is set): reloading would drop it. */
-  sessionActive: boolean;
+  /** The page would lose something by reloading (shellSlots.leaveGuard is set). */
+  wouldLose: boolean;
 }
 
 /** The "new version" prompt shows only while nothing would be lost by reloading. */
 export function updatePromptVisible(s: UpdatePromptState): boolean {
-  return s.available && !s.dismissed && !s.busy && !s.otherTabBusy && !s.sessionActive;
+  return s.available && !s.dismissed && !s.busy && !s.otherTabBusy && !s.wouldLose;
 }
 
-/** The four tools in the header; Your data and Help are links, not tabs. */
+/** The four tools in the header; Your data is a link, not a tab. */
 export type ToolTab = 'practice' | 'mistakes' | 'openings' | 'scout';
 
 /** The tab marked current for a route: a prep drill (#/train?scout=) belongs to Scout. */
@@ -52,22 +52,6 @@ export function toolTabOf(r: Pick<Route, 'name' | 'query'>): ToolTab | null {
     default:
       return null;
   }
-}
-
-/** The Practice tab's count of due reviews: hidden at 0, "99+" above 99. */
-export function tabCountText(due: number): string | null {
-  if (!Number.isFinite(due) || due < 1) return null;
-  return due > 99 ? '99+' : String(Math.floor(due));
-}
-
-/** The tab's accessible name while it shows a count: "Practice, 4 due" (null without a count). */
-export function tabCountName(label: string, due: number): string | null {
-  return tabCountText(due) === null ? null : `${label}, ${Math.floor(due)} due`;
-}
-
-/** The count's width class (layout.css picks the tray's one-column step by it): one digit, two, or "99+". */
-export function tabCountSize(text: string): 's' | 'm' | 'l' {
-  return text.length <= 1 ? 's' : text.length === 2 ? 'm' : 'l';
 }
 
 /** The parts of a click that decide whether the shell may handle it (a MouseEvent, or a fake in tests). */

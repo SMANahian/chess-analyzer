@@ -1,19 +1,9 @@
-// Fills the shell's session topbar with data, never JSX: the session kind, the example flag
-// and the sound switch, plus End session while the session runs (OpenMoves hides it on the summary).
-// Set in a layout effect whenever they change, cleared on unmount.
-import { useLayoutEffect, useRef } from 'preact/hooks';
-import { sessionBar } from '../components/shellSlots';
+// The header's Sound switch while a board page shows: set in a layout effect whenever the setting
+// changes, cleared on unmount.
+import { useLayoutEffect } from 'preact/hooks';
+import { pageControls } from '../components/shellSlots';
 import { playMove, stopSounds, unlockAudio } from '../sound';
 import * as store from '../../state/store';
-
-export interface SessionControlsProps {
-  /** The session kind only: "Review", "Learn", "Extra practice", "One position", "Prep drill vs Club rival". */
-  label: string;
-  /** The example profile: the shell shows "Review · Example". */
-  example: boolean;
-  /** End session; leave it out on the completion card, which has its own Finish. */
-  onEnd?(): void;
-}
 
 /** Turning sound on plays an "e4" sample; turning it off silences what is playing. */
 export function toggleSound(): void {
@@ -28,19 +18,16 @@ export function toggleSound(): void {
   }
 }
 
-export function SessionControls({ label, example, onEnd }: SessionControlsProps): null {
+/** Shows Sound in the header while the calling page is mounted. */
+export function useSoundControl(): void {
   const sound = store.settings.value.sound;
-  const end = useRef(onEnd);
-  end.current = onEnd;
-  const canEnd = onEnd !== undefined;
   useLayoutEffect(() => {
-    sessionBar.value = { label, example, sound, onToggleSound: toggleSound, ...(canEnd ? { onEnd: () => end.current?.() } : {}) };
-  }, [label, example, sound, canEnd]);
+    pageControls.value = { sound, onToggleSound: toggleSound };
+  }, [sound]);
   useLayoutEffect(
     () => () => {
-      sessionBar.value = null;
+      pageControls.value = null;
     },
     [],
   );
-  return null;
 }

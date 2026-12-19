@@ -734,8 +734,8 @@ describe('training', () => {
     expect(store.dueCount.value).toBe(1);
     expect(passes).toHaveBeenCalledTimes(1);
 
-    // Saving other settings (theme, sound, analysis) does not count again.
-    await store.updateSettings({ preset: 'quick', sound: false, theme: 'dark' });
+    // Saving other settings (sound, analysis) does not count again.
+    await store.updateSettings({ preset: 'quick', sound: false });
     expect(store.trainingCounts.value.total).toBe(1);
     expect(store.practiceCounts.value).toBe(counts);
     expect(passes).toHaveBeenCalledTimes(1);

@@ -142,7 +142,7 @@ export function QuizCard(props: QuizCardProps): JSX.Element {
         <MoveInput fen={fen} onSubmit={onMove} readOnly={state.phase === 'checking'} busy={state.phase === 'checking'} inputRef={input} />
       ) : null}
       {wrong ? (
-        <button ref={tryAgain} type="button" class="btn primary block" onClick={onTryAgain}>
+        <button ref={tryAgain} type="button" class="btn filled block" onClick={onTryAgain}>
           Try again
         </button>
       ) : null}

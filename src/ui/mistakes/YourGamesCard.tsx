@@ -170,19 +170,19 @@ function Accounts(): JSX.Element {
       {changed && next.length === 0 && self.accounts.length > 0 ? <p class="field-hint">Keep at least one account.</p> : null}
       <div class="your-games-actions">
         {changed ? (
-          <button type="submit" class="btn primary small" disabled={saving || next.length === 0}>
+          <button type="submit" class="btn filled sm" disabled={saving || next.length === 0}>
             {saving ? <Spinner label="" size={16} /> : null}
             Save accounts
           </button>
         ) : self.accounts.length > 0 ? (
-          <button type="submit" class="btn positive" disabled={busy || updating}>
+          <button type="submit" class="btn" disabled={busy || updating}>
             Update games
           </button>
         ) : null}
         {changed ? (
           <button
             type="button"
-            class="btn ghost small"
+            class="btn subtle sm"
             onClick={() => {
               setFields(saved);
               setError(null);

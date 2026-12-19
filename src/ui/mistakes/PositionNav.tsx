@@ -31,7 +31,7 @@ export function PositionNav({ index, total, onPrev, onNext, positionKey, nextOnL
       {/* Named by its text ("Prev mistake"), so the name holds the visible "Prev" (WCAG 2.5.3). */}
       <button
         type="button"
-        class="btn ghost"
+        class="btn subtle"
         aria-disabled={atFirst ? 'true' : undefined}
         title="Previous mistake (←)"
         onClick={() => {
@@ -44,7 +44,7 @@ export function PositionNav({ index, total, onPrev, onNext, positionKey, nextOnL
         {positionText(index, total)}
       </strong>
       <NextButton
-        class={atLast ? 'btn' : 'btn primary'}
+        class={atLast ? 'btn' : 'btn filled'}
         aria-label="Next mistake"
         title="Next mistake"
         aria-disabled={atLast ? 'true' : undefined}

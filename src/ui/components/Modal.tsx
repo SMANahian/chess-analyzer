@@ -49,7 +49,7 @@ export function Modal({ open, onClose, title, children, actions, variant = 'dial
       <div class="modal-body">
         <div class="modal-head">
           <h2 class={hideTitle ? 'sr-only' : 'modal-title'}>{title}</h2>
-          <button type="button" class="btn ghost icon modal-close" onClick={onClose} aria-label="Close">
+          <button type="button" class="btn subtle icon modal-close" onClick={onClose} aria-label="Close">
             <Icon name="close" />
           </button>
         </div>

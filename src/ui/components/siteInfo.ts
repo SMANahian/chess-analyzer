@@ -1,7 +1,8 @@
-// Facts about the site used by the footer, Help and the recovery screens: links, the shipped licence
+// Facts about the site used by the footer, the tips and the recovery screens: links, the shipped licence
 // files and the privacy promise. Pure (no DOM); `shippedUrl` resolves against Vite's BASE_URL.
 
 export const SOURCE_URL = 'https://github.com/SMANahian/chess-analyzer';
+export const AUTHOR_URL = 'https://smanahian.com/';
 export const ISSUES_URL = `${SOURCE_URL}/issues`;
 /** The design, some CSS and the board-sound generator are adapted from OpenMoves, by the same author. */
 export const OPENMOVES_URL = 'https://github.com/OpenMoves/openmoves.github.io';
@@ -30,7 +31,7 @@ export interface Credit {
   licenseHref?: string;
 }
 
-/** The footer's Credits list and Help's "Credits and licenses", in display order. */
+/** The footer's Credits list, in display order. */
 export const CREDITS: readonly Credit[] = [
   { lead: 'Analysis by', name: 'Stockfish 19', href: 'https://stockfishchess.org', license: 'GPL-3.0', licenseHref: ENGINE_LICENSE },
   { lead: 'Board by', name: 'Lichess chessground', href: 'https://github.com/lichess-org/chessground', license: 'GPL-3.0+' },

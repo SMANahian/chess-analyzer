@@ -48,7 +48,7 @@ export function StorageNote({ demo }: { demo: boolean }): JSX.Element | null {
     <>
       <div class="storage-note warn" role="status">
         <p>Your browser may clear this data.</p>
-        <button type="button" class="btn small" disabled={state.k === 'busy'} onClick={() => void backup()}>
+        <button type="button" class="btn sm" disabled={state.k === 'busy'} onClick={() => void backup()}>
           Create backup
         </button>
       </div>

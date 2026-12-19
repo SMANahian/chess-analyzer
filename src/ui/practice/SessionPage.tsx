@@ -153,7 +153,7 @@ function SessionLoader({ query }: { query: Query }): JSX.Element {
     case 'failed':
       return (
         <EmptyCard title="Couldn’t start practice" body={state.message}>
-          <button type="button" class="btn primary" onClick={() => setAttempt(a => a + 1)}>
+          <button type="button" class="btn filled" onClick={() => setAttempt(a => a + 1)}>
             Try again
           </button>
         </EmptyCard>
@@ -193,7 +193,7 @@ function EmptyCard({ title, body, children }: { title: string; body?: string; ch
 function AppLink({ to, primary = false, startsSession = false, children }: { to: string; primary?: boolean; startsSession?: boolean; children: string }): JSX.Element {
   return (
     <a
-      class={primary ? 'btn primary' : 'btn'}
+      class={primary ? 'btn filled' : 'btn'}
       href={to}
       onClick={e => {
         if (startsSession) unlockForSession();

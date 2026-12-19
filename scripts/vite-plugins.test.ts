@@ -70,13 +70,12 @@ describe('CSP meta', () => {
     expect(injectCsp('<head><link rel="stylesheet" href="a.css"></head>', opts)).toMatch(/^<head>\n<meta http-equiv="Content-Security-Policy" [^>]*\/><link/);
   });
 
-  it("covers the app's index.html: its theme script is allowed by hash", () => {
+  it("covers the app's index.html: no inline script, and the policy comes before the first script", () => {
     const html = readFileSync(`${ROOT}index.html`, 'utf8');
-    const scripts = inlineScripts(html);
-    expect(scripts.length).toBeGreaterThan(0);
+    expect(inlineScripts(html)).toEqual([]);
     const out = injectCsp(html, opts);
     const policy = /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(out)?.[1] ?? '';
-    for (const s of scripts) expect(directive(policy, 'script-src')).toContain(cspHash(s));
+    expect(directive(policy, 'script-src')).not.toContain("'sha256-");
     expect(out.indexOf('Content-Security-Policy')).toBeLessThan(out.indexOf('<script'));
   });
 

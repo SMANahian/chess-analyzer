@@ -105,7 +105,7 @@ function UpdateGames(): JSX.Element {
   const [run, pending] = useAction();
   const disabled = pending || store.busy.value || store.otherTabBusy.value;
   return (
-    <button type="button" class="btn positive" disabled={disabled} onClick={() => void run(() => store.refresh())}>
+    <button type="button" class="btn" disabled={disabled} onClick={() => void run(() => store.refresh())}>
       Update games
     </button>
   );

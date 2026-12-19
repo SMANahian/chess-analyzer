@@ -79,7 +79,7 @@ export function ScoutForm({ onCancel, focusRequest }: ScoutFormProps): JSX.Eleme
       <div class="scout-form-head">
         <h2 id="scout-form-title">Scout a player</h2>
         {onCancel ? (
-          <button type="button" class="btn ghost small" disabled={pending} onClick={onCancel}>
+          <button type="button" class="btn subtle sm" disabled={pending} onClick={onCancel}>
             Close
           </button>
         ) : null}
@@ -135,7 +135,7 @@ export function ScoutForm({ onCancel, focusRequest }: ScoutFormProps): JSX.Eleme
           </p>
         ) : null}
         <div class="scout-form-actions">
-          <button type="submit" class="btn primary" disabled={pending}>
+          <button type="submit" class="btn filled" disabled={pending}>
             {pending ? (
               <>
                 <Spinner label="" size={16} /> Checking account…

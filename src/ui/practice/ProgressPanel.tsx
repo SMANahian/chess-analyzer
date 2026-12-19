@@ -56,7 +56,7 @@ function Ready(): JSX.Element {
       {buttons.length > 0 ? (
         <div class="session-buttons">
           {buttons.map((b, i) => (
-            <a key={b.kind} class={i === 0 ? 'btn primary big' : 'btn'} href={b.href} onClick={() => unlockForSession()}>
+            <a key={b.kind} class={i === 0 ? 'btn filled' : 'btn'} href={b.href} onClick={() => unlockForSession()}>
               {b.label}
               <span aria-hidden="true"> →</span>
             </a>
@@ -92,7 +92,7 @@ function Empty({ phase, profile }: { phase: Exclude<ProgressPhase, 'ready'>; pro
           <p>Not analyzed yet.</p>
           <button
             type="button"
-            class="btn primary"
+            class="btn filled"
             disabled={pending || busy}
             // With accounts: download new games first (and the rest of the first run's games), then analyze.
             onClick={() => void run(() => (profile.accounts.length > 0 ? store.refresh() : store.analyze()))}

@@ -73,7 +73,7 @@ describe('app shell', () => {
     expect(pageTitle(parseHash('#/scout/p1'), { hasProfile: true, scout: 'Magnus' })).toBe('Magnus · Scout — Chess Analyzer');
     expect(pageTitle(parseHash('#/data'), { hasProfile: true })).toBe('Your data — Chess Analyzer');
     expect(pageTitle(parseHash('#/settings'), { hasProfile: true })).toBe('Settings — Chess Analyzer');
-    expect(pageTitle(parseHash('#/about'), { hasProfile: false })).toBe('Help — Chess Analyzer');
+    expect(pageTitle(parseHash('#/about'), { hasProfile: false })).toBe('Practice — Chess Analyzer');
     expect(pageTitle(parseHash('#/nope'), { hasProfile: true })).toBe('Page not found — Chess Analyzer');
   });
 });

@@ -264,7 +264,7 @@ function ListStateCard({ state, onOpenGames, onSettings, onAnalyze, analyzing, o
         <StateCard
           title="No games yet."
           actions={
-            <button type="button" class="btn primary" onClick={onOpenGames}>
+            <button type="button" class="btn filled" onClick={onOpenGames}>
               Open Your games
             </button>
           }
@@ -275,7 +275,7 @@ function ListStateCard({ state, onOpenGames, onSettings, onAnalyze, analyzing, o
         <StateCard
           title="Not analyzed yet."
           actions={
-            <button type="button" class="btn primary" disabled={analyzing} onClick={onAnalyze}>
+            <button type="button" class="btn filled" disabled={analyzing} onClick={onAnalyze}>
               Analyze my games
             </button>
           }

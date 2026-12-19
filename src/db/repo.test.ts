@@ -27,7 +27,7 @@ function syncState(profileId: string, over: Partial<SyncState> = {}): SyncState 
 /** Settings as the previous version saved them: only the fields it knew. */
 function oldSettingsRow(over: Partial<Settings> = {}): Partial<Settings> {
   const full: Settings = { ...DEFAULT_SETTINGS, ...over };
-  const fields = ['openingPlies', 'preset', 'depthOverride', 'engineWorkers', 'gamesPerAccount', 'sessionSize', 'newPerDay', 'replayPlies', 'autoSync', 'theme'] as const;
+  const fields = ['openingPlies', 'preset', 'depthOverride', 'engineWorkers', 'gamesPerAccount', 'sessionSize', 'newPerDay', 'replayPlies', 'autoSync'] as const;
   return Object.fromEntries(fields.map(k => [k, full[k]]));
 }
 

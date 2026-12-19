@@ -1,6 +1,5 @@
-/* Board look, ported from OpenMoves src/board/training-board.css on top of chessground's
-   cburnett pieces. The board looks the same in both themes: --sq-light / --sq-dark have one value, and
-   every other color here is literal. */
+/* The board: chessground with lichess.org's brown squares, highlights and coordinates, as on
+   OpenMoves (src/board/training-board.css). */
 .board {
   position: relative;
   width: 100%;
@@ -8,7 +7,6 @@
   container-type: inline-size;
   /* Keeps the overlays' z-index (promotion, tap to skip) inside the board. */
   isolation: isolate;
-  border-radius: 4px;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -18,67 +16,22 @@
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-/* The frame (corners, shadow, focus ring) is on the squares, as in OpenMoves: chessground sizes them to a
-   multiple of 8 device pixels, up to 7.5 px short of the wrapper, and a frame on the wrapper showed that
-   gap as a pale band on the right and bottom. The squares clip their pieces and highlights (a dragged
-   piece stays on the board, so it never widens the page). Exactly #f0d9b5 / #b58863 (OpenMoves
-   training-board.css): chessground's brown theme draws the dark squares as 20% black over the light
-   color, which is greyer, and it needs a data: image. */
+/* The frame is on the squares: chessground sizes them to whole device pixels, a little short of the
+   wrapper. The squares on lichess.org (the library's own dark ones are greyer). */
 .board cg-board {
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 7px;
   background: conic-gradient(var(--sq-dark) 25%, var(--sq-light) 0 50%, var(--sq-dark) 0 75%, var(--sq-light) 0) 0 0 / 25% 25%;
-  box-shadow: 0 2px 10px #0002;
+  box-shadow: var(--shadow);
 }
 .board:focus-visible {
   outline: none;
 }
 .board:focus-visible cg-board {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--mine);
   outline-offset: 3px;
 }
-/* Chessground dims the whole shapes layer to .6. Every brush carries its own opacity instead
-   (Board.tsx BRUSHES): best .8 and your move .85 as in OpenMoves, hand-drawn arrows .6 as in chessground. */
-.board .cg-wrap .cg-shapes {
-  opacity: 1;
-}
-/* Your move and the opponent's move are dashed, so arrows differ by more than color. Measured on
-   OpenMoves (OM:43): dashes about .33 of a square long with .05 gaps, round ends. Chessground's line is
-   .156 of a square wide with round caps, which add a cap's width to each dash: .174 + .156 ≈ .33 and
-   .206 − .156 = .05. */
-.cg-wrap svg.cg-shapes line[marker-end='url(#arrowhead-habit)'],
-.cg-wrap svg.cg-shapes line[marker-end='url(#arrowhead-theirs)'] {
-  stroke-dasharray: 0.174 0.206;
-}
-/* OpenMoves' slimmer arrowhead (.36 of a square long, .40 wide) instead of chessground's .47 × .63:
-   the marker path (M0,0 V4 L3,2 Z, in line widths) is scaled around its tip at (3, 2). Hand-drawn
-   arrows keep chessground's head. */
-.cg-wrap svg.cg-shapes marker#arrowhead-best path,
-.cg-wrap svg.cg-shapes marker#arrowhead-habit path,
-.cg-wrap svg.cg-shapes marker#arrowhead-theirs path {
-  transform-origin: 0 0;
-  transform: translate(3px, 2px) scale(0.77, 0.64) translate(-3px, -2px);
-}
 
-/* ── Highlights ──────────────────────────────────────────────────────── */
-.board cg-board square.last-move {
-  background: rgb(155 199 0 / 41%);
-}
-.board cg-board square.selected {
-  background: rgb(20 85 30 / 50%);
-}
-.board cg-board square.move-dest {
-  background: radial-gradient(rgb(20 85 30 / 52%) 20%, transparent 23%);
-}
-.board cg-board square.move-dest.oc {
-  background: radial-gradient(transparent 79%, rgb(20 85 30 / 50%) 80%);
-}
-.board cg-board square.move-dest:hover {
-  background: rgb(20 85 30 / 35%);
-}
-.board cg-board square.check {
-  background: radial-gradient(ellipse, #f00 15%, #b50000b3 42%, transparent 70%);
-}
 /* Feedback squares (Board `mark`, through chessground's highlight.custom). */
 .board cg-board square.feedback-wrong {
   background: #d63131a6;
@@ -91,59 +44,51 @@
   background: #3876d480;
 }
 
-/* ── Coordinates inside the edge squares ─────────────────────────────── */
-/* Always rendered; hidden by the setting, so toggling never rebuilds the board. */
+/* Like lichess.org: ranks at the top right of their squares, files at the bottom left. Always rendered
+   and hidden by the setting, so toggling never rebuilds the board. */
 .board[data-coordinates='false'] .cg-wrap coords {
   display: none;
 }
 .board .cg-wrap coords {
-  font: 700 2.15cqw/1 var(--font);
+  font: 700 clamp(8px, 1.8cqw, 12px) / 1.4 var(--font);
   opacity: 1;
-  z-index: 1;
+  text-align: left;
+  text-transform: none;
 }
 .board .cg-wrap coords.ranks {
-  top: 0;
-  left: 0;
-  width: 12.5%;
-  height: 100%;
-  align-items: stretch;
+  top: 1px;
+  right: 0;
+  left: auto;
+  width: 0.9em;
 }
 .board .cg-wrap coords.files {
   bottom: 0;
   left: 0;
-  width: 100%;
-  height: 12.5%;
-  text-transform: lowercase;
+  height: 1.4em;
 }
 .board .cg-wrap coords coord {
   flex: 1 1 0;
-}
-/* Ranks at the top left of the left-hand file's squares, files at the bottom right of the bottom row. */
-.board .cg-wrap coords.ranks coord {
-  padding: 0.75cqw 0 0 0.75cqw;
   transform: none;
 }
 .board .cg-wrap coords.files coord {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: 0 0.65cqw 0.65cqw 0;
+  padding-left: 4px;
 }
-/* Each label takes the other square color. White: a1 (rank 1, file a) is dark; black: h8 is dark. */
+/* Each label takes the other square's colour. White: h1 is light, so rank 1 (on the h-file) and file a
+   (on a1, dark) alternate from there; black is the mirror image. */
 .board .cg-wrap.orientation-white coords.ranks coord:nth-child(odd),
-.board .cg-wrap.orientation-white coords.files coord:nth-child(odd),
+.board .cg-wrap.orientation-white coords.files coord:nth-child(even),
 .board .cg-wrap.orientation-black coords.ranks coord:nth-child(even),
+.board .cg-wrap.orientation-black coords.files coord:nth-child(odd) {
+  color: #946f51;
+}
+.board .cg-wrap.orientation-white coords.ranks coord:nth-child(even),
+.board .cg-wrap.orientation-white coords.files coord:nth-child(odd),
+.board .cg-wrap.orientation-black coords.ranks coord:nth-child(odd),
 .board .cg-wrap.orientation-black coords.files coord:nth-child(even) {
   color: var(--sq-light);
 }
-.board .cg-wrap.orientation-white coords.ranks coord:nth-child(even),
-.board .cg-wrap.orientation-white coords.files coord:nth-child(even),
-.board .cg-wrap.orientation-black coords.ranks coord:nth-child(odd),
-.board .cg-wrap.orientation-black coords.files coord:nth-child(odd) {
-  color: var(--sq-dark);
-}
 
-/* ── Tap to skip a replay ────────────────────────────────────────────── */
+/* ---- tap to skip a replay ----------------------------------------------------------- */
 .board-skip {
   position: absolute;
   inset: 0;
@@ -163,21 +108,20 @@
   bottom: 8px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 2.25rem;
-  padding: 0 0.75rem;
-  border-radius: 999px;
-  background: rgb(20 19 17 / 0.82);
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 0.5rem;
+  background: rgb(20 19 17 / 0.8);
   color: #fff;
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 .board-skip:focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--mine);
   outline-offset: 2px;
 }
 
-/* ── Promotion picker (OpenMoves .promote) ───────────────────────────── */
+/* ---- promotion ---------------------------------------------------------------------- */
 .promo.cg-wrap {
   position: absolute;
   inset: 0;
@@ -185,7 +129,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: 7px;
   background: #0005;
 }
 .promo-choice {
@@ -201,7 +145,7 @@
   background: #c9e2b3;
 }
 .promo-choice:focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--mine);
   outline-offset: 2px;
 }
 .promo.cg-wrap .promo-choice piece {
